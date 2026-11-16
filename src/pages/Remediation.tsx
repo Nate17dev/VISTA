@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { AlertOctagon, AlertTriangle, CheckCircle2, Download, FileCode2, Hand, PencilLine, RefreshCw, RotateCcw, ShieldCheck, Sparkles, ThumbsDown, Wrench } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronRight, Download, FileCode2, Hand, PencilLine, RefreshCw, RotateCcw, ShieldCheck, Sparkles, ThumbsDown, Wrench } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
+import { HudFrame } from '@/components/HudFrame';
 import { ScanPipeline } from '@/components/ScanPipeline';
 import { useActivity, useAiConfig, useCurrentFindings, useFindingRemediation, useFindings, useRemediations } from '@/app/data';
 import { useSession } from '@/app/session';
@@ -26,7 +27,6 @@ import {
   Prose,
   SectionLabel,
   SkeletonRows,
-  Stat,
   Textarea,
   useToast,
 } from '@/ui';
@@ -61,13 +61,14 @@ export function RemediationPage(): JSX.Element {
         icon={<Wrench className="h-5 w-5" />}
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat index={0} label="AI recommendations" value={count('proposed')} tone={count('proposed') ? 'ai' : 'default'} loading={remediations.loading} sub="awaiting review" />
-        <Stat index={1} label="Approved actions" value={count('approved')} tone={count('approved') ? 'accent' : 'default'} loading={remediations.loading} sub="to be applied" />
-        <Stat index={2} label="Executed" value={count('verifying', 'applied')} loading={remediations.loading} sub="re-test pending or running" />
-        <Stat index={3} label="Verified fixed" value={count('verified')} tone={count('verified') ? 'ok' : 'default'} loading={remediations.loading} />
-        <Stat index={4} label="Did not hold" value={count('still_detected', 'verify_failed')} tone={count('still_detected', 'verify_failed') ? 'bad' : 'default'} loading={remediations.loading} />
-      </div>
+      <RemediationFunnel
+        loading={remediations.loading}
+        proposed={count('proposed')}
+        approved={count('approved')}
+        executed={count('verifying', 'applied')}
+        verified={count('verified')}
+        failed={count('still_detected', 'verify_failed')}
+      />
 
       <div className="mt-5 grid gap-5 lg:h-[calc(100vh-330px)] lg:min-h-[600px] lg:grid-cols-[340px_1fr]">
         <FindingList
@@ -94,6 +95,54 @@ export function RemediationPage(): JSX.Element {
         </Card>
       </div>
     </>
+  );
+}
+
+const FUNNEL_TONE: Record<string, string> = { ai: 'text-ai-soft', accent: 'text-accent-soft', ok: 'text-ok', default: 'text-ink' };
+
+/** The remediation pipeline as a flow, not five equal-weight boxes: a recommendation moves right until it is verified, or branches off as a failed fix. */
+function RemediationFunnel({
+  loading,
+  proposed,
+  approved,
+  executed,
+  verified,
+  failed,
+}: {
+  loading: boolean;
+  proposed: number;
+  approved: number;
+  executed: number;
+  verified: number;
+  failed: number;
+}): JSX.Element {
+  const stages: { label: string; sub: string; value: number; tone: keyof typeof FUNNEL_TONE }[] = [
+    { label: 'AI recommendations', sub: 'awaiting review', value: proposed, tone: proposed ? 'ai' : 'default' },
+    { label: 'Approved actions', sub: 'to be applied', value: approved, tone: approved ? 'accent' : 'default' },
+    { label: 'Executed', sub: 're-test pending or running', value: executed, tone: executed ? 'accent' : 'default' },
+    { label: 'Verified fixed', sub: 'no longer detected', value: verified, tone: verified ? 'ok' : 'default' },
+  ];
+  return (
+    <HudFrame designation="Remediation funnel" className="overflow-hidden">
+      <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4" aria-label="Remediation pipeline, by stage">
+        {stages.map((s, i) => (
+          <li key={s.label} className="flex items-center gap-2.5 bg-panel px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <p className="label">{s.label}</p>
+              <p className={cn('mt-1 font-display text-2xl font-semibold leading-none tabular', FUNNEL_TONE[s.tone])}>{loading ? '—' : s.value}</p>
+              <p className="mt-1 text-2xs text-ink-faint">{s.sub}</p>
+            </div>
+            {i < stages.length - 1 && <ChevronRight className="hidden h-4 w-4 shrink-0 text-ink-faint lg:block" aria-hidden />}
+          </li>
+        ))}
+      </ul>
+      {failed > 0 && (
+        <p className="flex items-center gap-2 border-t border-bad/25 bg-bad/[0.06] px-5 py-2.5 text-xs text-bad">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          {failed} fix{failed === 1 ? '' : 'es'} did not hold on re-test - needs a new plan.
+        </p>
+      )}
+    </HudFrame>
   );
 }
 

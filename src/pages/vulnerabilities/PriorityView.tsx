@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, Info, Search } from 'lucide-react';
 import { HudFrame } from '@/components/HudFrame';
-import { cn } from '@/lib/format';
+import { cn, SEVERITY_HEX } from '@/lib/format';
 import { rank, type Tier } from '@/lib/priority';
 import type { Environment, Finding, Severity } from '@/lib/types';
-import { Badge, Card, CardHeader, CvssChip, EmptyState, ErrorState, Segmented, SeverityBadge, SkeletonRows, Stat, TierBadge } from '@/ui';
+import { Badge, Card, CardHeader, CvssChip, EmptyState, ErrorState, Segmented, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
 import { PriorityMatrix } from '@/ui/Charts';
 
 const TIERS: { tier: Tier; label: string; hint: string }[] = [
@@ -15,6 +15,8 @@ const TIERS: { tier: Tier; label: string; hint: string }[] = [
   { tier: 'P3', label: 'This cycle', hint: '4 – 6.9' },
   { tier: 'P4', label: 'Track', hint: 'Below 4' },
 ];
+
+const TIER_HEX: Record<Tier, string> = { P1: SEVERITY_HEX.critical, P2: SEVERITY_HEX.high, P3: SEVERITY_HEX.medium, P4: '#4a4a54' };
 
 /** CVSS says how severe a weakness is in general; priority says how urgently this instance should be fixed. */
 export function PriorityView({ findings, loading, error, onRetry }: { findings: Finding[] | undefined; loading: boolean; error: unknown; onRetry: () => void }): JSX.Element {
@@ -49,26 +51,48 @@ export function PriorityView({ findings, loading, error, onRetry }: { findings: 
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {TIERS.map((t, i) => (
-          <button key={t.tier} onClick={() => setTier(tier === t.tier ? 'all' : t.tier)} className="text-left" aria-pressed={tier === t.tier}>
-            <Stat
-              index={i}
-              label={`${t.tier} · ${t.label}`}
-              value={tierCounts[t.tier]}
-              loading={loading}
-              tone={!tierCounts[t.tier] ? 'default' : t.tier === 'P1' ? 'critical' : t.tier === 'P2' ? 'high' : 'default'}
-              className={cn(tier === t.tier && 'border-accent/40')}
-              sub={
-                <span className={cn(tier === t.tier && 'text-accent')}>
-                  {t.hint}
-                  {tier === t.tier ? ' · filtered' : ''}
+      <Card className="p-5">
+        <p className="label">Remediation priority · {ranked.length} open findings, by tier</p>
+        <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-elevated" role="img" aria-label="Open findings by remediation tier">
+          {TIERS.map(
+            (t) =>
+              tierCounts[t.tier] > 0 && (
+                <motion.button
+                  key={t.tier}
+                  onClick={() => setTier(tier === t.tier ? 'all' : t.tier)}
+                  aria-pressed={tier === t.tier}
+                  aria-label={`Filter to ${t.tier} · ${t.label}, ${tierCounts[t.tier]} findings`}
+                  className={cn('h-full border-0 p-0', tier !== 'all' && tier !== t.tier && 'opacity-40')}
+                  style={{ background: TIER_HEX[t.tier] }}
+                  initial={{ flexGrow: 0 }}
+                  animate={{ flexGrow: tierCounts[t.tier] }}
+                  transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                />
+              ),
+          )}
+        </div>
+        <ul className="mt-4 flex flex-wrap items-baseline gap-x-7 gap-y-2.5">
+          {TIERS.map((t) => (
+            <li key={t.tier}>
+              <button
+                onClick={() => setTier(tier === t.tier ? 'all' : t.tier)}
+                aria-pressed={tier === t.tier}
+                aria-label={`Filter to ${t.tier} · ${t.label}, ${loading ? 0 : tierCounts[t.tier]} findings, ${t.hint}${tier === t.tier ? ', filtered' : ''}`}
+                title={t.hint}
+                className="group flex items-baseline gap-2"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: TIER_HEX[t.tier] }} aria-hidden />
+                <span className={cn('font-display text-xl font-semibold leading-none tabular', tier === t.tier ? 'text-accent' : 'text-ink')}>
+                  {loading ? '—' : tierCounts[t.tier]}
                 </span>
-              }
-            />
-          </button>
-        ))}
-      </div>
+                <span className={cn('label', tier === t.tier ? 'text-accent' : 'text-ink-faint group-hover:text-ink-muted')}>
+                  {t.tier} · {t.label}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
         <HudFrame designation="Risk matrix">
