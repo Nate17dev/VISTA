@@ -81,6 +81,31 @@
     background-size: 40px 40px;
   }
 
+  /* A slow radar sweep behind a HUD readout. Purely decorative. */
+  .radar-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .radar-sweep::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 220%;
+    height: 220%;
+    margin: -110% 0 0 -110%;
+    background: conic-gradient(from 0deg, transparent 0deg, rgb(240 104 42 / 0.1) 16deg, transparent 54deg, transparent 360deg);
+    animation: radar-sweep-spin 7s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes radar-sweep-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
   .skip-link {
     @apply fixed left-3 top-3 z-toast -translate-y-16 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-canvas transition-transform focus:translate-y-0;
   }

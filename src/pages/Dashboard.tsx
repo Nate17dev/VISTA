@@ -3,20 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, BrainCircuit, FileText, Gauge, Radar, Server, ShieldCheck, Target, Wrench } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
+import { HudFrame } from '@/components/HudFrame';
 import { ScanPipeline } from '@/components/ScanPipeline';
 import { SecurityScore } from '@/components/SecurityScore';
-import { SeverityCard } from '@/components/SeverityCard';
 import { StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
+import { ThreatSpectrum } from '@/components/ThreatSpectrum';
 import { isActiveScan, isFinishedScan, useActivity, useAiConfig, useAssets, useCurrentFindings, useFindings, useRemediations, useScanners, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
 import { cn, formatDateTime, plural, severityCounts, timeAgo } from '@/lib/format';
 import { pipelineFor } from '@/lib/pipeline';
 import { rank } from '@/lib/priority';
 import type { Finding, Scan, Severity } from '@/lib/types';
-import { Button, Card, CardHeader, CvssChip, EmptyState, ErrorState, PageHeader, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
+import { Button, Card, CardHeader, CvssChip, EmptyState, ErrorState, PageHeader, SectionLabel, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
 import { ScoreTrend, SeverityBars } from '@/ui/Charts';
-
-const TOP: Severity[] = ['critical', 'high', 'medium', 'low'];
 
 /** Each target's latest finished scan - the current picture, not history. */
 function latestByTarget(scans: Scan[]): Scan[] {
@@ -71,57 +70,67 @@ export function DashboardPage(): JSX.Element {
       ) : firstRun ? (
         <FirstRun />
       ) : (
-        <div className="space-y-5">
-          {/* posture */}
-          <div className="grid gap-5 [&>*]:min-w-0 xl:grid-cols-[minmax(0,420px)_1fr]">
-            <Card className="relative overflow-hidden p-5">
-              <div className="pointer-events-none absolute inset-0 tech-grid opacity-30 [mask-image:radial-gradient(circle_at_30%_50%,black,transparent_70%)]" aria-hidden />
-              <div className="relative flex flex-wrap items-center gap-6">
-                <SecurityScore score={score} caption={latest.length ? `${plural(latest.length, 'target')}` : undefined} />
-                <div className="min-w-0 flex-1 space-y-3">
-                  <div>
-                    <p className="label">Security score</p>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                      Average of each target&apos;s latest scan. 100 means nothing was found; each finding lowers it by its severity.
-                    </p>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-3">
-                    <div className="min-w-0 rounded-lg border border-line bg-canvas/50 px-3 py-2">
-                      <dt className="label truncate">Open</dt>
-                      <dd className="mt-1 font-display text-xl font-semibold tabular text-ink">{current.loading ? '—' : open.length}</dd>
+        <div className="space-y-6">
+          <div>
+            <SectionLabel>01 · Security posture</SectionLabel>
+            <HudFrame designation="Live readout" className="relative overflow-hidden p-6">
+              <div className="pointer-events-none absolute inset-0 tech-grid opacity-[0.18] [mask-image:radial-gradient(circle_at_16%_30%,black,transparent_62%)]" aria-hidden />
+              <div className="radar-sweep pointer-events-none absolute -left-12 -top-12 h-64 w-64 opacity-70 [mask-image:radial-gradient(circle_at_44%_44%,black,transparent_68%)]" aria-hidden />
+              <div className="relative grid gap-8 lg:grid-cols-[auto_1fr] lg:items-center">
+                <div className="flex flex-wrap items-center gap-6">
+                  <SecurityScore score={score} caption={latest.length ? `${plural(latest.length, 'target')}` : undefined} />
+                  <dl className="flex gap-7">
+                    <div>
+                      <dt className="label">Open</dt>
+                      <dd className="mt-1 font-display text-2xl font-semibold leading-none tabular text-ink">{current.loading ? '—' : open.length}</dd>
                     </div>
-                    <div className="min-w-0 rounded-lg border border-line bg-canvas/50 px-3 py-2">
-                      <dt className="label truncate" title="Verified fixed by a re-scan">Fixed</dt>
-                      <dd className="mt-1 font-display text-xl font-semibold tabular text-ok">{all.loading ? '—' : resolved}</dd>
+                    <div>
+                      <dt className="label" title="Verified fixed by a re-scan">
+                        Fixed
+                      </dt>
+                      <dd className="mt-1 font-display text-2xl font-semibold leading-none tabular text-ok">{all.loading ? '—' : resolved}</dd>
                     </div>
                   </dl>
                 </div>
+                <div className="min-w-0 border-t border-line pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                  <p className="text-xs leading-relaxed text-ink-muted">
+                    Average of each target&apos;s latest scan. 100 means nothing was found; each finding lowers it by its severity.
+                  </p>
+                  <p className="label mt-5">Threat spectrum · open findings</p>
+                  <div className="mt-2.5">
+                    <ThreatSpectrum counts={counts} total={open.length} loading={current.loading} />
+                  </div>
+                </div>
               </div>
-            </Card>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {TOP.map((s, i) => (
-                <SeverityCard key={s} severity={s} count={counts[s]} total={open.length} loading={current.loading} index={i} />
-              ))}
-            </div>
+            </HudFrame>
           </div>
 
-          <OperationsStrip />
+          <div>
+            <SectionLabel>02 · Live operations</SectionLabel>
+            <OperationsStrip />
+          </div>
 
           <LatestPipeline scans={scans.data} findings={all.data} />
 
-          <div className="grid gap-5 [&>*]:min-w-0 xl:grid-cols-3">
-            <FixFirst findings={open} loading={current.loading} error={current.error} onRetry={current.refresh} />
-            <RecentActivity />
+          <div>
+            <SectionLabel>03 · Priority &amp; activity</SectionLabel>
+            <div className="grid gap-5 [&>*]:min-w-0 xl:grid-cols-3">
+              <FixFirst findings={open} loading={current.loading} error={current.error} onRetry={current.refresh} />
+              <RecentActivity />
+            </div>
           </div>
 
-          <div className="grid gap-5 [&>*]:min-w-0 xl:grid-cols-2">
-            <Card>
-              <CardHeader title="Score over time" subtitle="Core score of every finished scan" />
-              <div className="p-4">
-                <ScoreChart scans={scans.data} />
-              </div>
-            </Card>
-            <RiskByTarget findings={open} />
+          <div>
+            <SectionLabel>04 · Trend &amp; exposure</SectionLabel>
+            <div className="grid gap-5 [&>*]:min-w-0 xl:grid-cols-2">
+              <Card>
+                <CardHeader title="Score over time" subtitle="Core score of every finished scan" />
+                <div className="p-4">
+                  <ScoreChart scans={scans.data} />
+                </div>
+              </Card>
+              <RiskByTarget findings={open} />
+            </div>
           </div>
         </div>
       )}
