@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Globe, Minus, Network, Plus, Route, Scan, Server } from 'lucide-react';
+import { HudFrame } from '@/components/HudFrame';
 import { StatusIndicator } from '@/components/StatusIndicator';
 import { useAssets, useCurrentFindings, useScans } from '@/app/data';
 import { cn, plural, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
@@ -78,7 +79,7 @@ export function AttackSurfacePage(): JSX.Element {
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card className="min-w-0 overflow-hidden">
+        <HudFrame designation="Live map" className="min-w-0 overflow-hidden">
           <CardHeader
             title="Surface map"
             subtitle="Hover to trace a chain, click to inspect"
@@ -158,7 +159,7 @@ export function AttackSurfacePage(): JSX.Element {
               <span className="h-px w-5 bg-accent" /> Potential exposure path - reachable and severe, not a demonstrated exploit
             </span>
           </div>
-        </Card>
+        </HudFrame>
 
         <Inspector node={node} findings={findings.data ?? []} />
       </div>

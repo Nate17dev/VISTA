@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Download, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
+import { HudFrame } from '@/components/HudFrame';
 import { SecurityScore } from '@/components/SecurityScore';
 import { SeverityStrip } from '@/components/SeverityStrip';
 import { isFinishedScan, useRemediations, useScanFindings, useScans } from '@/app/data';
@@ -131,7 +132,7 @@ function ReportPanel({ scan, stateFor, setState }: { scan: Scan; stateFor: (f: R
 
   return (
     <motion.div initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
-      <Card className="overflow-hidden">
+      <HudFrame designation="Report preview" className="overflow-hidden">
         {/* a preview of what the report contains, drawn from the same data */}
         <div className="relative overflow-hidden border-b border-line p-6">
           <div className="pointer-events-none absolute inset-0 tech-grid opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
@@ -215,7 +216,7 @@ function ReportPanel({ scan, stateFor, setState }: { scan: Scan; stateFor: (f: R
             </>
           )}
         </div>
-      </Card>
+      </HudFrame>
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, Info, Search } from 'lucide-react';
+import { HudFrame } from '@/components/HudFrame';
 import { cn } from '@/lib/format';
 import { rank, type Tier } from '@/lib/priority';
 import type { Environment, Finding, Severity } from '@/lib/types';
@@ -70,10 +71,10 @@ export function PriorityView({ findings, loading, error, onRetry }: { findings: 
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
-        <Card>
+        <HudFrame designation="Risk matrix">
           <CardHeader title="Priority matrix" subtitle="Each dot is an open finding. Above the diagonal, context raised its priority." />
           <div className="p-4">{loading ? <SkeletonRows rows={6} className="p-0" /> : points.length ? <PriorityMatrix points={points} onSelect={(id) => navigate(`/vulnerabilities/${id}`)} /> : <EmptyState title="No open findings" />}</div>
-        </Card>
+        </HudFrame>
         <Card className="p-5">
           <div className="flex items-center gap-2">
             <Info className="h-4 w-4 text-accent" />
