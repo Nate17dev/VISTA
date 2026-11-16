@@ -1,0 +1,98 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // The whole app in dev mode under the debugger: breakpoints in
+      // electron/*.ts. Compiles the main process and starts Vite first; the
+      // shell then starts the Flask backend itself, exactly as in `npm run dev`.
+      // The remote-debugging port lets "Renderer" attach to this same window.
+      // It is loopback-only and exists only for the length of the debug session.
+      "name": "Electron: main process (dev)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": { "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd" },
+      "runtimeArgs": [".", "--remote-debugging-port=9333"],
+      "env": { "VISTA_DEV_SERVER": "http://localhost:5273" },
+      "outFiles": ["${workspaceFolder}/dist-electron/**/*.js"],
+      "preLaunchTask": "debug prerequisites",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      // Breakpoints in src/**/*.tsx, inside the real Electron window (so the
+      // desktop bridge and backend are there, unlike a plain browser tab).
+      "name": "Renderer (attach to Electron window)",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9333,
+      "webRoot": "${workspaceFolder}",
+      "urlFilter": "http://localhost:5273/*",
+      "timeout": 30000,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      // The shipped build: no dev server, renderer loaded from dist/.
+      "name": "Electron: production build",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": { "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd" },
+      "runtimeArgs": ["."],
+      "outFiles": ["${workspaceFolder}/dist-electron/**/*.js"],
+      "preLaunchTask": "build",
+      "console": "integratedTerminal"
+    },
+    {
+      // The Flask backend on its own, for breakpoints in backend/app/**.
+      // A fixed dev token and a throwaway data folder (backend/.dev-home) keep
+      // it away from the real %LOCALAPPDATA%\VISTA database. Call it with
+      //   curl -H "Authorization: Bearer dev-token" http://127.0.0.1:5000/api/scans
+      // Scans still require a registered, authorized asset.
+      "name": "Backend: Flask (standalone)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/run.py",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "env": {
+        "VISTA_API_TOKEN": "dev-token",
+        "VISTA_HOME": "${workspaceFolder}/backend/.dev-home",
+        "VISTA_NMAP_PATH": "C:\\Program Files (x86)\\Nmap\\nmap.exe"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Backend: pytest",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests", "-q"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Frontend: tests",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "npx",
+      "windows": { "runtimeExecutable": "npx.cmd" },
+      "runtimeArgs": ["tsx", "--test", "tests/api-contract.test.ts", "tests/electron-guards.test.ts"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "VISTA: debug everything (main + renderer)",
+      "configurations": ["Electron: main process (dev)", "Renderer (attach to Electron window)"],
+      "stopAll": true
+    }
+  ]
+}

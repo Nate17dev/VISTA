@@ -1,0 +1,135 @@
+"""PDF rendering of the shared report model (reporting.builder).
+
+Every value comes from a scanner, the target or a model, so everything is
+escaped before reportlab's markup parser sees it."""
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocTemplate, Spacer, Table, TableStyle
+
+# reportlab's image backend depends on PIL at import time for some platypus
+# flows - keep this import so PyInstaller's dependency scan keeps PIL.
+from PIL import Image  # noqa: F401
+
+from .builder import UNAVAILABLE
+
+SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
+                    "info": "#6b7a90", "unclassified": "#6b7a90"}
+
+
+def _t(value, fallback: str = UNAVAILABLE) -> str:
+    if value is None or value == "" or value == []:
+        return escape(fallback)
+    if isinstance(value, (list, tuple)):
+        value = ", ".join(str(v) for v in value)
+    return escape(str(value))
+
+
+def _table(rows, widths, header=True):
+    table = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
+    style = [("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#c7ced9")),
+             ("FONTSIZE", (0, 0), (-1, -1), 8), ("VALIGN", (0, 0), (-1, -1), "TOP")]
+    if header:
+        style += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1f2937")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white)]
+    table.setStyle(TableStyle(style))
+    return table
+
+
+def build_pdf_report(data: dict, output_path: Path) -> Path:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    styles = getSampleStyleSheet()
+    small = ParagraphStyle("small", parent=styles["Normal"], fontSize=8, leading=10)
+    body = ParagraphStyle("body", parent=styles["Normal"], fontSize=9, leading=12)
+    code = ParagraphStyle("code", parent=styles["Code"], fontSize=7, leading=9)
+    doc = SimpleDocTemplate(str(output_path), pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm,
+                            topMargin=16 * mm, bottomMargin=16 * mm, title="VISTA Security Assessment Report")
+    scan, summary = data["scan"], data["summary"]
+    story = [Paragraph("VISTA Security Assessment Report", styles["Title"]),
+             Paragraph(_t(data["report"]["note"]), small), Spacer(1, 10)]
+
+    summary_text = data.get("executive_summary") or {}
+    if summary_text.get("text"):
+        story += [Paragraph("Executive summary", styles["Heading2"]), Paragraph(_t(summary_text["text"]), body),
+                  Paragraph(f"<i>{_t(summary_text.get('source'))}</i>", small), Spacer(1, 8)]
+
+    story.append(Paragraph("Scan", styles["Heading2"]))
+    story.append(_table([[Paragraph(f"<b>{escape(k)}</b>", small), Paragraph(v, small)] for k, v in (
+        ("Scan ID", _t(scan["id"])), ("Target", _t(scan["target"])), ("Environment", _t(scan["environment"])),
+        ("Authorization", _t(scan["authorization_ref"])), ("Permission confirmed by", _t(scan["permission_confirmed_by"])),
+        ("Status", _t(scan["status"])), ("Started", _t(scan["started_at"])), ("Finished", _t(scan["finished_at"])),
+        ("Core score", _t(scan["core_score"])), ("Open ports", _t(scan["open_ports"])),
+        ("Report generated", _t(data["report"]["generated_at"])),
+    )], [45 * mm, 133 * mm], header=False))
+
+    story += [Spacer(1, 10), Paragraph("Scanners", styles["Heading2"])]
+    if data["scanners"]:
+        rows = [["Scanner", "Version", "Status", "Findings", "Configuration"]]
+        for s in data["scanners"]:
+            config = "; ".join(f"{k}={v}" for k, v in s["configuration"].items() if v not in (None, [], ""))
+            rows.append([_t(s["scanner"]), _t(s["version"]), Paragraph(_t(s["status"]) + (f"<br/>{_t(s['error'])}" if s["error"] else ""), small),
+                         _t(s["findings"]), Paragraph(_t(config, "defaults"), small)])
+        story.append(_table(rows, [20 * mm, 20 * mm, 38 * mm, 16 * mm, 84 * mm]))
+    else:
+        story.append(Paragraph("Scanner details are not available for scans made before scan jobs were recorded.", body))
+
+    story += [Spacer(1, 10), Paragraph("Summary", styles["Heading2"])]
+    story.append(_table([["Severity", *[s.capitalize() for s in summary["severity"]]],
+                         ["Findings", *[str(v) for v in summary["severity"].values()]]], None))
+    story.append(Spacer(1, 4))
+    story.append(_table([["CVSS", "Critical", "High", "Medium", "Low", "None", "Unavailable"],
+                         ["Findings", *[str(v) for v in summary["cvss"].values()]]], None))
+    remediation, verification = data.get("remediation_summary") or {}, data.get("verification_summary") or {}
+    if remediation or verification:
+        story += [Spacer(1, 10), Paragraph("Remediation and verification", styles["Heading2"])]
+        rows = [["Remediation plans", Paragraph(_t(", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in remediation.items()), "None"), small)],
+                ["Verification", Paragraph(_t(", ".join(f"{k.replace('_', ' ').lower()}: {v}" for k, v in verification.items()), "None"), small)]]
+        story.append(_table(rows, [45 * mm, 133 * mm], header=False))
+
+    story += [Spacer(1, 10), Paragraph(f"Findings ({summary['findings']})", styles["Heading2"])]
+    if not data["findings"]:
+        story.append(Paragraph("No findings were recorded.", body))
+    for i, f in enumerate(data["findings"], start=1):
+        colour = SEVERITY_COLOURS.get(f["severity"], "#6b7a90")
+        cvss = f["cvss"]
+        cvss_text = (f"{cvss['score']} (CVSS {cvss['version'] or 'version unknown'}, "
+                     f"{'verified' if cvss['verified'] else 'not verified'}) {cvss['vector'] or ''}" if cvss else "CVSS unavailable")
+        block = [Paragraph(f"{i}. <font color='{colour}'>[{escape(f['severity'].upper())}]</font> <b>{_t(f['title'])}</b>", body),
+                 _table([[Paragraph(f"<b>{k}</b>", small), Paragraph(v, small)] for k, v in (
+                     ("Scanner", _t(f["scanner"])), ("CVSS", _t(cvss_text)), ("CVE", _t(f["cve_ids"], "None reported")),
+                     ("Location", _t(f["url"] or (f"port {f['port']}" if f["port"] else None))),
+                     ("Verification", _t(f["verification"])), ("Detected", _t(f["detected_at"])),
+                     ("Description", _t(f["description"])), ("References", _t(f["references"], "None reported")),
+                     ("Diagnosis (rule-based)", _t(f["rule_based_diagnosis"])),
+                 )], [38 * mm, 140 * mm], header=False)]
+        if f["evidence"]:
+            block += [Paragraph("Scanner evidence", small), Preformatted(f["evidence"][:2000], code, maxLineLength=110)]
+        if f["ai_analysis"]:
+            a = f["ai_analysis"]
+            block.append(Paragraph(f"<b>{_t(a['source'])}</b> - confidence {_t(a['confidence'])}, evidence "
+                                   f"{'conclusive' if a['evidence_conclusive'] else 'not conclusive'}: {_t(a['summary'])} "
+                                   f"<i>Mitigation:</i> {_t(a['recommended_mitigation'])}", small))
+        if f["remediation"]:
+            r = f["remediation"]
+            block.append(Paragraph(f"<b>Remediation ({_t(r['source'])}, {_t(r['status'])}):</b> {_t(r['title'])} - "
+                                   f"{_t(r['steps'])}", small))
+        block.append(Spacer(1, 8))
+        story.append(KeepTogether(block[:2]))
+        story += block[2:]
+
+    events = data.get("timeline") or []
+    story += [Spacer(1, 10), Paragraph("Timeline", styles["Heading2"])]
+    if events:
+        rows = [["Time (UTC)", "Event", "By", "Detail"]]
+        for e in events:
+            rows.append([Paragraph(_t((e["ts"] or "")[:19].replace("T", " ")), small), Paragraph(_t(f"{e['kind']} · {e['action']}"), small),
+                         Paragraph(_t(e["actor"], "system"), small), Paragraph(_t(e["message"]), small)])
+        story.append(_table(rows, [30 * mm, 32 * mm, 24 * mm, 92 * mm]))
+    else:
+        story.append(Paragraph("No audit events were recorded for this scan.", body))
+
+    doc.build(story)
+    return output_path

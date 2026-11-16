@@ -1,0 +1,41 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+/**
+ * The only bridge between the VISTA renderer and the desktop shell.
+ * Nothing from Node is exposed; the surface is explicit and minimal.
+ */
+const api = {
+  window: {
+    minimize: () => ipcRenderer.send('vista:window', 'minimize'),
+    maximize: () => ipcRenderer.send('vista:window', 'maximize'),
+    close: () => ipcRenderer.send('vista:window', 'close'),
+    isMaximized: (): Promise<boolean> => ipcRenderer.invoke('vista:is-maximized'),
+    onStateChange: (cb: (state: { maximized: boolean; fullscreen: boolean }) => void) => {
+      const listener = (_e: unknown, state: { maximized: boolean; fullscreen: boolean }) => cb(state);
+      ipcRenderer.on('vista:window-state', listener);
+      return () => ipcRenderer.removeListener('vista:window-state', listener);
+    },
+  },
+  prefs: {
+    get: () => ipcRenderer.invoke('vista:prefs:get'),
+    set: (patch: Record<string, unknown>) => ipcRenderer.invoke('vista:prefs:set', patch),
+  },
+  app: {
+    info: () => ipcRenderer.invoke('vista:app-info'),
+  },
+  /** The local VISTA backend, reached only through the main process. */
+  backend: {
+    request: (method: string, path: string, body?: unknown) => ipcRenderer.invoke('vista:api', method, path, body),
+    status: () => ipcRenderer.invoke('vista:backend:status'),
+    onStatus: (cb: (status: { state: string; detail: string | null }) => void) => {
+      const listener = (_e: unknown, status: { state: string; detail: string | null }) => cb(status);
+      ipcRenderer.on('vista:backend:status', listener);
+      return () => ipcRenderer.removeListener('vista:backend:status', listener);
+    },
+    saveReport: (scanId: string) => ipcRenderer.invoke('vista:report:save', scanId),
+  },
+};
+
+contextBridge.exposeInMainWorld('vista', api);
+
+export type VistaBridge = typeof api;

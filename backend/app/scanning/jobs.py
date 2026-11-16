@@ -1,0 +1,582 @@
+"""Scan sessions and jobs: submission, execution, cancellation, recovery.
+
+A session (models.Scan) is one target, one recorded permission, and one job
+(models.ScanJob) per selected scanner. Jobs run in background threads, at
+most `scans.max_concurrent` at a time; each has its own process, output and
+result, keyed by its own id, so concurrent scans never share output.
+
+Before a job starts, authorization and the destination policy are checked
+again. A job ends in exactly one terminal state: completed, failed,
+cancelled or timed_out. A non-zero exit is never reported as completed.
+"""
+import json
+import logging
+import os
+import shutil
+import threading
+import time
+
+from .. import audit
+from .. import config as app_config
+from ..cvss import assess
+from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
+from . import nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, zap
+from .base import ParsedFinding
+from .diagnoses import generate_diagnosis
+
+log = logging.getLogger(__name__)
+
+SCANNERS = ("nuclei", "nikto", "nmap", "zap")
+# What runs when a request names no scanners. ZAP is opt-in: a spider and
+# passive scan take minutes, and its active mode sends attack payloads.
+DEFAULT_SCANNERS = ("nuclei", "nikto", "nmap")
+SEVERITY_WEIGHT = {"critical": 40, "high": 25, "medium": 10, "low": 4, "info": 1, "unclassified": 1}
+MAX_STRUCTURED_BYTES = 50 * 1024 * 1024
+
+_slots = threading.Condition()
+_active = [0]
+_finalize_lock = threading.Lock()
+
+
+class SubmissionError(ValueError):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+# ── submission ───────────────────────────────────────────────────────
+def prepare(payload: dict, asset_lookup) -> dict:
+    """Validates a scan request. Returns everything needed to create the
+    session, or raises SubmissionError. `asset_lookup(asset_id, host)`
+    returns the registered asset or None."""
+    raw_target = payload.get("target")
+    asset = asset_lookup(payload.get("asset_id"), None) if payload.get("asset_id") else None
+    if raw_target is None and asset is not None:
+        raw_target = asset.host
+    try:
+        target = targets.parse_target(raw_target)
+    except targets.InvalidTarget as exc:
+        raise SubmissionError(str(exc)) from None
+    if asset is None:
+        asset = asset_lookup(None, target.host)
+    if asset is None:
+        raise SubmissionError("target is not a registered asset; register and authorize it first", 403)
+    if target.host != asset.host:
+        raise SubmissionError(f"the target host {target.host} does not match the selected asset {asset.host}")
+    if not asset.authorized:
+        raise SubmissionError("asset is not authorized for scanning", 403)
+    if payload.get("confirm_authorized") is not True:
+        raise SubmissionError("confirm that you have permission to scan this target (confirm_authorized: true)")
+
+    cfg = scan_settings.load()
+    try:
+        resolved = targets.check_destination(target, cfg["security"]["lab_targets"])
+    except targets.DestinationRefused as exc:
+        raise SubmissionError(str(exc), 403) from None
+
+    scanners = payload.get("scanners")
+    if scanners is None:
+        scanners = [s for s in DEFAULT_SCANNERS if (registry.get(s) or {}).get("available")]
+    if not isinstance(scanners, list) or not scanners or any(s not in SCANNERS for s in scanners):
+        raise SubmissionError(f"scanners must be a non-empty list from {list(SCANNERS)}")
+    scanners = [s for s in SCANNERS if s in scanners]
+
+    options = payload.get("options") or {}
+    if not isinstance(options, dict) or set(options) - set(SCANNERS):
+        raise SubmissionError("options must be an object keyed by scanner name")
+
+    jobs = []
+    for name in scanners:
+        info = registry.get(name) or {}
+        if not info.get("available"):
+            raise SubmissionError(f"{info.get('label', name)} is unavailable: {info.get('message') or 'not installed'}", 409)
+        try:
+            jobs.append(_job_spec(name, target, options.get(name), cfg, info))
+        except (nuclei.OptionError, nikto.OptionError, zap.OptionError) as exc:
+            raise SubmissionError(str(exc)) from None
+    return {"asset": asset, "target": target, "resolved": resolved, "jobs": jobs}
+
+
+def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: dict) -> dict:
+    if name == "nuclei":
+        opts = nuclei.parse_options(raw_options, cfg)
+        nuclei.template_paths(opts, (info.get("templates") or {}).get("directory"))  # validates categories now
+        return {"scanner": "nuclei", "target": target.for_scanner(), "config": opts.to_dict()}
+    if name == "nikto":
+        opts = nikto.parse_options(raw_options, cfg, info.get("formats") or ["csv"])
+        port = opts.port or target.effective_port or cfg["nikto"]["default_port"]
+        use_ssl = {"force": True, "disable": False}.get(opts.ssl, True if target.scheme == "https" else (False if target.scheme == "http" else None))
+        config = {**opts.to_dict(), "port": port, "use_ssl": use_ssl}
+        return {"scanner": "nikto", "target": target.host, "config": config}
+    if name == "zap":
+        opts = zap.parse_options(raw_options, cfg)
+        return {"scanner": "zap", "target": zap.target_url(target), "config": opts.to_dict()}
+    if raw_options:
+        raise SubmissionError("nmap takes no options")
+    return {"scanner": "nmap", "target": target.host, "config": {"timeout_seconds": cfg["scans"]["timeout_seconds"]}}
+
+
+def create_session(prepared: dict, requested: str | None, actor: str | None) -> Scan:
+    asset, target = prepared["asset"], prepared["target"]
+    active = (ScanJob.query.join(Scan).filter(Scan.asset_id == asset.id, ScanJob.status.in_(JOB_ACTIVE)).all())
+    clash = sorted({j.scanner for j in active} & {spec["scanner"] for spec in prepared["jobs"]})
+    if clash:
+        raise SubmissionError(f"{', '.join(clash)} is already scanning {asset.host}; wait for it or cancel it", 409)
+    scan = Scan(asset_id=asset.id, target=asset.host, requested_target=(requested or target.for_scanner())[:2048],
+                status="pending", confirmed_by=actor, confirmed_at=utcnow(), resolved_ips=",".join(prepared["resolved"])[:500])
+    db.session.add(scan)
+    db.session.flush()
+    for spec in prepared["jobs"]:
+        db.session.add(ScanJob(scan_id=scan.id, scanner=spec["scanner"], target=spec["target"],
+                               config=json.dumps(spec["config"]), requested_by=actor))
+    audit.record("scan", "started",
+                 f"Scan of {target.for_scanner()} started with {', '.join(s['scanner'] for s in prepared['jobs'])}; "
+                 f"permission confirmed by {actor or 'operator'} (authorization {asset.authorization_ref})",
+                 ref_type="scan", ref_id=scan.id, actor=actor)
+    db.session.commit()
+    return scan
+
+
+def start(app, scan: Scan) -> None:
+    for job in scan.jobs:
+        threading.Thread(target=_worker, args=(app, job.id), name=f"scan-job-{job.id[:8]}", daemon=True).start()
+
+
+# ── execution ────────────────────────────────────────────────────────
+def _acquire(job_id: str) -> bool:
+    """Waits for a free slot. False if the job was cancelled while queued."""
+    with _slots:
+        while True:
+            if process.is_cancelled(job_id):
+                return False
+            if _active[0] < scan_settings.load()["scans"]["max_concurrent"]:
+                _active[0] += 1
+                return True
+            _slots.wait(timeout=1.0)
+
+
+def _release() -> None:
+    with _slots:
+        _active[0] = max(0, _active[0] - 1)
+        _slots.notify_all()
+
+
+def _worker(app, job_id: str) -> None:
+    got_slot = _acquire(job_id)
+    try:
+        if got_slot:
+            _execute(app, job_id)
+        else:
+            with app.app_context():
+                job = db.session.get(ScanJob, job_id)
+                if job and job.status in JOB_ACTIVE:
+                    _finish(job, "cancelled", error=None)
+    except Exception:
+        log.exception("scan job %s crashed", job_id)
+        with app.app_context():
+            db.session.rollback()
+            job = db.session.get(ScanJob, job_id)
+            if job and job.status in JOB_ACTIVE:
+                _finish(job, "failed", error="unexpected error while running the scanner - see backend.log")
+    finally:
+        if got_slot:
+            _release()
+        process.forget(job_id)
+        with app.app_context():
+            job = db.session.get(ScanJob, job_id)
+            if job:
+                finalize_session(job.scan_id)
+
+
+def _finish(job: ScanJob, status: str, error: str | None) -> None:
+    job.status = status
+    job.error = error[:1000] if error else None
+    job.finished_at = job.finished_at or utcnow()
+    label = {"completed": "completed", "failed": "failed", "cancelled": "was cancelled", "timed_out": "timed out"}[status]
+    level = {"completed": "info", "cancelled": "warning"}.get(status, "error")
+    message = f"{job.scanner} scan of {job.target} {label}"
+    if status == "completed":
+        message += f": {job.findings_count or 0} findings"
+    elif error:
+        message += f": {error}"
+    audit.record("scan", f"job_{status}", message, ref_type="scan", ref_id=job.scan_id, actor=job.requested_by, level=level)
+    db.session.commit()
+
+
+class FindingSink:
+    """Stores findings as a scanner reports them, in small batches, from
+    whichever thread is reading its output."""
+
+    def __init__(self, app, job_id: str, scan_id: str):
+        self.app, self.job_id, self.scan_id = app, job_id, scan_id
+        self._lock = threading.Lock()
+        self._buffer: list[ParsedFinding] = []
+        self._seen: set[str] = set()
+        self._last = time.monotonic()
+        self.stored = 0
+
+    def add(self, finding: ParsedFinding | None) -> None:
+        if finding is None:
+            return
+        with self._lock:
+            if finding.fingerprint in self._seen:
+                return
+            self._seen.add(finding.fingerprint)
+            self._buffer.append(finding)
+            due = len(self._buffer) >= 10 or time.monotonic() - self._last > 2
+        if due:
+            self.flush()
+
+    def flush(self) -> None:
+        with self._lock:
+            batch, self._buffer = self._buffer, []
+            self._last = time.monotonic()
+            if not batch:
+                return
+            with self.app.app_context():
+                try:
+                    for pf in batch:
+                        _store(pf, self.scan_id, self.job_id)
+                    job = db.session.get(ScanJob, self.job_id)
+                    self.stored += len(batch)
+                    job.findings_count = self.stored
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    log.exception("could not store %d findings for job %s", len(batch), self.job_id)
+                    raise
+
+
+def _store(pf: ParsedFinding, scan_id: str, job_id: str) -> None:
+    cv = assess(pf.cvss_vector, pf.cvss_score)
+    finding = Finding(
+        scan_id=scan_id, job_id=job_id, identity_key=pf.identity_key[:512], fingerprint=pf.fingerprint,
+        scanner=pf.scanner, sources=pf.scanner, title=pf.title[:255], severity=pf.severity, port=pf.port,
+        service=pf.service, description=pf.description or "", host=pf.host, ip=pf.ip, protocol=pf.protocol,
+        url=(pf.url or None) and pf.url[:2048], method=pf.method, template_id=pf.template_id,
+        matcher_name=pf.matcher_name, scanner_ref=pf.scanner_ref,
+        cve_ids=json.dumps(pf.cve_ids) if pf.cve_ids else None, cwe_ids=json.dumps(pf.cwe_ids) if pf.cwe_ids else None,
+        references=json.dumps(pf.references) if pf.references else None, tags=json.dumps(pf.tags) if pf.tags else None,
+        extracted=json.dumps(pf.extracted) if pf.extracted else None, evidence=pf.evidence,
+        cvss_score=cv["score"], cvss_vector=cv["vector"], cvss_version=cv["version"], cvss_verified=cv["verified"],
+        cvss_note=cv["note"], cvss_source="scanner" if cv["score"] is not None or cv["vector"] else None,
+    )
+    db.session.add(finding)
+    db.session.flush()
+    diag = generate_diagnosis({"title": pf.title, "sources": [pf.scanner], "port": pf.port,
+                               "severity": pf.severity if pf.severity != "unclassified" else "info"})
+    db.session.add(Diagnosis(finding_id=finding.id, text=diag["text"], remediation=diag["remediation"]))
+
+
+class ProgressRecorder:
+    """Keeps the scanner's own statistics and stores them every few seconds
+    (not on every line) so the console can show real progress."""
+
+    def __init__(self, app, job_id: str):
+        self.app, self.job_id = app, job_id
+        self.latest: dict | None = None
+        self._saved = 0.0
+
+    def update(self, stats: dict) -> None:
+        self.latest = stats
+        if time.monotonic() - self._saved < 3:
+            return
+        self._saved = time.monotonic()
+        with self.app.app_context():
+            try:
+                job = db.session.get(ScanJob, self.job_id)
+                job.progress = json.dumps(stats)
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                log.warning("could not store progress for job %s", self.job_id)
+
+
+def _temp_path(job_id: str, ext: str) -> str:
+    folder = app_config.VISTA_HOME / "temp"
+    folder.mkdir(parents=True, exist_ok=True)
+    return str(folder / f"nikto-{job_id}.{ext}")
+
+
+def _execute(app, job_id: str) -> None:
+    with app.app_context():
+        job = db.session.get(ScanJob, job_id)
+        if not job or job.status != "queued":
+            return
+        job.status, job.started_at = "initializing", utcnow()
+        db.session.commit()
+        scanner = job.scanner   # plain values only past this context: ORM objects detach
+
+        scan = job.scan
+        asset = scan.asset
+        if not asset or not asset.authorized:
+            return _finish(job, "failed", "the asset is no longer authorized for scanning")
+        cfg = scan_settings.load()
+        try:
+            target = targets.parse_target(job.target)
+            targets.check_destination(target, cfg["security"]["lab_targets"])  # again: DNS may have changed
+        except targets.InvalidTarget as exc:
+            return _finish(job, "failed", f"destination refused at start: {exc}")
+        info = registry.get(job.scanner) or {}
+        if not info.get("available"):
+            return _finish(job, "failed", f"{job.scanner} is unavailable: {info.get('message') or 'not installed'}")
+        job.scanner_version = info.get("version")
+        config = json.loads(job.config or "{}")
+        sink = FindingSink(app, job.id, scan.id)
+
+        if job.scanner == "nuclei":
+            opts = nuclei.NucleiOptions(**config)
+            try:
+                args = nuclei.build_command(info["path"], job.target, opts, (info.get("templates") or {}).get("directory"))
+            except nuclei.OptionError as exc:
+                return _finish(job, "failed", str(exc))
+            timeout = opts.timeout_seconds
+            stats = nuclei.ParseStats()
+            on_line = lambda line: sink.add(nuclei.parse_line(line, stats))  # noqa: E731
+            job.parser = "jsonl"
+        elif job.scanner == "nikto":
+            opts = nikto.NiktoOptions(**{k: v for k, v in config.items() if k in nikto.NiktoOptions.__dataclass_fields__})
+            output_file = _temp_path(job.id, opts.format)
+            args = nikto.build_command((info.get("perl") or {}).get("path"), info["path"], job.target, config["port"],
+                                       config.get("use_ssl"), opts, output_file)
+            timeout = opts.timeout_seconds + 120   # Nikto enforces -maxtime itself; this is the backstop
+            live = [0]
+
+            def on_line(line):  # live count only; stored findings come from the structured file
+                if nikto.parse_text_line(line):
+                    live[0] += 1
+            stats = None
+        elif job.scanner == "zap":
+            opts = zap.ZapOptions(**{k: v for k, v in config.items() if k in zap.ZapOptions.__dataclass_fields__})
+            java = (info.get("java") or {}).get("path")
+            zap_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"zap-{job.id}")
+            os.makedirs(zap_dir, exist_ok=True)
+            plan = zap.build_plan(job.target, opts, zap_dir.replace("\\", "/"), "report")
+            plan_path = os.path.join(zap_dir, "plan.yaml")
+            with open(plan_path, "w", encoding="utf-8") as fh:
+                json.dump(plan, fh)   # JSON is valid YAML
+            output_file = os.path.join(zap_dir, "report.json")
+            args = zap.build_command(java, info["path"], os.path.join(zap_dir, "home"), plan_path)
+            # The plan's own limits stop ZAP; this is the backstop.
+            timeout = opts.timeout_seconds
+            zap_progress = zap.Progress(plan)
+
+            def on_line(line):
+                stats_now = zap_progress.line(line)
+                if stats_now:
+                    progress.update(stats_now)
+            stats = None
+            job.parser = "json"
+        else:
+            args = nmap.build_command(info["path"], job.target)
+            timeout = config.get("timeout_seconds", 1800)
+            on_line, stats = None, None
+            job.parser = "text"
+
+        job.status = "running"
+        if scan.status == "pending":
+            scan.status = "running"
+        db.session.commit()
+        log.info("job %s: %s started against %s", job.id, job.scanner, job.target)
+
+    stderr_lines: list[str] = []
+    progress = ProgressRecorder(app, job_id)
+
+    def on_stderr(line: str) -> None:
+        stats = nuclei.parse_stats(line)
+        if stats:
+            progress.update(stats)
+        elif len(stderr_lines) < 5000:
+            stderr_lines.append(line)
+
+    try:
+        result = process.run(args, key=job_id, timeout=timeout, on_line=on_line,
+                             on_stderr=on_stderr if scanner == "nuclei" else None,
+                             capture=scanner != "nuclei",
+                             cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap") else None)
+    except process.ToolFailed as exc:
+        if scanner == "zap":
+            shutil.rmtree(zap_dir, ignore_errors=True)
+        with app.app_context():
+            return _finish(db.session.get(ScanJob, job_id), "failed", str(exc))
+    sink.flush()
+
+    with app.app_context():
+        job = db.session.get(ScanJob, job_id)
+        job.exit_code = result.exit_code
+        job.finished_at = utcnow()
+        job.output_bytes = result.stdout_bytes
+        job.output_truncated = result.stdout_truncated
+        job.stderr_tail = result.stderr_tail[-8000:] or None
+        notes = {}
+        if stats is not None:
+            notes.update(stats.to_dict())
+
+        if job.scanner == "nikto":
+            structured = None
+            if os.path.exists(output_file):
+                try:
+                    if os.path.getsize(output_file) <= MAX_STRUCTURED_BYTES:
+                        with open(output_file, encoding="utf-8", errors="replace") as fh:
+                            structured = fh.read()
+                    else:
+                        notes["structured_output"] = "too large; plain-text output parsed instead"
+                finally:
+                    try:
+                        os.remove(output_file)
+                    except OSError:
+                        pass
+            findings, used = nikto.parse_output(structured, opts.format, result.stdout)
+            job.parser = used
+            db.session.commit()
+            for f in findings:
+                sink.add(f)
+            sink.flush()
+        elif job.scanner == "zap":
+            zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)
+            try:
+                if os.path.exists(output_file) and os.path.getsize(output_file) <= MAX_STRUCTURED_BYTES:
+                    with open(output_file, encoding="utf-8", errors="replace") as fh:
+                        for f in zap.parse_report(fh.read()):
+                            sink.add(f)
+                elif os.path.exists(output_file):
+                    notes["structured_output"] = "ZAP report too large to parse"
+            except ValueError as exc:
+                notes["report_error"] = f"ZAP report could not be read: {exc}"[:300]
+            finally:
+                shutil.rmtree(zap_dir, ignore_errors=True)
+            sink.flush()
+            if zap_progress.failed:
+                notes["failed_jobs"] = zap_progress.failed
+        elif job.scanner == "nmap":
+            ports = nmap.parse_ports(result.stdout)
+            scan = job.scan
+            scan.open_ports = max(scan.open_ports or 0, len(ports))
+            db.session.commit()
+            for f in nmap.exposure_findings(ports, job.target):
+                sink.add(f)
+            sink.flush()
+
+        job = db.session.get(ScanJob, job_id)
+        job.findings_count = sink.stored
+        if progress.latest:
+            job.progress = json.dumps(progress.latest)
+            job.warning = nuclei.error_warning(progress.latest)
+        if result.errors:
+            notes["callback_errors"] = result.errors
+        if result.stdout_truncated:
+            notes["truncated"] = f"output beyond {process.MAX_STDOUT_BYTES // (1024 * 1024)} MB was not parsed"
+        job.parse_notes = json.dumps(notes) if notes else None
+
+        if result.cancelled:
+            return _finish(job, "cancelled", None)
+        if result.timed_out:
+            return _finish(job, "timed_out", f"stopped after {int(timeout)}s")
+        skipped = nuclei.unresponsive_hosts("".join(stderr_lines)) if scanner == "nuclei" else []
+        if skipped:
+            return _finish(job, "failed", f"Nuclei stopped testing {', '.join(skipped)} because it stopped responding "
+                                          "(repeated connection errors). The results are incomplete"
+                                          + (f"; {sink.stored} findings were recorded before that" if sink.stored else "")
+                                          + ". Try again with a lower rate limit or concurrency.")
+        if scanner == "zap" and (result.exit_code != 0 or "report_error" in notes):
+            reason = "; ".join(zap_failures) or notes.get("report_error") or f"ZAP exited with code {result.exit_code}"
+            return _finish(job, "failed", f"ZAP could not complete the scan: {reason}"[:900]
+                           + (f" ({sink.stored} findings were recorded before that)" if sink.stored else ""))
+        if result.exit_code != 0:
+            tail = (result.stderr_tail.strip().splitlines() or [""])[-1][:300]
+            return _finish(job, "failed", f"{job.scanner} exited with code {result.exit_code}"
+                                          + (f": {tail}" if tail else "")
+                                          + (f" ({sink.stored} findings were parsed before it failed)" if sink.stored else ""))
+        return _finish(job, "completed", None)
+
+
+# ── session state ────────────────────────────────────────────────────
+def finalize_session(scan_id: str) -> None:
+    """Derives the session's status from its jobs; scores it once every job
+    has ended. Serialized: two jobs ending together must not both finalize."""
+    with _finalize_lock:
+        _finalize(scan_id)
+
+
+def _finalize(scan_id: str) -> None:
+    scan = db.session.get(Scan, scan_id)
+    if not scan or not scan.jobs:
+        return
+    statuses = [j.status for j in scan.jobs]
+    if any(s in JOB_ACTIVE for s in statuses):
+        if any(s in ("initializing", "running") for s in statuses) or any(s != "queued" for s in statuses):
+            scan.status = "running"
+        db.session.commit()
+        return
+    if scan.finished_at is not None and scan.status not in ("pending", "running"):
+        return  # already finalized
+    completed = [j for j in scan.jobs if j.status == "completed"]
+    if len(completed) == len(statuses):
+        scan.status = "completed"
+    elif all(s == "cancelled" for s in statuses):
+        scan.status = "cancelled"
+    elif completed:
+        scan.status = "partial"
+    else:
+        scan.status = "failed"
+    failed = [f"{j.scanner}: {j.error or j.status}" for j in scan.jobs if j.status != "completed"]
+    scan.error = "; ".join(failed)[:500] or None
+    scan.finished_at = utcnow()
+    if completed:
+        ids = {j.id for j in completed}
+        counted = [f for f in scan.findings if f.job_id in ids]
+        scan.core_score = max(0.0, round(100 - sum(SEVERITY_WEIGHT.get(f.severity, 1) for f in counted), 1))
+    audit.record("scan", scan.status,
+                 f"Scan of {scan.requested_target or scan.target} {scan.status}: {len(scan.findings)} findings"
+                 + (f", score {scan.core_score}" if scan.core_score is not None else "")
+                 + (f" ({scan.error})" if scan.error else ""),
+                 ref_type="scan", ref_id=scan.id, level="info" if scan.status == "completed" else "warning")
+    db.session.commit()
+
+
+def cancel_job(job: ScanJob) -> ScanJob:
+    if job.status not in JOB_ACTIVE:
+        return job
+    process.cancel(job.id)
+    if job.status == "queued":
+        _finish(job, "cancelled", None)
+        finalize_session(job.scan_id)
+        with _slots:
+            _slots.notify_all()
+    return job
+
+
+def cancel_session(scan: Scan) -> Scan:
+    if scan.jobs:
+        for job in scan.jobs:
+            cancel_job(job)
+    elif scan.status in ("pending", "running"):   # a session from before scan jobs
+        scan.status, scan.stage, scan.finished_at = "cancelled", None, utcnow()
+        audit.record("scan", "cancelled", f"Scan of {scan.target} cancelled", ref_type="scan", ref_id=scan.id,
+                     level="warning")
+        db.session.commit()
+        process.cancel(scan.id)
+    return scan
+
+
+def recover_interrupted() -> int:
+    """At startup: anything still marked active was interrupted when VISTA
+    stopped. It is marked failed - never re-run automatically."""
+    jobs = ScanJob.query.filter(ScanJob.status.in_(JOB_ACTIVE)).all()
+    for job in jobs:
+        job.status, job.finished_at = "failed", utcnow()
+        job.error = "interrupted: VISTA stopped before this scan finished"
+    legacy = Scan.query.filter(Scan.status.in_(("pending", "running"))).all()
+    db.session.commit()
+    for scan in legacy:
+        if scan.jobs:
+            scan.finished_at = None
+            finalize_session(scan.id)
+        else:
+            scan.status, scan.finished_at = "failed", utcnow()
+            scan.error = "interrupted: VISTA stopped before this scan finished"
+    if jobs or legacy:
+        audit.record("scan", "recovered", f"{len(jobs)} scan job(s) interrupted by a restart were marked failed",
+                     level="warning")
+    db.session.commit()
+    return len(jobs)

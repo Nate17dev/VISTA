@@ -1,0 +1,192 @@
+import { useState, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
+import { Check, Copy } from 'lucide-react';
+import { cn } from '@/lib/format';
+import { Skeleton } from './Feedback';
+
+export function PageHeader({
+  title,
+  description,
+  icon,
+  actions,
+  eyebrow,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  icon?: ReactNode;
+  actions?: ReactNode;
+  /** A short mono label above the title, e.g. the pipeline stage. */
+  eyebrow?: ReactNode;
+}): JSX.Element {
+  return (
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-4">
+        {icon && (
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-accent">
+            <span className="absolute inset-0 rounded-xl shadow-glow opacity-60" aria-hidden />
+            {icon}
+          </div>
+        )}
+        <div className="min-w-0">
+          {eyebrow && <p className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-accent/80">{eyebrow}</p>}
+          <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
+          {description && <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">{description}</p>}
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+const TONE = {
+  default: 'text-ink',
+  accent: 'text-accent',
+  ok: 'text-ok',
+  warn: 'text-warn',
+  bad: 'text-bad',
+  ai: 'text-ai-soft',
+  critical: 'text-sev-critical',
+  high: 'text-sev-high',
+  medium: 'text-sev-medium',
+  low: 'text-sev-low',
+} as const;
+
+export type StatTone = keyof typeof TONE;
+
+export function Stat({
+  label,
+  value,
+  sub,
+  icon,
+  tone = 'default',
+  loading,
+  index = 0,
+  className,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  icon?: ReactNode;
+  tone?: StatTone;
+  loading?: boolean;
+  index?: number;
+  className?: string;
+}): JSX.Element {
+  return (
+    <motion.div
+      className={cn('card relative overflow-hidden p-4', className)}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.04, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="label">{label}</span>
+        {icon && <span className="text-ink-faint">{icon}</span>}
+      </div>
+      {loading ? (
+        <Skeleton className="mt-3 h-7 w-20" />
+      ) : (
+        <div className={cn('mt-2 font-display text-[26px] font-semibold leading-none tracking-tight tabular', TONE[tone])}>{value}</div>
+      )}
+      {sub && <div className="mt-2 text-xs text-ink-faint">{sub}</div>}
+    </motion.div>
+  );
+}
+
+export function Tabs<T extends string>({
+  value,
+  onChange,
+  tabs,
+  label = 'Sections',
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  tabs: { value: T; label: ReactNode; count?: number }[];
+  label?: string;
+}): JSX.Element {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          role="tab"
+          aria-selected={value === t.value}
+          onClick={() => onChange(t.value)}
+          className={cn(
+            'relative -mb-px flex h-10 shrink-0 items-center gap-2 px-3 text-[13px] font-medium transition-colors',
+            value === t.value ? 'text-ink' : 'text-ink-faint hover:text-ink-muted',
+          )}
+        >
+          {t.label}
+          {t.count !== undefined && <span className="rounded-full bg-raised px-1.5 text-2xs text-ink-muted tabular">{t.count}</span>}
+          <span
+            className={cn(
+              'absolute inset-x-2 -bottom-px h-0.5 origin-center rounded-full bg-accent transition-transform duration-200',
+              value === t.value ? 'scale-x-100' : 'scale-x-0',
+            )}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A key/value row for detail panels. */
+export function Detail({ label, children }: { label: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2 text-[13px]">
+      <dt className="shrink-0 text-ink-faint">{label}</dt>
+      <dd className="min-w-0 break-words text-right text-ink">{children}</dd>
+    </div>
+  );
+}
+
+export function Prose({ label, children, className }: { label: string; children: ReactNode; className?: string }): JSX.Element {
+  return (
+    <section className={className}>
+      <h3 className="label mb-1.5">{label}</h3>
+      <div className="max-w-[72ch] whitespace-pre-line text-[13px] leading-relaxed text-ink-muted">{children}</div>
+    </section>
+  );
+}
+
+export function CodeBlock({ children, label, copy = true }: { children: string; label?: string; copy?: boolean }): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  const doCopy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(children);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      /* clipboard unavailable - the text is still selectable */
+    }
+  };
+  return (
+    <div className="group relative overflow-hidden rounded-lg border border-line-strong bg-canvas">
+      {label && <div className="border-b border-line px-3 py-1.5 font-mono text-2xs text-ink-faint">{label}</div>}
+      {copy && (
+        <button
+          onClick={() => void doCopy()}
+          className="absolute right-1.5 top-1.5 rounded-md border border-line-strong bg-panel/90 p-1 text-ink-faint opacity-0 transition-opacity hover:text-ink focus:opacity-100 group-hover:opacity-100"
+          aria-label={copied ? 'Copied' : 'Copy to clipboard'}
+          title={copied ? 'Copied' : 'Copy'}
+        >
+          {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
+        </button>
+      )}
+      <pre className="max-h-[420px] overflow-auto p-3 font-mono text-xs leading-relaxed text-ink-muted">
+        <code>{children}</code>
+      </pre>
+    </div>
+  );
+}
+
+/** A section label with an optional trailing line, for grouping inside cards. */
+export function SectionLabel({ children, className }: { children: ReactNode; className?: string }): JSX.Element {
+  return (
+    <div className={cn('mb-2 flex items-center gap-3', className)}>
+      <h3 className="label shrink-0">{children}</h3>
+      <span className="h-px flex-1 bg-line" aria-hidden />
+    </div>
+  );
+}

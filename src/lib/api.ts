@@ -1,0 +1,235 @@
+import { bridge, type HttpMethod, type SaveResult } from './bridge';
+import type {
+  ActivityEvent,
+  AIConfig,
+  Analysis,
+  Asset,
+  ChatReply,
+  DatabaseInfo,
+  Diagnostics,
+  Environment,
+  EventKind,
+  Finding,
+  Remediation,
+  RemediationPlan,
+  ReportFormat,
+  Scan,
+  ScanJob,
+  ScannerInfo,
+  ScannerName,
+  ScannerSettings,
+  ScanOptions,
+  SecuritySettings,
+  Summary,
+  TemplateUpdate,
+  Tool,
+} from './types';
+
+/* ────────────────────────────────────────────────────────────────────
+ * Transport.
+ *
+ * 'live'    every call goes to the local VISTA backend through the desktop
+ *           shell's IPC proxy. The renderer never holds the API token.
+ * 'offline' the backend is not reachable. Every call fails with the reason;
+ *           screens show that state, never figures.
+ * 'demo'    only when the operator explicitly opens the bundled sample
+ *           workspace. Reads come from it; writes and every AI call fail -
+ *           nothing is simulated.
+ * ──────────────────────────────────────────────────────────────────── */
+
+export type DataMode = 'live' | 'offline' | 'demo';
+
+let mode: DataMode = bridge() ? 'live' : 'offline';
+let offlineReason = 'The VISTA backend is only reachable inside the desktop app';
+const modeListeners = new Set<() => void>();
+
+export const getMode = (): DataMode => mode;
+
+export function setMode(next: DataMode, reason?: string): void {
+  if (reason) offlineReason = reason;
+  if (next === mode) return;
+  mode = next;
+  modeListeners.forEach((fn) => fn());
+}
+
+export function onModeChange(fn: () => void): () => void {
+  modeListeners.add(fn);
+  return () => modeListeners.delete(fn);
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code: string | null = null,
+    /** The AI provider is not configured, disabled or failing. */
+    readonly aiUnavailable = false,
+    /** Extra fields the backend returned with the error (e.g. plan warnings). */
+    readonly data: Record<string, unknown> | null = null,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+  if (mode === 'demo') {
+    const { demoRequest } = await import('@/demo/adapter');
+    return demoRequest(method, path, body) as T;
+  }
+  const api = bridge();
+  if (mode === 'offline' || !api) throw new ApiError(503, offlineReason, 'offline');
+  const res = await api.backend.request(method, path, body);
+  if (!res.ok) {
+    const data = (res.data ?? null) as ({ error?: string; code?: string; ai_unavailable?: boolean } & Record<string, unknown>) | null;
+    throw new ApiError(res.status, res.error ?? data?.error ?? `Request failed (${res.status})`, data?.code ?? null, Boolean(data?.ai_unavailable), data);
+  }
+  return res.data as T;
+}
+
+/** GET that resolves to null on 404 - for "not generated yet" resources. */
+async function optional<T>(path: string): Promise<T | null> {
+  try {
+    return await request<T>('GET', path);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export const paths = {
+  summary: '/api/dashboard/summary',
+  tools: '/api/tools/health',
+  scanners: '/api/scanners',
+  scannerSettings: '/api/settings/scanners',
+  securitySettings: '/api/settings/security',
+  database: '/api/system/database',
+  logs: (lines: number) => `/api/system/logs?lines=${lines}`,
+  assets: '/api/assets',
+  scans: '/api/scans',
+  scan: (id: string) => `/api/scans/${id}`,
+  scanFindings: (id: string) => `/api/scans/${id}/findings`,
+  findings: '/api/findings',
+  finding: (id: string) => `/api/findings/${id}`,
+  analysis: (id: string) => `/api/findings/${id}/analysis`,
+  findingRemediation: (id: string) => `/api/findings/${id}/remediation`,
+  remediations: '/api/remediations',
+  remediation: (id: string) => `/api/remediations/${id}`,
+  aiConfig: '/api/ai/config',
+  activity: (limit = 200, kind?: EventKind) => `/api/activity?limit=${limit}${kind ? `&kind=${kind}` : ''}`,
+} as const;
+
+export interface StartScanInput {
+  assetId: string;
+  /** An http(s) URL on the asset's host, or omitted to scan the host itself. */
+  target?: string;
+  scanners: ScannerName[];
+  options?: ScanOptions;
+  actor?: string;
+}
+
+export const api = {
+  summary: () => request<Summary>('GET', paths.summary),
+  tools: () => request<Tool[]>('GET', paths.tools),
+
+  // scanners and system
+  scanners: (refresh = false) =>
+    request<{ checked_at: string; scanners: ScannerInfo[] }>('GET', refresh ? `${paths.scanners}?refresh=1` : paths.scanners),
+  diagnose: (name: ScannerName, actor?: string) => request<Diagnostics>('POST', `/api/scanners/${name}/diagnostics`, { actor }),
+  updateTemplates: (actor?: string) => request<{ update: TemplateUpdate }>('POST', '/api/scanners/nuclei/templates/update', { actor }),
+  scannerSettings: () => request<ScannerSettings>('GET', paths.scannerSettings),
+  saveScannerSettings: (patch: Record<string, unknown>) => request<ScannerSettings>('PUT', paths.scannerSettings, patch),
+  securitySettings: () => request<SecuritySettings>('GET', paths.securitySettings),
+  saveSecuritySettings: (labTargets: string[], actor?: string) =>
+    request<SecuritySettings>('PUT', paths.securitySettings, { lab_targets: labTargets, actor }),
+  database: () => request<DatabaseInfo>('GET', paths.database),
+  logs: (lines = 200) => request<{ path: string; lines: string[] }>('GET', paths.logs(lines)),
+
+  // assets
+  assets: () => request<Asset[]>('GET', paths.assets),
+  createAsset: (input: {
+    host: string;
+    name?: string;
+    environment: Environment;
+    authorized: boolean;
+    authorization_ref?: string;
+    authorized_by?: string;
+    actor?: string;
+  }) => request<Asset>('POST', paths.assets, input),
+  setAuthorization: (id: string, input: { authorized: boolean; authorization_ref?: string; authorized_by?: string; actor?: string }) =>
+    request<Asset>('PUT', `/api/assets/${id}/authorization`, input),
+
+  // scans
+  scans: () => request<Scan[]>('GET', paths.scans),
+  scan: (id: string) => request<Scan>('GET', paths.scan(id)),
+  /** The operator confirms permission for every scan; the backend refuses without it. */
+  startScan: (input: StartScanInput) =>
+    request<Scan>('POST', paths.scans, {
+      asset_id: input.assetId,
+      ...(input.target ? { target: input.target } : {}),
+      scanners: input.scanners,
+      ...(input.options ? { options: input.options } : {}),
+      confirm_authorized: true,
+      actor: input.actor,
+    }),
+  cancelScan: (id: string) => request<Scan>('DELETE', paths.scan(id)),
+  cancelJob: (id: string) => request<ScanJob>('DELETE', `/api/scans/jobs/${id}`),
+  scanFindings: (id: string) => request<Finding[]>('GET', paths.scanFindings(id)),
+
+  // findings
+  findings: () => request<Finding[]>('GET', paths.findings),
+  finding: (id: string) => request<Finding>('GET', paths.finding(id)),
+  verify: (id: string, actor?: string) => request<Finding>('POST', `/api/findings/${id}/verify`, { actor }),
+
+  // reports
+  generateReport: (scanId: string, format: ReportFormat = 'pdf') =>
+    request<{ report: string; format: ReportFormat; download: string }>('POST', `/api/scans/${scanId}/report?format=${format}`),
+  saveReport: async (scanId: string, format: ReportFormat = 'pdf'): Promise<SaveResult> => {
+    const b = bridge();
+    if (!b || mode !== 'live') throw new ApiError(503, 'Saving reports needs the VISTA backend');
+    return b.backend.saveReport(scanId, format);
+  },
+
+  // AI
+  aiConfig: () => request<AIConfig>('GET', paths.aiConfig),
+  saveAiConfig: (patch: Partial<AIConfig['settings']> & { actor?: string }) => request<AIConfig>('PUT', paths.aiConfig, patch),
+  testAi: () => request<{ ok: boolean; model: string; latency_ms: number }>('POST', '/api/ai/test'),
+  analysis: (findingId: string) => optional<Analysis>(paths.analysis(findingId)),
+  analyze: (findingId: string, refresh = false, actor?: string) =>
+    request<Analysis>('POST', paths.analysis(findingId), { refresh, actor }),
+  chat: (messages: { role: 'user' | 'assistant'; content: string }[], route?: string) =>
+    request<ChatReply>('POST', '/api/ai/chat', { messages, route }),
+
+  // remediation: recommendation → (edit) → approval → applied by a person → re-test
+  remediations: () => request<Remediation[]>('GET', paths.remediations),
+  remediationFor: (findingId: string) => optional<Remediation>(paths.findingRemediation(findingId)),
+  proposeRemediation: (findingId: string, refresh = false, actor?: string) =>
+    request<Remediation>('POST', paths.findingRemediation(findingId), { refresh, actor }),
+  modifyRemediation: (id: string, plan: Partial<RemediationPlan>, modifiedBy: string) =>
+    request<Remediation>('PUT', paths.remediation(id), { plan, modified_by: modifiedBy }),
+  /** `acknowledgeWarnings` is required by the backend when the plan has validation warnings. */
+  approve: (id: string, approvedBy: string, acknowledgeWarnings = false) =>
+    request<Remediation>('POST', `/api/remediations/${id}/approve`, {
+      confirm: true,
+      approved_by: approvedBy,
+      ...(acknowledgeWarnings ? { acknowledge_warnings: true } : {}),
+    }),
+  reject: (id: string, actor: string, reason?: string) =>
+    request<Remediation>('POST', `/api/remediations/${id}/reject`, { actor, reason }),
+  markApplied: (id: string, appliedBy: string) =>
+    request<Remediation>('POST', `/api/remediations/${id}/applied`, { confirm: true, applied_by: appliedBy }),
+  exportRemediation: async (id: string, format: 'md' | 'patch' = 'md'): Promise<SaveResult> => {
+    const b = bridge();
+    if (!b || mode !== 'live') throw new ApiError(503, 'Exporting a plan needs the VISTA backend');
+    return b.backend.exportRemediation(id, format);
+  },
+
+  activity: (limit?: number, kind?: EventKind) => request<ActivityEvent[]>('GET', paths.activity(limit, kind)),
+};
+
+export function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return 'Something went wrong';
+}
+
+export const isOffline = (err: unknown): boolean => err instanceof ApiError && err.code === 'offline';

@@ -1,0 +1,18 @@
+437 [main] INFO  org.parosproxy.paros.Constant - Copying default configuration to C:\VISTA\zap-home\config.xml
+Job spider set context = vista
+Job spider set url = http://127.0.0.1:8099/
+Job spider set maxDuration = 1
+Job passiveScan-wait set maxDuration = 2
+Job report set template = traditional-json
+Job report set reportDir = C:/VISTA/temp
+Job report set reportFile = zap-report
+Job spider started
+Job spider requesting URL http://127.0.0.1:8099/
+Job spider found 7 URLs
+Job spider finished, time taken: 00:00:00
+Job passiveScan-wait started
+Job passiveScan-wait finished, time taken: 00:00:00
+Job report started
+Job report generated report C:\VISTA\temp\zap-report.json
+Job report finished, time taken: 00:00:00
+Automation plan succeeded!

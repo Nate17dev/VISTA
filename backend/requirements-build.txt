@@ -1,0 +1,3 @@
+# Build-time only: freezes the backend into a self-contained folder that the
+# installer ships. Not needed to run VISTA from source.
+pyinstaller>=6.16

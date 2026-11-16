@@ -1,0 +1,98 @@
+import type { ScannerName, Severity } from './types';
+
+export const cn = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ');
+
+/** Most to least severe. 'unclassified' (no severity reported, e.g. Nikto) comes last. */
+export const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info', 'unclassified'];
+
+export const SEVERITY_LABEL: Record<Severity, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  info: 'Info',
+  unclassified: 'Unclassified',
+};
+
+/** Hex values for charts (must match tailwind.config.cjs sev.*). */
+export const SEVERITY_HEX: Record<Severity, string> = {
+  critical: '#ff4d6a',
+  high: '#f5a524',
+  medium: '#e6cf4a',
+  low: '#5ea2ff',
+  info: '#8a94a6',
+  unclassified: '#a99f8c',
+};
+
+export const ACCENT_HEX = '#f0682a';
+export const AI_HEX = '#9d8cf0';
+
+export const SCANNER_LABEL: Record<ScannerName, string> = {
+  nmap: 'nmap',
+  nuclei: 'Nuclei',
+  nikto: 'Nikto',
+  zap: 'OWASP ZAP',
+};
+
+export const emptyCounts = (): Record<Severity, number> => ({ critical: 0, high: 0, medium: 0, low: 0, info: 0, unclassified: 0 });
+
+export function severityCounts<T extends { severity: Severity }>(items: T[]): Record<Severity, number> {
+  const counts = emptyCounts();
+  for (const item of items) counts[item.severity in counts ? item.severity : 'unclassified'] += 1;
+  return counts;
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatClock(iso: string | null | undefined): string {
+  if (!iso) return '--:--:--';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '--:--:--';
+  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
+export function timeAgo(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) return '—';
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return '—';
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 45) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return formatDateTime(iso);
+}
+
+export function duration(startIso: string | null, endIso: string | null, now = Date.now()): string {
+  if (!startIso) return '—';
+  const start = new Date(startIso).getTime();
+  const end = endIso ? new Date(endIso).getTime() : now;
+  return seconds(Math.max(0, Math.round((end - start) / 1000)));
+}
+
+export function seconds(total: number): string {
+  if (total < 60) return `${total}s`;
+  const m = Math.floor(total / 60);
+  if (m < 60) return `${m}m ${total % 60}s`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+export function bytes(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export const scoreTone = (score: number | null): 'ok' | 'warn' | 'bad' | 'none' =>
+  score === null ? 'none' : score >= 80 ? 'ok' : score >= 50 ? 'warn' : 'bad';
+
+export const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;

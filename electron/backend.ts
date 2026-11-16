@@ -1,0 +1,316 @@
+import { app } from 'electron';
+import { spawn, spawnSync, ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Owns the local VISTA backend process.
+ *
+ * The backend is bound to 127.0.0.1 and requires a bearer token that is
+ * generated here, per launch, and never leaves the main process: the
+ * renderer reaches the API only through the `vista:api` IPC proxy.
+ */
+export type BackendState = 'starting' | 'ready' | 'unavailable' | 'stopped';
+
+export interface BackendStatus {
+  state: BackendState;
+  /** Human-readable reason when not ready. */
+  detail: string | null;
+}
+
+const READY_TIMEOUT_MS = 20_000;
+const DEFAULT_NMAP = 'C:\\Program Files (x86)\\Nmap\\nmap.exe';
+
+let child: ChildProcess | null = null;
+let port: number | null = null;
+const token = randomBytes(32).toString('base64url');
+let status: BackendStatus = { state: 'stopped', detail: 'Backend has not been started' };
+const listeners = new Set<(s: BackendStatus) => void>();
+
+function setStatus(next: BackendStatus): void {
+  status = next;
+  listeners.forEach((fn) => fn(next));
+}
+
+export const backendStatus = (): BackendStatus => status;
+
+export function onBackendStatus(fn: (s: BackendStatus) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+const BACKEND_EXE = process.platform === 'win32' ? 'vista-backend.exe' : 'vista-backend';
+
+/**
+ * Where the backend is, resolved at runtime - never a machine-specific path.
+ *  - packaged: the frozen backend shipped in the app's resources folder
+ *    (<install>/resources/backend/vista-backend.exe), no Python needed;
+ *  - development: the project's own venv running backend/run.py.
+ */
+export function resolveBackend(): { command: string; args: string[]; cwd: string } | { error: string } {
+  if (app.isPackaged) {
+    const dir = path.join(process.resourcesPath, 'backend');
+    const exe = path.join(dir, BACKEND_EXE);
+    return fs.existsSync(exe) ? { command: exe, args: [], cwd: dir } : { error: `The bundled backend is missing (${exe})` };
+  }
+  const root = app.getAppPath();
+  const script = path.join(root, 'backend', 'run.py');
+  const python = process.env.VISTA_PYTHON || path.join(root, 'backend', '.venv', 'Scripts', 'python.exe');
+  if (!fs.existsSync(script) || !fs.existsSync(python)) return { error: 'backend/.venv not found — create it and install backend/requirements.txt' };
+  return { command: python, args: [script], cwd: path.dirname(script) };
+}
+
+export function startBackend(): void {
+  if (child) return;
+  const target = resolveBackend();
+  if ('error' in target) {
+    setStatus({ state: 'unavailable', detail: target.error });
+    return;
+  }
+
+  const env: NodeJS.ProcessEnv = { ...process.env, VISTA_API_TOKEN: token, PYTHONUNBUFFERED: '1' };
+  if (!env.VISTA_NMAP_PATH && fs.existsSync(DEFAULT_NMAP)) env.VISTA_NMAP_PATH = DEFAULT_NMAP;
+
+  setStatus({ state: 'starting', detail: null });
+  const proc = spawn(target.command, target.args, { env, cwd: target.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  child = proc;
+
+  const timer = setTimeout(() => {
+    if (status.state === 'starting') {
+      setStatus({ state: 'unavailable', detail: 'Backend did not report ready within 20s' });
+      stopBackend();
+    }
+  }, READY_TIMEOUT_MS);
+
+  let stderrTail = '';
+  proc.stdout?.setEncoding('utf-8').on('data', (chunk: string) => {
+    const match = /VISTA_READY port=(\d+)/.exec(chunk);
+    if (match && status.state === 'starting') {
+      port = Number(match[1]);
+      clearTimeout(timer);
+      setStatus({ state: 'ready', detail: null });
+    }
+  });
+  proc.stderr?.setEncoding('utf-8').on('data', (chunk: string) => {
+    stderrTail = (stderrTail + chunk).slice(-600);
+  });
+  proc.on('error', (err) => {
+    clearTimeout(timer);
+    child = null;
+    setStatus({ state: 'unavailable', detail: `Could not start the VISTA backend: ${err.message}` });
+  });
+  proc.on('exit', (code) => {
+    clearTimeout(timer);
+    child = null;
+    port = null;
+    if (status.state !== 'unavailable') {
+      const last = stderrTail.trim().split('\n').pop() ?? '';
+      setStatus({ state: 'stopped', detail: `Backend exited (code ${code ?? 'n/a'})${last ? `: ${last}` : ''}` });
+    }
+  });
+}
+
+/**
+ * Stops the backend and everything it started. On Windows, killing the
+ * Python process alone would orphan any running scanner (nuclei, perl,
+ * nmap), so the whole tree rooted at the backend's own pid is terminated.
+ */
+export function stopBackend(): void {
+  const proc = child;
+  child = null;
+  port = null;
+  if (!proc || proc.exitCode !== null) return;
+  if (process.platform === 'win32' && proc.pid) {
+    try {
+      spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { windowsHide: true, timeout: 10_000 });
+    } catch {
+      /* fall through to a direct kill */
+    }
+  }
+  if (proc.exitCode === null) proc.kill();
+}
+
+/* ── the request path used by the IPC proxy ─────────────────────────── */
+
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+const ID = '[A-Za-z0-9-]{1,64}';
+const re = (source: string): RegExp => new RegExp(`^${source}$`);
+
+type QuerySpec = Record<string, RegExp>;
+
+const LIST = (item: string): RegExp => re(`(${item})(,(${item})){0,9}`);
+const FINDINGS_QUERY: QuerySpec = {
+  severity: LIST('critical|high|medium|low|info|unclassified'),
+  scanner: LIST('nuclei|nikto|nmap|zap'),
+  status: LIST('UNVERIFIED|VERIFYING|STILL_DETECTED|FIXED|VERIFY_FAILED'),
+  min_cvss: /^(10(\.0)?|\d(\.\d)?)$/,
+  cvss: /^unavailable$/,
+  cve: /^[A-Za-z0-9-]{1,40}$/,
+  target: /^[A-Za-z0-9.:\-[\]]{1,253}$/,
+  q: /^[^\u0000-\u001f]{1,200}$/,
+  scan_id: re(ID),
+  sort: /^(detected_at|severity|cvss|title|scanner|target)$/,
+  order: /^(asc|desc)$/,
+  limit: /^\d{1,3}$/,
+  offset: /^\d{1,6}$/,
+};
+
+/**
+ * Every call the renderer may make: method, path, and - for routes that take
+ * a query string - each allowed parameter with the pattern its value must
+ * match. Anything else never leaves the main process.
+ */
+const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
+  ['GET', re(`/api/assets(/${ID})?`)],
+  ['POST', re('/api/assets')],
+  ['PUT', re(`/api/assets/${ID}/authorization`)],
+  ['GET', re(`/api/scans(/${ID}(/findings)?)?`)],
+  ['POST', re('/api/scans')],
+  ['DELETE', re(`/api/scans/${ID}`)],
+  ['DELETE', re(`/api/scans/jobs/${ID}`)],
+  ['POST', re(`/api/scans/${ID}/report`), { format: /^(pdf|json|csv)$/ }],
+  ['GET', re('/api/findings'), FINDINGS_QUERY],
+  ['GET', re(`/api/findings/${ID}`)],
+  ['POST', re(`/api/findings/${ID}/verify`)],
+  ['GET', re('/api/tools/health')],
+  ['GET', re('/api/dashboard/summary')],
+  // scanners: detection, diagnostics and an operator-initiated template update
+  ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap))?'), { refresh: /^1$/ }],
+  ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap)/diagnostics')],
+  ['POST', re('/api/scanners/nuclei/templates/update')],
+  ['GET', re('/api/settings/(scanners|security)')],
+  ['PUT', re('/api/settings/(scanners|security)')],
+  ['GET', re('/api/system/database')],
+  ['GET', re('/api/system/logs'), { lines: /^\d{1,4}$/ }],
+  // AI provider (the key itself never crosses this boundary in either direction)
+  ['GET', re('/api/ai/config')],
+  ['PUT', re('/api/ai/config')],
+  ['POST', re('/api/ai/(test|chat)')],
+  ['GET', re(`/api/findings/${ID}/(analysis|remediation)`)],
+  ['POST', re(`/api/findings/${ID}/(analysis|remediation)`)],
+  // remediation review - there is deliberately no "execute"
+  ['GET', re(`/api/remediations(/${ID})?`)],
+  ['PUT', re(`/api/remediations/${ID}`)],
+  ['POST', re(`/api/remediations/${ID}/(approve|reject|applied)`)],
+  // activity log
+  ['GET', re('/api/activity'), { limit: /^\d{1,4}$/, kind: /^[a-z]{1,20}$/ }],
+];
+
+function queryAllowed(query: string, spec: QuerySpec | undefined): boolean {
+  if (query === '') return true;
+  if (!spec || query.length > 1024) return false;
+  const seen = new Set<string>();
+  for (const part of query.split('&')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) return false;
+    let key: string;
+    let value: string;
+    try {
+      key = decodeURIComponent(part.slice(0, eq));
+      value = decodeURIComponent(part.slice(eq + 1).replace(/\+/g, ' '));
+    } catch {
+      return false;
+    }
+    const pattern = spec[key];
+    if (!Object.prototype.hasOwnProperty.call(spec, key) || seen.has(key) || !pattern.test(value)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
+export function isAllowedCall(method: unknown, apiPath: unknown): method is ApiMethod {
+  if (typeof method !== 'string' || typeof apiPath !== 'string' || apiPath.length > 2048) return false;
+  const q = apiPath.indexOf('?');
+  const path = q === -1 ? apiPath : apiPath.slice(0, q);
+  const query = q === -1 ? '' : apiPath.slice(q + 1);
+  if (q !== -1 && query === '') return false;
+  return ALLOWED.some(([m, pattern, spec]) => m === method && pattern.test(path) && queryAllowed(query, spec));
+}
+
+export interface ApiResult {
+  ok: boolean;
+  status: number;
+  data: unknown;
+  error: string | null;
+}
+
+const MAX_BODY_BYTES = 16_384;
+const REQUEST_TIMEOUT_MS = 15_000;
+/** AI generation waits on the provider: the backend allows up to 120s plus one retry. */
+const AI_TIMEOUT_MS = 150_000;
+const AI_GENERATION = new RegExp(`^/api/(ai/(test|chat)|findings/${ID}/(analysis|remediation))$`);
+
+/** Scanner detection and diagnostics start processes (version probes, template listing). */
+const SCANNER_TIMEOUT_MS = 120_000;
+const SCANNER_PROBE = /^\/api\/(scanners(\/\w+)?\?refresh=1|scanners\/\w+\/diagnostics|tools\/health|scans|settings\/scanners)$/;
+
+export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
+  if (method === 'POST' && AI_GENERATION.test(apiPath)) return AI_TIMEOUT_MS;
+  if (SCANNER_PROBE.test(apiPath) && (method !== 'GET' || apiPath.includes('refresh=1') || apiPath.endsWith('/health'))) {
+    return SCANNER_TIMEOUT_MS;
+  }
+  return REQUEST_TIMEOUT_MS;
+};
+
+export async function callBackend(method: ApiMethod, apiPath: string, body?: unknown): Promise<ApiResult> {
+  if (status.state !== 'ready' || !port) {
+    return { ok: false, status: 503, data: null, error: status.detail ?? 'Backend is not running' };
+  }
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  if (payload && payload.length > MAX_BODY_BYTES) {
+    return { ok: false, status: 413, data: null, error: 'Request body too large' };
+  }
+
+  // The backend prints READY just before it binds, so allow a short retry.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}${apiPath}`, {
+        method,
+        body: payload,
+        headers: { Authorization: `Bearer ${token}`, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+        signal: AbortSignal.timeout(timeoutFor(method, apiPath)),
+      });
+      const data: unknown = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
+      const error = res.ok ? null : ((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+      return { ok: res.ok, status: res.status, data, error };
+    } catch (err) {
+      const refused = (err as { cause?: { code?: string } }).cause?.code === 'ECONNREFUSED';
+      if (refused && attempt < 4) {
+        await new Promise((r) => setTimeout(r, 250));
+        continue;
+      }
+      const timedOut = (err as Error).name === 'TimeoutError';
+      return { ok: false, status: 0, data: null, error: timedOut ? 'Backend request timed out' : 'Backend unreachable' };
+    }
+  }
+}
+
+export type ReportFormat = 'pdf' | 'json' | 'csv';
+export const REPORT_FORMATS: readonly ReportFormat[] = ['pdf', 'json', 'csv'];
+export type RemediationFormat = 'md' | 'patch';
+
+const isId = (value: unknown): value is string => typeof value === 'string' && new RegExp(`^${ID}$`).test(value);
+
+async function fetchBinary(apiPath: string): Promise<Buffer | null> {
+  if (status.state !== 'ready' || !port) return null;
+  const res = await fetch(`http://127.0.0.1:${port}${apiPath}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+}
+
+/** A generated report's bytes (binary, so not through callBackend). */
+export async function downloadReport(scanId: unknown, format: unknown): Promise<Buffer | null> {
+  if (!isId(scanId) || !REPORT_FORMATS.includes(format as ReportFormat)) return null;
+  return fetchBinary(`/api/scans/${scanId}/report/download?format=${format}`);
+}
+
+/** An approved remediation plan as Markdown or a patch. */
+export async function downloadRemediation(id: unknown, format: unknown, actor: string | null): Promise<Buffer | null> {
+  if (!isId(id) || (format !== 'md' && format !== 'patch')) return null;
+  const who = actor ? `&actor=${encodeURIComponent(actor)}` : '';
+  return fetchBinary(`/api/remediations/${id}/export?format=${format}${who}`);
+}

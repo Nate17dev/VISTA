@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api, paths } from '@/lib/api';
+import { currentFindings } from '@/lib/priority';
+import { useQuery } from '@/lib/query';
+import type { EventKind, Scan } from '@/lib/types';
+
+/* Shared queries. Keys are API paths, so a mutation can invalidate('/api/scans')
+ * and every screen showing scans refreshes. Polling speeds up only while
+ * something is actually in progress. */
+
+export const isActiveScan = (s: Scan): boolean => s.status === 'pending' || s.status === 'running';
+export const isFinishedScan = (s: Scan): boolean => s.status === 'completed' || s.status === 'partial';
+
+function useAdaptivePoll(active: boolean, fast: number, slow: number | false): number | false {
+  const [poll, setPoll] = useState<number | false>(slow);
+  useEffect(() => setPoll(active ? fast : slow), [active, fast, slow]);
+  return poll;
+}
+
+export function useScans() {
+  const [active, setActive] = useState(false);
+  const poll = useAdaptivePoll(active, 2500, 20_000);
+  const q = useQuery(paths.scans, api.scans, { poll });
+  const nowActive = Boolean(q.data?.some(isActiveScan));
+  useEffect(() => setActive(nowActive), [nowActive]);
+  return q;
+}
+
+export function useFindings() {
+  const [active, setActive] = useState(false);
+  const poll = useAdaptivePoll(active, 3000, false);
+  const q = useQuery(paths.findings, api.findings, { poll });
+  const verifying = Boolean(q.data?.some((f) => f.verify_status === 'VERIFYING'));
+  useEffect(() => setActive(verifying), [verifying]);
+  return q;
+}
+
+export const useAssets = () => useQuery(paths.assets, api.assets);
+export const useSummary = () => useQuery(paths.summary, api.summary);
+export const useTools = () => useQuery(paths.tools, api.tools);
+export const useAiConfig = () => useQuery(paths.aiConfig, api.aiConfig);
+export const useScannerSettings = () => useQuery(paths.scannerSettings, api.scannerSettings);
+export const useSecuritySettings = () => useQuery(paths.securitySettings, api.securitySettings);
+export const useDatabase = () => useQuery(paths.database, api.database);
+export const useLogs = (lines = 200) => useQuery(paths.logs(lines), () => api.logs(lines));
+export const useFinding = (id: string | null) => useQuery(id ? paths.finding(id) : null, () => api.finding(id as string));
+
+/** The scanner registry. Polls while a Nuclei template update runs. */
+export function useScanners() {
+  const [active, setActive] = useState(false);
+  const poll = useAdaptivePoll(active, 3000, false);
+  const q = useQuery(paths.scanners, () => api.scanners(), { poll });
+  const updating = Boolean(q.data?.scanners.some((s) => s.templates?.update.state === 'running'));
+  useEffect(() => setActive(updating), [updating]);
+  return q;
+}
+export const useScanFindings = (scanId: string | null) =>
+  useQuery(scanId ? paths.scanFindings(scanId) : null, () => api.scanFindings(scanId as string));
+
+export function useRemediations() {
+  const [active, setActive] = useState(false);
+  const poll = useAdaptivePoll(active, 3000, false);
+  const q = useQuery(paths.remediations, api.remediations, { poll });
+  const verifying = Boolean(q.data?.some((r) => r.outcome === 'verifying'));
+  useEffect(() => setActive(verifying), [verifying]);
+  return q;
+}
+
+export const useActivity = (limit = 200, kind?: EventKind) =>
+  useQuery(paths.activity(limit, kind), () => api.activity(limit, kind), { poll: 15_000 });
+
+export const useAnalysis = (findingId: string | null) =>
+  useQuery(findingId ? paths.analysis(findingId) : null, () => api.analysis(findingId as string));
+
+export const useFindingRemediation = (findingId: string | null) =>
+  useQuery(findingId ? paths.findingRemediation(findingId) : null, () => api.remediationFor(findingId as string));
+
+/** Findings from each target's latest completed scan - the current open picture. */
+export function useCurrentFindings() {
+  const findings = useFindings();
+  const scans = useScans();
+  const data = useMemo(
+    () => (findings.data && scans.data ? currentFindings(findings.data, scans.data) : undefined),
+    [findings.data, scans.data],
+  );
+  return {
+    data,
+    loading: findings.loading || scans.loading,
+    error: findings.error ?? scans.error,
+    refresh: async () => {
+      await Promise.all([findings.refresh(), scans.refresh()]);
+    },
+  };
+}

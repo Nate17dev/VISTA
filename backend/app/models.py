@@ -1,0 +1,433 @@
+import json
+import uuid
+from datetime import datetime, timezone
+
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _duration(start: datetime | None, end: datetime | None) -> float | None:
+    if not start or not end:
+        return None
+    # SQLite returns naive datetimes (stored as UTC); new values are aware.
+    start, end = start.replace(tzinfo=None), end.replace(tzinfo=None)
+    return round((end - start).total_seconds(), 1)
+
+
+def _iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    # SQLite hands datetimes back naive; they were written as UTC.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
+
+
+class Asset(db.Model):
+    """A host VISTA is allowed to know about. Only an authorized asset can be
+    scanned: the authorization reference is the operator's record of the
+    owner's written permission, and it is required, not optional."""
+
+    __tablename__ = "assets"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    host = db.Column(db.String(253), nullable=False, unique=True)
+    name = db.Column(db.String(120), nullable=False)
+    environment = db.Column(db.String(20), nullable=False, default="lab")  # production/staging/lab
+    authorized = db.Column(db.Boolean, nullable=False, default=False)
+    authorization_ref = db.Column(db.String(255), nullable=True)
+    authorized_by = db.Column(db.String(120), nullable=True)
+    authorized_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "host": self.host,
+            "name": self.name,
+            "environment": self.environment,
+            "authorized": self.authorized,
+            "authorization_ref": self.authorization_ref,
+            "authorized_by": self.authorized_by,
+            "authorized_at": _iso(self.authorized_at),
+            "created_at": _iso(self.created_at),
+        }
+
+
+class Scan(db.Model):
+    """A scan session: one target, one authorization confirmation, and one
+    job per selected scanner. Sessions created before scan jobs existed have
+    no jobs and keep their original pipeline status."""
+
+    __tablename__ = "scans"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    asset_id = db.Column(db.String(36), db.ForeignKey("assets.id"), nullable=True)
+    target = db.Column(db.String(255), nullable=False)   # the host
+    requested_target = db.Column(db.String(2048), nullable=True)   # URL/host as entered
+    status = db.Column(db.String(20), nullable=False, default="pending", index=True)  # pending/running/completed/partial/failed/cancelled
+    stage = db.Column(db.String(20), nullable=True)  # legacy pipeline stage
+    error = db.Column(db.String(500), nullable=True)
+    started_at = db.Column(db.DateTime, default=utcnow, index=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+    open_ports = db.Column(db.Integer, default=0)
+    core_score = db.Column(db.Float, nullable=True)
+    confirmed_by = db.Column(db.String(120), nullable=True)   # who confirmed permission to scan
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+    resolved_ips = db.Column(db.String(500), nullable=True)
+
+    findings = db.relationship("Finding", backref="scan", cascade="all, delete-orphan")
+    jobs = db.relationship("ScanJob", backref="scan", cascade="all, delete-orphan", order_by="ScanJob.created_at")
+    asset = db.relationship("Asset")
+
+    def to_dict(self, with_jobs: bool = True):
+        data = {
+            "id": self.id,
+            "asset_id": self.asset_id,
+            "target": self.target,
+            "requested_target": self.requested_target or self.target,
+            "status": self.status,
+            "stage": self.stage,
+            "error": self.error,
+            "started_at": _iso(self.started_at),
+            "finished_at": _iso(self.finished_at),
+            "duration_seconds": _duration(self.started_at, self.finished_at),
+            "open_ports": self.open_ports,
+            "core_score": self.core_score,
+            "finding_count": len(self.findings),
+            "scanners": [j.scanner for j in self.jobs],
+            "confirmed_by": self.confirmed_by,
+            "environment": self.asset.environment if self.asset else None,
+        }
+        if with_jobs:
+            data["jobs"] = [j.to_dict() for j in self.jobs]
+        return data
+
+
+JOB_ACTIVE = ("queued", "initializing", "running")
+JOB_TERMINAL = ("completed", "failed", "cancelled", "timed_out")
+
+
+class ScanJob(db.Model):
+    """One scanner run inside a session: its own process, status and output."""
+
+    __tablename__ = "scan_jobs"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    scan_id = db.Column(db.String(36), db.ForeignKey("scans.id"), nullable=False, index=True)
+    scanner = db.Column(db.String(20), nullable=False)      # nuclei / nikto / nmap
+    status = db.Column(db.String(20), nullable=False, default="queued", index=True)
+    target = db.Column(db.String(2048), nullable=False)     # exactly what the scanner was given
+    config = db.Column(db.Text, default="{}")                # validated options (JSON)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    started_at = db.Column(db.DateTime, nullable=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+    exit_code = db.Column(db.Integer, nullable=True)
+    error = db.Column(db.String(1000), nullable=True)
+    stderr_tail = db.Column(db.Text, nullable=True)
+    scanner_version = db.Column(db.String(40), nullable=True)
+    findings_count = db.Column(db.Integer, default=0)
+    output_bytes = db.Column(db.Integer, default=0)
+    output_truncated = db.Column(db.Boolean, default=False)
+    parser = db.Column(db.String(20), nullable=True)         # jsonl / json / csv / text
+    parse_notes = db.Column(db.Text, nullable=True)          # JSON: skipped records, errors
+    requested_by = db.Column(db.String(120), nullable=True)
+    progress = db.Column(db.Text, nullable=True)             # JSON: the scanner's own statistics, if it reports any
+    warning = db.Column(db.String(500), nullable=True)       # e.g. failed requests: results may be incomplete
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "scan_id": self.scan_id,
+            "scanner": self.scanner,
+            "status": self.status,
+            "target": self.target,
+            "config": json.loads(self.config or "{}"),
+            "created_at": _iso(self.created_at),
+            "started_at": _iso(self.started_at),
+            "finished_at": _iso(self.finished_at),
+            "duration_seconds": _duration(self.started_at, self.finished_at),
+            "exit_code": self.exit_code,
+            "error": self.error,
+            "stderr_tail": self.stderr_tail,
+            "scanner_version": self.scanner_version,
+            "findings_count": self.findings_count or 0,
+            "output_bytes": self.output_bytes or 0,
+            "output_truncated": bool(self.output_truncated),
+            "parser": self.parser,
+            "parse_notes": json.loads(self.parse_notes) if self.parse_notes else None,
+            "requested_by": self.requested_by,
+            "progress": json.loads(self.progress) if self.progress else None,
+            "warning": self.warning,
+        }
+
+
+def _json_list(text):
+    if not text:
+        return []
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return []
+    return value if isinstance(value, list) else []
+
+
+class Finding(db.Model):
+    __tablename__ = "findings"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    scan_id = db.Column(db.String(36), db.ForeignKey("scans.id"), nullable=False, index=True)
+    job_id = db.Column(db.String(36), db.ForeignKey("scan_jobs.id"), nullable=True, index=True)
+
+    # What a re-test of the same check reports (verification matches on it).
+    identity_key = db.Column(db.String(512), nullable=False)
+    # Stable identity of this check at this location, across scans.
+    fingerprint = db.Column(db.String(64), nullable=True, index=True)
+    scanner = db.Column(db.String(20), nullable=True, index=True)
+
+    title = db.Column(db.String(255), nullable=False)
+    severity = db.Column(db.String(20), nullable=False, default="info", index=True)  # ... info / unclassified
+    port = db.Column(db.Integer, nullable=True)
+    service = db.Column(db.String(100), nullable=True)
+    sources = db.Column(db.String(255), default="")  # comma list: nmap,nuclei,nikto
+    description = db.Column(db.Text, default="")
+    verify_status = db.Column(db.String(30), default="UNVERIFIED")  # UNVERIFIED/VERIFYING/STILL_DETECTED/FIXED/VERIFY_FAILED
+    detected_at = db.Column(db.DateTime, default=utcnow, index=True)
+
+    host = db.Column(db.String(500), nullable=True)
+    ip = db.Column(db.String(64), nullable=True)
+    protocol = db.Column(db.String(20), nullable=True)
+    url = db.Column(db.String(2048), nullable=True)
+    method = db.Column(db.String(16), nullable=True)
+    template_id = db.Column(db.String(200), nullable=True)
+    matcher_name = db.Column(db.String(200), nullable=True)
+    scanner_ref = db.Column(db.String(60), nullable=True)   # Nikto test id / OSVDB, nmap service
+    cve_ids = db.Column(db.Text, nullable=True)             # JSON list
+    cwe_ids = db.Column(db.Text, nullable=True)             # JSON list
+    references = db.Column(db.Text, nullable=True)          # JSON list
+    tags = db.Column(db.Text, nullable=True)                # JSON list
+    extracted = db.Column(db.Text, nullable=True)           # JSON list
+    evidence = db.Column(db.Text, nullable=True)            # raw scanner record, capped
+
+    # CVSS as reported by the scanner. Verified = VISTA recomputed a 3.x score
+    # from the vector; a 4.0 score is kept as reported (vector validated).
+    cvss_score = db.Column(db.Float, nullable=True)
+    cvss_vector = db.Column(db.String(200), nullable=True)
+    cvss_source = db.Column(db.String(20), nullable=True)   # "scanner" or None
+    cvss_version = db.Column(db.String(8), nullable=True)
+    cvss_verified = db.Column(db.Boolean, default=False)
+    cvss_note = db.Column(db.String(200), nullable=True)
+    # A proposal from AI analysis - kept apart, never overwrites the above.
+    ai_cvss_vector = db.Column(db.String(200), nullable=True)
+    ai_cvss_score = db.Column(db.Float, nullable=True)
+
+    diagnosis = db.relationship("Diagnosis", backref="finding", uselist=False, cascade="all, delete-orphan")
+
+    def to_dict(self, with_evidence: bool = False):
+        data = {
+            "id": self.id,
+            "scan_id": self.scan_id,
+            "job_id": self.job_id,
+            "target": self.scan.target if self.scan else None,
+            "title": self.title,
+            "severity": self.severity,
+            "port": self.port,
+            "service": self.service,
+            "scanner": self.scanner or (self.sources.split(",")[0] if self.sources else None),
+            "sources": self.sources.split(",") if self.sources else [],
+            "description": self.description,
+            "verify_status": self.verify_status,
+            "detected_at": _iso(self.detected_at),
+            "diagnosis": self.diagnosis.text if self.diagnosis else None,
+            "remediation": self.diagnosis.remediation if self.diagnosis else None,
+            "fingerprint": self.fingerprint,
+            "host": self.host,
+            "ip": self.ip,
+            "protocol": self.protocol,
+            "url": self.url,
+            "method": self.method,
+            "template_id": self.template_id,
+            "matcher_name": self.matcher_name,
+            "scanner_ref": self.scanner_ref,
+            "cve_ids": _json_list(self.cve_ids),
+            "cwe_ids": _json_list(self.cwe_ids),
+            "references": _json_list(self.references),
+            "tags": _json_list(self.tags),
+            "cvss_score": self.cvss_score,
+            "cvss_vector": self.cvss_vector,
+            "cvss_source": self.cvss_source,
+            "cvss_version": self.cvss_version,
+            "cvss_verified": bool(self.cvss_verified),
+            "cvss_note": self.cvss_note,
+            "ai_cvss_score": self.ai_cvss_score,
+            "ai_cvss_vector": self.ai_cvss_vector,
+            "environment": self.scan.asset.environment if self.scan and self.scan.asset else None,
+            "has_ai_analysis": self.ai_analysis is not None,
+        }
+        if with_evidence:
+            data["extracted"] = _json_list(self.extracted)
+            data["evidence"] = self.evidence
+        return data
+
+
+class Diagnosis(db.Model):
+    __tablename__ = "diagnoses"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    finding_id = db.Column(db.String(36), db.ForeignKey("findings.id"), nullable=False, unique=True)
+    text = db.Column(db.Text, nullable=False)
+    remediation = db.Column(db.Text, default="")
+
+
+class ToolStatus(db.Model):
+    __tablename__ = "tool_status"
+
+    tool = db.Column(db.String(50), primary_key=True)
+    available = db.Column(db.Boolean, default=False)
+    version = db.Column(db.String(100), default="")
+    checked_at = db.Column(db.DateTime, default=utcnow)
+
+    def to_dict(self):
+        return {
+            "tool": self.tool,
+            "available": self.available,
+            "version": self.version,
+            "checked_at": _iso(self.checked_at),
+        }
+
+
+class AIAnalysis(db.Model):
+    """The latest AI analysis of one finding, exactly as the provider returned
+    it after schema validation. Never synthesized locally."""
+
+    __tablename__ = "ai_analyses"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    finding_id = db.Column(db.String(36), db.ForeignKey("findings.id"), nullable=False, unique=True)
+    model = db.Column(db.String(128), nullable=False)
+    payload = db.Column(db.Text, nullable=False)  # JSON
+    latency_ms = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    finding = db.relationship(
+        "Finding", backref=db.backref("ai_analysis", uselist=False, cascade="all, delete-orphan")
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "finding_id": self.finding_id,
+            "model": self.model,
+            "analysis": json.loads(self.payload),
+            "latency_ms": self.latency_ms,
+            "created_at": _iso(self.created_at),
+        }
+
+
+class Remediation(db.Model):
+    """An AI-proposed remediation plan and its approval trail.
+
+    VISTA never applies a plan to a target. The operator applies it, marks it
+    applied (an explicit, confirmed step), and VISTA re-scans to verify."""
+
+    __tablename__ = "remediations"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    finding_id = db.Column(db.String(36), db.ForeignKey("findings.id"), nullable=False, index=True)
+    status = db.Column(db.String(20), nullable=False, default="proposed")  # proposed/approved/applied/rejected
+    model = db.Column(db.String(128), nullable=False)
+    plan = db.Column(db.Text, nullable=False)  # JSON
+    created_at = db.Column(db.DateTime, default=utcnow)
+    approved_by = db.Column(db.String(120), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+    applied_by = db.Column(db.String(120), nullable=True)
+    applied_at = db.Column(db.DateTime, nullable=True)
+    rejected_by = db.Column(db.String(120), nullable=True)
+    rejected_reason = db.Column(db.String(500), nullable=True)
+    validation = db.Column(db.Text, nullable=True)       # plan_checks result (JSON)
+    exported_by = db.Column(db.String(120), nullable=True)
+    exported_at = db.Column(db.DateTime, nullable=True)
+    # A person may edit a proposed plan before approving it. The AI's own
+    # recommendation is kept as it was, so the two can always be told apart.
+    original_plan = db.Column(db.Text, nullable=True)   # JSON, set on the first edit
+    modified_by = db.Column(db.String(120), nullable=True)
+    modified_at = db.Column(db.DateTime, nullable=True)
+
+    finding = db.relationship("Finding", backref=db.backref("remediations", cascade="all, delete-orphan"))
+
+    def outcome(self) -> str:
+        """Where the remediation actually stands. Once applied, the finding's
+        verification result is the truth, not the plan's own status."""
+        if self.status != "applied" or not self.finding:
+            return self.status
+        return {
+            "VERIFYING": "verifying",
+            "FIXED": "verified",
+            "STILL_DETECTED": "still_detected",
+            "VERIFY_FAILED": "verify_failed",
+        }.get(self.finding.verify_status, "applied")
+
+    def to_dict(self):
+        finding = self.finding
+        return {
+            "id": self.id,
+            "finding_id": self.finding_id,
+            "finding_title": finding.title if finding else None,
+            "finding_severity": finding.severity if finding else None,
+            "target": finding.scan.target if finding and finding.scan else None,
+            "status": self.status,
+            "outcome": self.outcome(),
+            "model": self.model,
+            "plan": json.loads(self.plan),
+            "created_at": _iso(self.created_at),
+            "approved_by": self.approved_by,
+            "approved_at": _iso(self.approved_at),
+            "applied_by": self.applied_by,
+            "applied_at": _iso(self.applied_at),
+            "rejected_by": self.rejected_by,
+            "rejected_reason": self.rejected_reason,
+            "validation": json.loads(self.validation) if self.validation else None,
+            "exported_by": self.exported_by,
+            "exported_at": _iso(self.exported_at),
+            "original_plan": json.loads(self.original_plan) if self.original_plan else None,
+            "modified_by": self.modified_by,
+            "modified_at": _iso(self.modified_at),
+        }
+
+
+class Event(db.Model):
+    """Audit trail: who did what, to which record, and when."""
+
+    __tablename__ = "events"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    ts = db.Column(db.DateTime, default=utcnow, index=True)
+    kind = db.Column(db.String(20), nullable=False)  # asset/scan/verification/ai/remediation/settings
+    action = db.Column(db.String(40), nullable=False)
+    level = db.Column(db.String(10), nullable=False, default="info")  # info/warning/error
+    message = db.Column(db.String(500), nullable=False)
+    ref_type = db.Column(db.String(20), nullable=True)
+    ref_id = db.Column(db.String(36), nullable=True)
+    actor = db.Column(db.String(120), nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "ts": _iso(self.ts),
+            "kind": self.kind,
+            "action": self.action,
+            "level": self.level,
+            "message": self.message,
+            "ref_type": self.ref_type,
+            "ref_id": self.ref_id,
+            "actor": self.actor,
+        }

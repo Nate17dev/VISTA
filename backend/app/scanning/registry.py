@@ -1,0 +1,650 @@
+"""Scanner registry: where each scanner is, whether it works, what it offers.
+
+Detection only ever *runs* a candidate with a version flag, and only after
+finding it at a configured path, on PATH or in a well-known install
+location. Nothing is downloaded or installed. Results are cached because
+probing starts processes; callers ask for a refresh explicitly.
+"""
+import glob
+import logging
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+from pathlib import Path
+
+from .. import audit
+from . import process, settings as scan_settings
+
+log = logging.getLogger(__name__)
+
+_WINDOWS = sys.platform == "win32"
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+PROBE_TIMEOUT = 30
+CACHE_SECONDS = 300
+
+EXPECTED_NAMES = {
+    "nuclei": {"nuclei.exe", "nuclei"},
+    "nmap": {"nmap.exe", "nmap"},
+    "perl": {"perl.exe", "perl"},
+    "nikto": {"nikto.pl", "nikto"},
+    "java": {"java.exe", "java"},
+}
+
+_cache: dict = {"at": 0.0, "data": None}
+_cache_lock = threading.Lock()
+_template_update = {"state": "idle", "started_at": None, "finished_at": None, "message": None}
+
+
+# ── helpers ──────────────────────────────────────────────────────────
+def _clean(text: str) -> str:
+    return _ANSI.sub("", text or "")
+
+
+def probe(args: list[str], timeout: int = PROBE_TIMEOUT, cwd: str | None = None) -> tuple[bool, str]:
+    """Runs a harmless informational command; returns (ran_ok, combined output)."""
+    try:
+        result = process.run(args, timeout=timeout, cwd=cwd)
+    except process.ToolFailed as exc:
+        return False, str(exc)
+    except Exception as exc:  # detection must never take the API down
+        return False, f"{type(exc).__name__}: {exc}"
+    output = _clean(result.stdout + "\n" + result.stderr_tail).strip()
+    if result.timed_out:
+        return False, f"timed out after {timeout}s"
+    return result.exit_code == 0, output
+
+
+def _home() -> Path:
+    return Path(os.environ.get("USERPROFILE") or Path.home())
+
+
+def _existing(paths) -> list[str]:
+    seen, out = set(), []
+    for p in paths:
+        if not p:
+            continue
+        p = os.path.normpath(os.path.expandvars(str(p)))
+        key = p.lower() if _WINDOWS else p
+        if key not in seen and os.path.isfile(p):
+            seen.add(key)
+            out.append(p)
+    return out
+
+
+def _env_path(var: str) -> str | None:
+    value = os.environ.get(var)
+    if not value or os.path.basename(value) == value:  # a bare name like "nuclei"
+        return shutil.which(value) if value else None
+    return value
+
+
+def _is_git_perl(path: str) -> bool:
+    return bool(re.search(r"[\\/]git[\\/](usr[\\/])?bin[\\/]perl(\.exe)?$", path, re.I))
+
+
+def _file_readable(path: str) -> tuple[bool, str | None]:
+    """Antivirus quarantine shows up as a file that exists but cannot be read."""
+    try:
+        with open(path, "rb") as fh:
+            fh.read(64)
+        return True, None
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 225 or "virus" in str(exc).lower():
+            return False, ("Windows blocked reading this file as potentially unwanted software. Security scanners are "
+                           "often flagged this way; allowing it is your decision, in Windows Security → Protection history.")
+        return False, f"cannot be read: {exc.strerror or exc}"
+
+
+# ── candidates ───────────────────────────────────────────────────────
+def nuclei_candidates(cfg: dict) -> list[str]:
+    if _WINDOWS:
+        tools = r"C:\Tools"
+        extra = [os.path.join(tools, "nuclei.exe"), *sorted(glob.glob(os.path.join(tools, "*", "nuclei.exe"))),
+                 str(_home() / "go" / "bin" / "nuclei.exe"),
+                 os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "nuclei", "nuclei.exe"),
+                 r"C:\Program Files\nuclei\nuclei.exe", str(_home() / "scoop" / "shims" / "nuclei.exe"),
+                 r"C:\ProgramData\chocolatey\bin\nuclei.exe"]
+    else:
+        extra = [str(_home() / "go" / "bin" / "nuclei"), "/usr/local/bin/nuclei", "/usr/bin/nuclei"]
+    return _existing([cfg["nuclei"].get("path"), _env_path("VISTA_NUCLEI_PATH"), shutil.which("nuclei"), *extra])
+
+
+def nmap_candidates(cfg: dict) -> list[str]:
+    extra = [r"C:\Program Files (x86)\Nmap\nmap.exe", r"C:\Program Files\Nmap\nmap.exe"] if _WINDOWS else ["/usr/bin/nmap", "/usr/local/bin/nmap"]
+    return _existing([cfg["nmap"].get("path"), _env_path("VISTA_NMAP_PATH"), shutil.which("nmap"), *extra])
+
+
+def perl_candidates(cfg: dict) -> tuple[list[str], list[str]]:
+    """Returns (usable candidates, skipped Git-for-Windows perls)."""
+    extra = [r"C:\Strawberry\perl\bin\perl.exe", r"C:\Perl64\bin\perl.exe", r"C:\Perl\bin\perl.exe"] if _WINDOWS else ["/usr/bin/perl"]
+    found = _existing([cfg["nikto"].get("perl_path"), _env_path("VISTA_PERL_PATH"), *extra, shutil.which("perl")])
+    configured = cfg["nikto"].get("perl_path")
+    skipped = [p for p in found if _is_git_perl(p) and p != configured]
+    return [p for p in found if p not in skipped], skipped
+
+
+def nikto_candidates(cfg: dict) -> tuple[list[str], list[str]]:
+    """Returns (existing scripts, install folders whose nikto.pl is missing)."""
+    patterns = [r"C:\Tools\nikto\program\nikto.pl", r"C:\Tools\nikto*\program\nikto.pl", r"C:\Tools\nikto*\nikto.pl",
+                str(_home() / "nikto" / "program" / "nikto.pl")] if _WINDOWS else ["/usr/share/nikto/nikto.pl", "/opt/nikto/program/nikto.pl"]
+    globbed = [p for pattern in patterns for p in sorted(glob.glob(pattern))]
+    env = os.environ.get("VISTA_NIKTO_PATH")
+    env = env if env and os.path.basename(env) != env else None
+    found = _existing([cfg["nikto"].get("script_path"), env, shutil.which("nikto.pl"), shutil.which("nikto"), *globbed])
+    folders = sorted(glob.glob(r"C:\Tools\nikto*\program")) if _WINDOWS else []
+    missing = [f for f in folders if not os.path.exists(os.path.join(f, "nikto.pl"))]
+    return found, missing
+
+
+# ── individual scanners ──────────────────────────────────────────────
+_NUCLEI_VERSION = re.compile(r"Nuclei Engine Version:\s*v?([\d.]+)", re.I)
+_TEMPLATES_VERSION = re.compile(r"nuclei-templates version:\s*v?([\d.]+)\s*\(([^)]+)\)", re.I)
+_NMAP_VERSION = re.compile(r"Nmap version\s+([\d.]+\w*)", re.I)
+_PERL_VERSION = re.compile(r"\(v(\d+\.\d+\.\d+)\)")
+_NIKTO_VERSION = re.compile(r"Nikto\s+(?:Version\s+|v)?(\d+\.\d+\.\d+)", re.I)
+
+
+def parse_nuclei_version(text: str) -> str | None:
+    m = _NUCLEI_VERSION.search(_clean(text))
+    return m.group(1) if m else None
+
+
+def parse_templates_version(text: str) -> tuple[str | None, str | None]:
+    m = _TEMPLATES_VERSION.search(_clean(text))
+    return (m.group(1), m.group(2).strip()) if m else (None, None)
+
+
+def parse_nmap_version(text: str) -> str | None:
+    m = _NMAP_VERSION.search(text or "")
+    return m.group(1) if m else None
+
+
+def parse_perl_version(text: str) -> str | None:
+    m = _PERL_VERSION.search(text or "")
+    return m.group(1) if m else None
+
+
+def parse_nikto_version(text: str) -> str | None:
+    m = _NIKTO_VERSION.search(text or "")
+    return m.group(1) if m else None
+
+
+def _templates_info(nuclei_path: str) -> dict:
+    ok, out = probe([nuclei_path, "-templates-version", "-duc"])
+    version, directory = parse_templates_version(out)
+    directory = directory or str(_home() / "nuclei-templates")
+    exists = os.path.isdir(directory)
+    categories = {name: any(os.path.isdir(os.path.join(directory, d)) for d in dirs)
+                  for name, dirs in scan_settings.NUCLEI_CATEGORIES.items()} if exists else {}
+    last_updated = None
+    for marker in ("templates-checksum.txt", ".checksum", "TEMPLATES-STATS.json"):
+        p = os.path.join(directory, marker)
+        if os.path.exists(p):
+            last_updated = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.path.getmtime(p)))
+            break
+    available = exists and any(categories.values())
+    return {
+        "available": available,
+        "version": version,
+        "directory": directory if exists else None,
+        "last_updated": last_updated,
+        "categories": categories,
+        "update": dict(_template_update),
+        "message": None if available else (
+            "Nuclei templates are not installed. Use 'Update templates' (downloads from ProjectDiscovery's GitHub), "
+            "or run: nuclei -update-templates"),
+    }
+
+
+def detect_nuclei(cfg: dict) -> dict:
+    info = {"name": "nuclei", "label": "Nuclei", "installed": False, "path": None, "version": None,
+            "health": "missing", "message": None, "templates": None}
+    candidates = nuclei_candidates(cfg)
+    if not candidates:
+        info["message"] = ("Nuclei was not found on PATH or in common locations (e.g. C:\\Tools). Download it from "
+                           "https://github.com/projectdiscovery/nuclei/releases, then set its path in Settings → Scanners.")
+        return info
+    for path in candidates:
+        ok, out = probe([path, "-version", "-duc"])
+        version = parse_nuclei_version(out)
+        if version:
+            info.update(installed=True, path=path, version=version)
+            break
+    else:
+        info.update(path=candidates[0], health="error",
+                    message=f"Found {candidates[0]} but it did not report a Nuclei version. Is it the Nuclei executable?")
+        return info
+    info["templates"] = _templates_info(info["path"])
+    info["health"] = "ready" if info["templates"]["available"] else "degraded"
+    info["message"] = info["templates"]["message"]
+    return info
+
+
+def detect_nmap(cfg: dict) -> dict:
+    info = {"name": "nmap", "label": "nmap", "installed": False, "path": None, "version": None,
+            "health": "missing", "message": None}
+    for path in nmap_candidates(cfg):
+        ok, out = probe([path, "-V"])
+        version = parse_nmap_version(out)
+        if version:
+            info.update(installed=True, path=path, version=version, health="ready")
+            return info
+    info["message"] = "nmap was not found. Install it from https://nmap.org/download.html or set its path in Settings → Scanners."
+    return info
+
+
+def detect_perl(cfg: dict) -> dict:
+    info = {"available": False, "path": None, "version": None, "skipped": [], "message": None}
+    candidates, skipped = perl_candidates(cfg)
+    info["skipped"] = skipped
+    for path in candidates:
+        ok, out = probe([path, "-v"])
+        version = parse_perl_version(out)
+        if ok and version:
+            info.update(available=True, path=path, version=version)
+            return info
+    info["message"] = ("Perl was not found. Nikto needs a Windows Perl such as Strawberry Perl (https://strawberryperl.com). "
+                       + ("Git's bundled Perl was skipped: it cannot run Nikto reliably. " if skipped else ""))
+    return info
+
+
+def nikto_output_formats(version: str | None) -> list[str]:
+    """JSON output arrived in Nikto 2.5; older versions give CSV."""
+    if version:
+        try:
+            if tuple(int(x) for x in version.split(".")[:2]) >= (2, 5):
+                return ["json", "csv"]
+        except ValueError:
+            pass
+    return ["csv"]
+
+
+def detect_nikto(cfg: dict) -> dict:
+    perl = detect_perl(cfg)
+    info = {"name": "nikto", "label": "Nikto", "installed": False, "path": None, "version": None,
+            "health": "missing", "message": None, "perl": perl, "formats": [], "ssl_support": None}
+    scripts, missing_folders = nikto_candidates(cfg)
+    if not scripts:
+        hint = (f" A Nikto folder exists at {missing_folders[0]} but nikto.pl is missing - it may have been "
+                "quarantined by antivirus." if missing_folders else "")
+        info["message"] = ("Nikto was not found. Download it from https://github.com/sullo/nikto and set the path to "
+                           "program\\nikto.pl in Settings → Scanners." + hint)
+        return info
+    script = scripts[0]
+    info["path"] = script
+    readable, why = _file_readable(script)
+    if not readable:
+        info.update(health="blocked", message=why)
+        return info
+    if not perl["available"] and script.endswith(".pl"):
+        info.update(health="error", message=perl["message"])
+        return info
+    args = [perl["path"], script, "-Version"] if script.endswith(".pl") else [script, "-Version"]
+    ok, out = probe(args, cwd=os.path.dirname(script))
+    version = parse_nikto_version(out)
+    if not version:
+        info.update(health="error", message=f"Nikto did not report its version: {out[-300:] or 'no output'}")
+        return info
+    info.update(installed=True, version=version, formats=nikto_output_formats(version), health="ready")
+    if perl["available"]:
+        ssl_ok, _ = probe([perl["path"], "-MNet::SSLeay", "-e", "print 1"])
+        info["ssl_support"] = ssl_ok
+        if not ssl_ok:
+            info.update(health="degraded", message="Perl module Net::SSLeay is missing: Nikto cannot test HTTPS targets. "
+                                                   "Strawberry Perl includes it; with another Perl run: cpan Net::SSLeay")
+    return info
+
+
+_ZAP_JAR = re.compile(r"^zap-(\d+\.\d+\.\d+)\.jar$", re.I)
+_JAVA_VERSION = re.compile(r'version "(\d+)(?:\.(\d+))?')
+ZAP_MIN_JAVA = 17
+
+
+def parse_java_major(text: str) -> int | None:
+    m = _JAVA_VERSION.search(text or "")
+    if not m:
+        return None
+    major = int(m.group(1))
+    return int(m.group(2) or 0) if major == 1 else major   # "1.8.0" is Java 8
+
+
+def zap_jar_version(path: str) -> str | None:
+    m = _ZAP_JAR.match(os.path.basename(path or ""))
+    return m.group(1) if m else None
+
+
+def _version_key(path: str) -> tuple:
+    return tuple(int(x) for x in (zap_jar_version(path) or "0.0.0").split("."))
+
+
+def zap_candidates(cfg: dict) -> list[str]:
+    """ZAP jars, newest first. A configured path or VISTA_ZAP_PATH may be the
+    jar itself or the install folder."""
+    if _WINDOWS:
+        folders = [r"C:\Program Files\ZAP\Zed Attack Proxy", r"C:\Program Files (x86)\ZAP\Zed Attack Proxy",
+                   os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "ZAP", "Zed Attack Proxy")]
+    else:
+        folders = ["/usr/share/zaproxy", "/opt/zaproxy", "/Applications/ZAP.app/Contents/Java"]
+    jars: list[str] = []
+    for configured in (cfg["zap"].get("path"), os.environ.get("VISTA_ZAP_PATH")):
+        if configured and os.path.isdir(configured):
+            folders.insert(0, configured)
+        elif configured:
+            jars.append(configured)
+    for folder in folders:
+        jars += sorted(glob.glob(os.path.join(folder, "zap-*.jar")), key=_version_key, reverse=True)
+    return [p for p in _existing(jars) if zap_jar_version(p)]
+
+
+def java_candidates(cfg: dict) -> list[str]:
+    exe = "java.exe" if _WINDOWS else "java"
+    home = os.environ.get("JAVA_HOME")
+    return _existing([cfg["zap"].get("java_path"), _env_path("VISTA_JAVA_PATH"),
+                      os.path.join(home, "bin", exe) if home else None, shutil.which("java")])
+
+
+def detect_java(cfg: dict) -> dict:
+    info = {"available": False, "path": None, "version": None, "message": None}
+    for path in java_candidates(cfg):
+        ok, out = probe([path, "-version"])
+        major = parse_java_major(out)
+        if major is None:
+            continue
+        info.update(path=path, version=str(major))
+        if major >= ZAP_MIN_JAVA:
+            info["available"] = True
+            return info
+        info["message"] = f"Java {major} at {path} is too old: ZAP needs Java {ZAP_MIN_JAVA} or later."
+        return info
+    info["message"] = (f"Java was not found. ZAP needs Java {ZAP_MIN_JAVA}+ (for example Eclipse Temurin from "
+                       "https://adoptium.net), on PATH, in JAVA_HOME, or set in Settings → Scanners.")
+    return info
+
+
+def detect_zap(cfg: dict) -> dict:
+    java = detect_java(cfg)
+    info = {"name": "zap", "label": "OWASP ZAP", "installed": False, "path": None, "version": None,
+            "health": "missing", "message": None, "java": java}
+    jars = zap_candidates(cfg)
+    if not jars:
+        info["message"] = ("OWASP ZAP was not found. Install it from https://www.zaproxy.org/download/ or set the path "
+                           "to its zap-<version>.jar in Settings → Scanners.")
+        return info
+    jar = jars[0]
+    info.update(path=jar, version=zap_jar_version(jar))
+    readable, why = _file_readable(jar)
+    if not readable:
+        info.update(health="blocked", message=why)
+        return info
+    if not java["available"]:
+        info.update(health="error", message=java["message"])
+        return info
+    info.update(installed=True, health="ready")
+    return info
+
+
+# ── registry ─────────────────────────────────────────────────────────
+NUCLEI_OPTIONS = {
+    "severities": scan_settings.SEVERITIES,
+    "categories": list(scan_settings.NUCLEI_CATEGORIES),
+    "rate_limit": {"min": 1, "max": 150, "default": 50},
+    "timeout_seconds": {"min": 60, "max": 6 * 3600},
+    "request_timeout": {"min": 2, "max": 60, "default": 10},
+    "always_excluded_tags": scan_settings.NUCLEI_ALWAYS_EXCLUDED_TAGS,
+}
+NIKTO_OPTIONS = {"ssl": ["auto", "force", "disable"], "port": {"min": 1, "max": 65535}, "timeout_seconds": {"min": 60, "max": 6 * 3600}}
+
+
+ZAP_OPTIONS = {
+    "mode": ["baseline", "active"],
+    "spider_minutes": {"min": 1, "max": 60, "default": 3},
+    "active_minutes": {"min": 1, "max": 120, "default": 10},
+    "timeout_seconds": {"min": 300, "max": 6 * 3600},
+}
+
+
+def detect_all() -> dict:
+    cfg = scan_settings.load()
+    nuclei, nikto, nmap, zap = detect_nuclei(cfg), detect_nikto(cfg), detect_nmap(cfg), detect_zap(cfg)
+    nuclei["options"] = NUCLEI_OPTIONS
+    nikto["options"] = {**NIKTO_OPTIONS, "formats": nikto["formats"] or ["csv"]}
+    nmap["options"] = {}
+    zap["options"] = ZAP_OPTIONS
+    checked = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for s in (nuclei, nikto, nmap, zap):
+        s["checked_at"] = checked
+        s["available"] = s["health"] in ("ready", "degraded")
+    return {"scanners": [nuclei, nikto, nmap, zap], "checked_at": checked}
+
+
+def status(refresh: bool = False) -> dict:
+    with _cache_lock:
+        fresh = _cache["data"] is not None and time.time() - _cache["at"] < CACHE_SECONDS
+        data = _cache["data"] if fresh and not refresh else None
+    if data is None:
+        # Probing every scanner can take tens of seconds; do it without
+        # holding the lock so other callers can still read the stale cache.
+        data = detect_all()
+        with _cache_lock:
+            _cache["data"] = data
+            _cache["at"] = time.time()
+    # template update state changes independently of the cache
+    for s in data["scanners"]:
+        if s["name"] == "nuclei" and s.get("templates"):
+            s["templates"]["update"] = dict(_template_update)
+    return data
+
+
+def get(name: str, refresh: bool = False) -> dict | None:
+    return next((s for s in status(refresh)["scanners"] if s["name"] == name), None)
+
+
+def invalidate() -> None:
+    with _cache_lock:
+        _cache["at"] = 0.0
+
+
+# ── configured paths ─────────────────────────────────────────────────
+SIGNATURES = {
+    "nuclei": (["-version", "-duc"], parse_nuclei_version),
+    "nmap": (["-V"], parse_nmap_version),
+    "perl": (["-v"], parse_perl_version),
+    "java": (["-version"], parse_java_major),
+}
+
+
+def validate_path(kind: str, path: str, perl_path: str | None = None) -> str:
+    """Returns the normalized path if it is the real tool, else raises
+    SettingsError. The file must exist, have the expected name and answer a
+    version probe with the tool's own signature."""
+    if not isinstance(path, str) or not path.strip():
+        raise scan_settings.SettingsError("path is required")
+    p = os.path.normpath(path.strip().strip('"'))
+    if not os.path.isabs(p):
+        raise scan_settings.SettingsError("use a full path, e.g. C:\\Tools\\nuclei.exe")
+    if kind == "zap":
+        # The jar is not executed here: the name and readability are the check,
+        # and Java (validated separately) is what runs it.
+        if not zap_jar_version(p):
+            raise scan_settings.SettingsError("expected ZAP's jar, named like zap-2.17.0.jar")
+        if not os.path.isfile(p):
+            raise scan_settings.SettingsError("no file exists at that path")
+        readable, why = _file_readable(p)
+        if not readable:
+            raise scan_settings.SettingsError(why)
+        return p
+    if os.path.basename(p).lower() not in EXPECTED_NAMES[kind]:
+        raise scan_settings.SettingsError(f"expected a file named {' or '.join(sorted(EXPECTED_NAMES[kind]))}")
+    if not os.path.isfile(p):
+        raise scan_settings.SettingsError("no file exists at that path")
+    if kind == "nikto":
+        readable, why = _file_readable(p)
+        if not readable:
+            raise scan_settings.SettingsError(why)
+        if p.endswith(".pl"):
+            if not perl_path:
+                raise scan_settings.SettingsError("configure Perl first: Nikto runs under Perl")
+            args = [perl_path, p, "-Version"]
+        else:
+            args = [p, "-Version"]
+        ok, out = probe(args, cwd=os.path.dirname(p))
+        if not parse_nikto_version(out):
+            raise scan_settings.SettingsError("that file did not identify itself as Nikto")
+        return p
+    flags, parser = SIGNATURES[kind]
+    ok, out = probe([p, *flags])
+    if not parser(out):
+        raise scan_settings.SettingsError(f"that file did not identify itself as {kind}")
+    return p
+
+
+# ── diagnostics ──────────────────────────────────────────────────────
+def _check(name: str, ok: bool, detail: str | None = None, level: str | None = None) -> dict:
+    return {"name": name, "ok": ok, "level": level or ("ok" if ok else "error"), "detail": detail}
+
+
+def diagnose(name: str) -> dict:
+    """Runs the scanner's own offline self-checks. No network traffic."""
+    cfg = scan_settings.load()
+    started = time.time()
+    checks: list[dict] = []
+    if name == "nuclei":
+        info = detect_nuclei(cfg)
+        checks.append(_check("Executable found", bool(info["path"]), info["path"] or info["message"]))
+        checks.append(_check("Reports a version", bool(info["version"]), f"v{info['version']}" if info["version"] else None))
+        t = info.get("templates") or {}
+        checks.append(_check("Templates installed", bool(t.get("available")),
+                             f"v{t.get('version')} in {t.get('directory')}" if t.get("available") else t.get("message")))
+        if t.get("available"):
+            missing = [c for c, present in t["categories"].items() if not present]
+            checks.append(_check("Template categories", not missing,
+                                 "all present" if not missing else f"missing: {', '.join(missing)}",
+                                 None if not missing else "warning"))
+            probe_dir = os.path.join(t["directory"], "http", "technologies")
+            if os.path.isdir(probe_dir):
+                ok, out = probe([info["path"], "-tl", "-t", probe_dir, "-duc", "-silent", "-nc"], timeout=90)
+                count = sum(1 for line in out.splitlines() if line.strip().endswith(".yaml"))
+                checks.append(_check("Engine loads templates", ok and count > 0,
+                                     f"{count} technology templates loaded" if count else out[-300:] or "nothing loaded"))
+    elif name == "nikto":
+        info = detect_nikto(cfg)
+        perl = info["perl"]
+        checks.append(_check("Perl available", perl["available"],
+                             f"v{perl['version']} at {perl['path']}" if perl["available"] else perl["message"]))
+        checks.append(_check("Nikto script found", bool(info["path"]), info["path"] or info["message"]))
+        if info["path"]:
+            readable, why = _file_readable(info["path"])
+            checks.append(_check("Script readable", readable, why))
+        checks.append(_check("Nikto runs and reports a version", bool(info["version"]),
+                             f"v{info['version']}" if info["version"] else info["message"]))
+        if info["ssl_support"] is not None:
+            checks.append(_check("HTTPS support (Net::SSLeay)", info["ssl_support"],
+                                 None if info["ssl_support"] else "HTTPS targets cannot be tested", None if info["ssl_support"] else "warning"))
+        if info["version"]:
+            checks.append(_check("Structured output", "json" in info["formats"],
+                                 ", ".join(info["formats"]) + " supported", None if "json" in info["formats"] else "warning"))
+    elif name == "nmap":
+        info = detect_nmap(cfg)
+        checks.append(_check("Executable found", bool(info["path"]), info["path"] or info["message"]))
+        checks.append(_check("Reports a version", bool(info["version"]), info["version"] and f"v{info['version']}"))
+    elif name == "zap":
+        info = detect_zap(cfg)
+        java = info["java"]
+        checks.append(_check("ZAP jar found", bool(info["path"]), info["path"] or info["message"]))
+        if info["path"]:
+            readable, why = _file_readable(info["path"])
+            checks.append(_check("Jar readable", readable, why))
+        checks.append(_check(f"Java {ZAP_MIN_JAVA}+ available", java["available"],
+                             f"Java {java['version']} at {java['path']}" if java["available"] else java["message"]))
+    else:
+        raise KeyError(name)
+    invalidate()
+    passed = all(c["ok"] or c["level"] == "warning" for c in checks)
+    result = {"scanner": name, "passed": passed, "checks": checks,
+              "duration_seconds": round(time.time() - started, 1),
+              "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    _last_diagnostics[name] = result
+    return result
+
+
+_last_diagnostics: dict[str, dict] = {}
+
+
+def last_diagnostics(name: str) -> dict | None:
+    return _last_diagnostics.get(name)
+
+
+# ── template update (operator-initiated only) ────────────────────────
+# `-duc` (disable-update-check) must never be combined with `-update-templates`:
+# nuclei treats it as "skip template update work entirely", so the update
+# silently no-ops (exits 0 almost instantly, nothing downloaded) - confirmed
+# by running both forms directly. That alone explained templates never
+# installing. The watchdog below is a separate, second safety net: if the
+# subprocess itself ever stalls before `process.run`'s own 900s timeout can
+# even start counting (e.g. Windows holding a newly-seen executable for a
+# cloud reputation check before CreateProcess returns), VISTA's own state
+# must still stop reporting "running" forever.
+TEMPLATE_UPDATE_TIMEOUT = 900
+TEMPLATE_UPDATE_WATCHDOG_GRACE = 60
+
+
+def start_template_update(app, actor: str | None) -> bool:
+    """Starts `nuclei -update-templates` in the background. Returns False if
+    an update is already running. Never called automatically."""
+    if _template_update["state"] == "running":
+        return False
+    nuclei = get("nuclei")
+    if not nuclei or not nuclei.get("installed"):
+        raise scan_settings.SettingsError("Nuclei is not installed")
+    generation = _template_update.get("generation", 0) + 1
+    started_monotonic = time.monotonic()
+    _template_update.update(state="running", started_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            finished_at=None, message=None, generation=generation)
+
+    def finish(state: str, message: str) -> None:
+        # Never clobber a later update (or a result the watchdog already forced).
+        if _template_update.get("generation") != generation or _template_update["state"] != "running":
+            return
+        _template_update.update(state=state, message=message, finished_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        process.forget("nuclei-template-update")
+        invalidate()
+        with app.app_context():
+            audit.record("settings", "templates_updated" if state == "succeeded" else "templates_update_failed",
+                         f"Nuclei template update {state}: {message}",
+                         actor=actor, level="info" if state == "succeeded" else "warning", commit=True)
+
+    def watchdog():
+        ceiling = TEMPLATE_UPDATE_TIMEOUT + TEMPLATE_UPDATE_WATCHDOG_GRACE
+        while True:
+            remaining = ceiling - (time.monotonic() - started_monotonic)
+            if remaining <= 0:
+                break
+            time.sleep(min(remaining, 5))
+            if _template_update.get("generation") != generation or _template_update["state"] != "running":
+                return
+        process.cancel("nuclei-template-update")  # kills the subprocess if one was ever actually started
+        finish("failed", "Template update did not finish in time and was stopped. This can happen if Windows "
+                          "held the nuclei executable for a security check before it could even start, or if "
+                          "network access to GitHub stalled. Try again, or run 'nuclei -update-templates' directly "
+                          "in a terminal to see the underlying error.")
+
+    def worker(path: str):
+        try:
+            result = process.run([path, "-update-templates", "-nc"], key="nuclei-template-update", timeout=TEMPLATE_UPDATE_TIMEOUT)
+            text = _clean(result.stdout + "\n" + result.stderr_tail).strip()
+            ok = result.succeeded
+            finish("succeeded" if ok else "failed",
+                   (text.splitlines() or ["done"])[-1][:300] if ok else (text[-300:] or "update failed"))
+        except process.ToolFailed as exc:
+            finish("failed", str(exc))
+
+    threading.Thread(target=worker, args=(nuclei["path"],), daemon=True).start()
+    threading.Thread(target=watchdog, daemon=True).start()
+    return True
+
+
+def template_update_state() -> dict:
+    return dict(_template_update)

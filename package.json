@@ -1,0 +1,116 @@
+{
+  "name": "vista",
+  "productName": "VISTA",
+  "version": "1.0.0",
+  "description": "VISTA — AI-powered automated vulnerability analysis, prioritization and remediation. Desktop console for authorized security testing.",
+  "author": {
+    "name": "VISTA Security",
+    "email": "engineering@vista.local"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k -n VITE,ELECTRON -c cyan,magenta \"vite\" \"npm:dev:electron\"",
+    "dev:electron": "tsc -p tsconfig.electron.json && cross-env VISTA_DEV_SERVER=http://localhost:5273 electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:backend": "cd backend && .venv\\Scripts\\python -m pytest -q",
+    "test:e2e": "npm run build && node tests/e2e/journey.mjs",
+    "build:renderer": "vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build": "npm run typecheck && npm run build:renderer && npm run build:electron",
+    "build:backend": "cd backend && .venv\\Scripts\\python -m PyInstaller --noconfirm --clean vista-backend.spec",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && npm run build:backend && electron-builder --win",
+    "dist:portable": "npm run build && npm run build:backend && electron-builder --win portable",
+    "preview": "vite preview"
+  },
+  "//": "The renderer libraries are compiled into dist/ by Vite and the main process needs only Electron and Node built-ins, so nothing is a runtime dependency and no node_modules ship.",
+  "dependencies": {},
+  "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "framer-motion": "^11.18.2",
+    "lucide-react": "^0.446.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2",
+    "recharts": "^2.12.7",
+    "@types/node": "^22.7.4",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.2",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.0.1",
+    "cross-env": "^7.0.3",
+    "electron": "^32.1.2",
+    "electron-builder": "^25.0.5",
+    "playwright-core": "^1.63.0",
+    "postcss": "^8.4.47",
+    "prettier": "^3.9.8",
+    "tailwindcss": "^3.4.13",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8"
+  },
+  "build": {
+    "appId": "com.vista.security.console",
+    "productName": "VISTA",
+    "copyright": "Copyright © 2026 VISTA Security",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend/dist/vista-backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "VISTA Setup ${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "VISTA.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VISTA",
+      "uninstallDisplayName": "VISTA Security Console"
+    }
+  },
+  "allowScripts": {
+    "electron@32.3.3": true,
+    "esbuild@0.21.5": true,
+    "esbuild@0.28.2": true
+  }
+}

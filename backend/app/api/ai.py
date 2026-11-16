@@ -1,0 +1,99 @@
+"""AI provider configuration, per-finding analysis and the assistant chat.
+
+When the provider is not configured or fails, every endpoint here answers
+with an error that says so ("ai_unavailable": true). None of them falls back
+to generated-looking text."""
+import logging
+
+from flask import Blueprint, jsonify, request
+
+from .. import audit
+from ..ai import service, settings as ai_settings
+from ..ai.nim_client import AIError
+from ..models import db, Finding
+
+log = logging.getLogger(__name__)
+
+bp = Blueprint("ai", __name__, url_prefix="/api")
+
+
+def _ai_error(exc: AIError, *, what: str, ref_id: str | None = None):
+    audit.record("ai", "failed", f"{what} failed: {exc.message}", ref_type="finding" if ref_id else None,
+                 ref_id=ref_id, level="warning", commit=True)
+    return jsonify(exc.to_dict()), exc.http_status
+
+
+# ── configuration ─────────────────────────────────────────────────────
+@bp.get("/ai/config")
+def get_config():
+    return jsonify(ai_settings.public_view())
+
+
+@bp.put("/ai/config")
+def put_config():
+    payload = request.get_json(silent=True)
+    actor = payload.get("actor") if isinstance(payload, dict) and isinstance(payload.get("actor"), str) else None
+    # `actor` is for the audit log, not a setting.
+    settings_patch = {k: v for k, v in payload.items() if k != "actor"} if isinstance(payload, dict) else None
+    try:
+        ai_settings.save(settings_patch)
+    except ai_settings.SettingsError as exc:
+        return jsonify({"error": str(exc)}), 400
+    view = ai_settings.public_view()
+    s = view["settings"]
+    audit.record("settings", "ai_config", f"AI provider settings updated (model {s['model']}, enabled={s['enabled']})",
+                 actor=actor.strip()[:120] if actor and actor.strip() else None, commit=True)
+    return jsonify(view)
+
+
+@bp.post("/ai/test")
+def test_connection():
+    try:
+        return jsonify(service.test_connection())
+    except AIError as exc:
+        return jsonify(exc.to_dict()), exc.http_status
+
+
+# ── analysis ──────────────────────────────────────────────────────────
+@bp.get("/findings/<finding_id>/analysis")
+def get_analysis(finding_id):
+    finding = db.session.get(Finding, finding_id)
+    if not finding:
+        return jsonify({"error": "not found"}), 404
+    if not finding.ai_analysis:
+        return jsonify({"error": "no AI analysis yet"}), 404
+    return jsonify(finding.ai_analysis.to_dict())
+
+
+@bp.post("/findings/<finding_id>/analysis")
+def run_analysis(finding_id):
+    finding = db.session.get(Finding, finding_id)
+    if not finding:
+        return jsonify({"error": "not found"}), 404
+    payload = request.get_json(silent=True) or {}
+    if finding.ai_analysis and not payload.get("refresh"):
+        return jsonify(finding.ai_analysis.to_dict())
+    try:
+        row = service.analyze_finding(finding)
+    except AIError as exc:
+        db.session.rollback()
+        return _ai_error(exc, what=f"AI analysis of {finding.title}", ref_id=finding.id)
+    audit.record("ai", "analysis", f"AI analysis of {finding.title} ({row.model})", ref_type="finding",
+                 ref_id=finding.id, actor=payload.get("actor") if isinstance(payload.get("actor"), str) else None)
+    db.session.commit()
+    return jsonify(row.to_dict()), 201
+
+
+# ── assistant ─────────────────────────────────────────────────────────
+@bp.post("/ai/chat")
+def chat():
+    payload = request.get_json(silent=True) or {}
+    try:
+        messages = service.clean_chat_messages(payload.get("messages"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    route = payload.get("route") if isinstance(payload.get("route"), str) else None
+    try:
+        return jsonify(service.chat(messages, route[:60] if route else None))
+    except AIError as exc:
+        return jsonify(exc.to_dict()), exc.http_status

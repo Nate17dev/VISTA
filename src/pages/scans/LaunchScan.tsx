@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Radar, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useAssets, useScanners } from '@/app/data';
+import { useSession } from '@/app/session';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { cn, SCANNER_LABEL } from '@/lib/format';
+import { SCANNER_ORDER } from '@/lib/pipeline';
+import { invalidate } from '@/lib/query';
+import { urlOnHost } from '@/lib/targets';
+import type { ScannerName, ScanOptions } from '@/lib/types';
+import { Badge, Button, Field, Input, Modal, Segmented, Select, SkeletonRows, Spinner, useToast } from '@/ui';
+
+const ROLE: Record<ScannerName, string> = {
+  nmap: 'Recon: open ports and services',
+  nuclei: 'Template checks for known vulnerabilities (reports CVSS)',
+  nikto: 'Web server misconfiguration checks',
+  zap: 'Web application scan (spider + passive, optionally active)',
+};
+
+const NUCLEI_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
+
+export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose: () => void; assetId?: string }): JSX.Element {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { operator } = useSession();
+  const assets = useAssets();
+  const scanners = useScanners();
+
+  const authorized = useMemo(() => (assets.data ?? []).filter((a) => a.authorized), [assets.data]);
+  const [selectedAsset, setSelectedAsset] = useState<string>('');
+  const [url, setUrl] = useState('');
+  const [chosen, setChosen] = useState<Set<ScannerName>>(new Set());
+  const [severities, setSeverities] = useState<Set<string>>(new Set(['critical', 'high', 'medium', 'low']));
+  const [rateLimit, setRateLimit] = useState(50);
+  const [zapMode, setZapMode] = useState<'baseline' | 'active'>('baseline');
+  const [spiderMinutes, setSpiderMinutes] = useState(3);
+  const [confirmed, setConfirmed] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const registry = scanners.data?.scanners;
+  const available = useMemo(() => new Set((registry ?? []).filter((s) => s.available).map((s) => s.name)), [registry]);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelectedAsset(assetId ?? authorized[0]?.id ?? '');
+    setUrl('');
+    setConfirmed(false);
+    setError(null);
+    setZapMode('baseline');
+    // Default: every available scanner except ZAP, which is opt-in (it takes minutes).
+    setChosen(new Set(SCANNER_ORDER.filter((s) => s !== 'zap' && available.has(s))));
+  }, [open, assetId, authorized, available]);
+
+  const asset = authorized.find((a) => a.id === selectedAsset);
+  const urlValid = !url.trim() || (asset ? urlOnHost(url.trim(), asset.host) : false);
+  const zapNeedsUrl = chosen.has('zap') && !url.trim();
+  const valid = Boolean(asset) && chosen.size > 0 && urlValid && confirmed && (!chosen.has('nuclei') || severities.size > 0);
+
+  const toggle = (name: ScannerName): void =>
+    setChosen((s) => {
+      const next = new Set(s);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+
+  const submit = async (): Promise<void> => {
+    if (!asset) return;
+    setPending(true);
+    setError(null);
+    const options: ScanOptions = {};
+    if (chosen.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit };
+    if (chosen.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes };
+    try {
+      const scan = await api.startScan({
+        assetId: asset.id,
+        target: url.trim() || undefined,
+        scanners: SCANNER_ORDER.filter((s) => chosen.has(s)),
+        options,
+        actor: operator ?? undefined,
+      });
+      toast.success(`Scan of ${scan.requested_target} started`, `${scan.scanners.join(', ')}`);
+      await invalidate('/api/scans', '/api/activity', '/api/dashboard');
+      onClose();
+      navigate(`/scans/${scan.id}`);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const labRefused = error instanceof ApiError && error.status === 403 && /lab target|internal|private|loopback/i.test(error.message);
+
+  return (
+    <Modal
+      open={open}
+      onClose={pending ? () => undefined : onClose}
+      width="max-w-2xl"
+      title="Launch a scan"
+      description="Real network traffic will be sent to the target. Only authorized assets can be scanned, and you confirm permission for every scan."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={pending}>
+            Cancel
+          </Button>
+          <Button variant="primary" icon={<Radar className="h-4 w-4" />} disabled={!valid} loading={pending} onClick={() => void submit()}>
+            Start scan
+          </Button>
+        </>
+      }
+    >
+      {assets.loading || scanners.loading ? (
+        <SkeletonRows rows={5} className="p-0" />
+      ) : authorized.length === 0 ? (
+        <div className="rounded-xl border border-warn/30 bg-warn/[0.06] p-4 text-xs text-ink-muted">
+          <p className="font-medium text-warn">No authorized assets</p>
+          <p className="mt-1">
+            Register a host and record its authorization first.{' '}
+            <Link to="/assets" className="text-accent underline" onClick={onClose}>
+              Go to Assets
+            </Link>
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Asset" hint={asset ? `Authorization ${asset.authorization_ref} · ${asset.authorized_by}` : undefined}>
+              {(id) => (
+                <Select id={id} value={selectedAsset} onChange={(e) => setSelectedAsset(e.target.value)}>
+                  {authorized.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.host}
+                      {a.name !== a.host ? ` - ${a.name}` : ''} ({a.environment})
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field
+              label="URL (optional)"
+              error={url.trim() && !urlValid ? `Must be an http(s) URL on ${asset?.host}` : null}
+              hint={zapNeedsUrl ? `ZAP will use http://${asset?.host}/` : 'Scan a specific web app on this host'}
+            >
+              {(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={asset ? `https://${asset.host}/` : ''} className="font-mono" spellCheck={false} />}
+            </Field>
+          </div>
+
+          <section>
+            <h3 className="label mb-2">Scanners</h3>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {SCANNER_ORDER.map((name) => {
+                const info = registry?.find((s) => s.name === name);
+                const ok = available.has(name);
+                return (
+                  <li key={name}>
+                    <label
+                      className={cn(
+                        'flex h-full cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors',
+                        !ok ? 'cursor-not-allowed border-line opacity-60' : chosen.has(name) ? 'border-accent/40 bg-accent/[0.06]' : 'border-line hover:border-line-strong',
+                      )}
+                    >
+                      <input type="checkbox" disabled={!ok} checked={chosen.has(name)} onChange={() => toggle(name)} className="mt-0.5 accent-[#f0682a]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="text-[13px] font-medium text-ink">{SCANNER_LABEL[name]}</span>
+                          {ok ? (
+                            <span className="font-mono text-2xs text-ink-faint">v{info?.version}</span>
+                          ) : (
+                            <Badge tone="warn">{info?.installed === false && info?.path ? 'Unavailable' : 'Not configured'}</Badge>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-ink-faint">{ok ? ROLE[name] : info?.message ?? 'Not detected on this machine'}</span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {chosen.has('nuclei') && (
+            <section className="grid gap-4 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-[1fr_160px]">
+              <div>
+                <h3 className="label mb-2">Nuclei severities</h3>
+                <div className="flex flex-wrap gap-2">
+                  {NUCLEI_SEVERITIES.map((s) => (
+                    <label key={s} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1 text-xs text-ink-muted">
+                      <input
+                        type="checkbox"
+                        className="accent-[#f0682a]"
+                        checked={severities.has(s)}
+                        onChange={() =>
+                          setSeverities((cur) => {
+                            const next = new Set(cur);
+                            if (next.has(s)) next.delete(s);
+                            else next.add(s);
+                            return next;
+                          })
+                        }
+                      />
+                      {s}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-2xs text-ink-faint">DoS, intrusive, fuzzing and brute-force templates are never run.</p>
+              </div>
+              <Field label="Rate limit (req/s)" hint="1 – 150">
+                {(id) => <Input id={id} type="number" min={1} max={150} value={rateLimit} onChange={(e) => setRateLimit(Math.max(1, Math.min(150, Number(e.target.value) || 1)))} />}
+              </Field>
+            </section>
+          )}
+
+          {chosen.has('zap') && (
+            <section className="space-y-3 rounded-xl border border-line bg-canvas/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="label">OWASP ZAP mode</h3>
+                <Segmented
+                  label="ZAP mode"
+                  value={zapMode}
+                  onChange={setZapMode}
+                  options={[
+                    { value: 'baseline', label: 'Baseline (passive)' },
+                    { value: 'active', label: 'Active' },
+                  ]}
+                />
+              </div>
+              {zapMode === 'active' ? (
+                <p className="flex gap-2 text-xs text-warn">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Active scanning sends attack payloads (injection, XSS probes) to the application. Use it only where
+                  active testing is explicitly authorized.
+                </p>
+              ) : (
+                <p className="text-xs text-ink-faint">Spider plus passive analysis of responses. No attack payloads are sent.</p>
+              )}
+              <Field label="Spider time limit (minutes)" hint="1 – 60" className="max-w-[200px]">
+                {(id) => <Input id={id} type="number" min={1} max={60} value={spiderMinutes} onChange={(e) => setSpiderMinutes(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />}
+              </Field>
+            </section>
+          )}
+
+          {asset && (
+            <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-4', confirmed ? 'border-ok/30 bg-ok/[0.05]' : 'border-warn/30 bg-warn/[0.05]')}>
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-[#f0682a]" />
+              <span className="text-xs leading-relaxed text-ink-muted">
+                <span className="flex items-center gap-1.5 font-medium text-ink">
+                  <ShieldCheck className="h-3.5 w-3.5 text-ok" /> I confirm I have permission to scan <span className="font-mono">{url.trim() || asset.host}</span>
+                </span>
+                Authorization <span className="font-mono text-ink">{asset.authorization_ref}</span>, recorded by {asset.authorized_by}. This confirmation is stored with the
+                scan under {operator ?? 'your name'}.
+                {asset.environment === 'production' && (
+                  <span className="mt-1 flex items-center gap-1.5 text-warn">
+                    <AlertTriangle className="h-3.5 w-3.5" /> This is a production system.
+                  </span>
+                )}
+              </span>
+            </label>
+          )}
+
+          {pending && <Spinner label="Starting scanners…" />}
+          {error !== null && (
+            <div className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad" role="alert">
+              {errorMessage(error)}
+              {labRefused && (
+                <p className="mt-1 text-ink-muted">
+                  Internal and loopback addresses are refused unless listed as lab targets.{' '}
+                  <Link to="/settings/security" className="text-accent underline" onClick={onClose}>
+                    Settings → Security
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

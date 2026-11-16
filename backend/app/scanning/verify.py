@@ -1,0 +1,171 @@
+"""Re-tests: does a specific finding still reproduce?
+
+"Fixed" requires positive evidence - the scanner that reported the finding
+ran to completion and no longer reports it. Anything that prevents a clean
+run (scanner missing, refused destination, timeout, non-zero exit) raises
+process.ToolFailed, which the caller records as VERIFY_FAILED.
+"""
+import json
+import os
+import re
+import shutil
+from urllib.parse import urlsplit
+
+from .. import config as app_config
+from ..models import Finding, ScanJob, db
+from . import nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, zap
+from .base import ParsedFinding
+
+RETEST_TIMEOUT = 900
+
+
+def _available(name: str) -> dict:
+    info = registry.get(name) or {}
+    if not info.get("available"):
+        raise process.ToolFailed(f"{name} is not available: {info.get('message') or 'not installed'}")
+    return info
+
+
+def _run(args: list[str], key: str, timeout: int, cwd: str | None = None) -> process.ProcessResult:
+    result = process.run(args, key=key, timeout=timeout, cwd=cwd)
+    if result.cancelled:
+        raise process.ToolFailed("the re-test was cancelled")
+    if result.timed_out:
+        raise process.ToolFailed(f"{os.path.basename(args[0])} timed out after {timeout}s")
+    if result.exit_code != 0:
+        raise process.ToolFailed(f"{os.path.basename(args[0])} exited with code {result.exit_code}")
+    return result
+
+
+def _nuclei_template(finding: Finding) -> str | None:
+    if finding.template_id:
+        return finding.template_id
+    m = re.match(r"^nuclei:([^:]+):", finding.identity_key or "")
+    return m.group(1) if m else None
+
+
+def _nuclei_target(finding: Finding) -> str:
+    """What Nuclei was originally given - never the matched URL. Templates
+    append their own paths to the target, so re-testing against the matched
+    URL (e.g. .../.git/config) would request .../.git/config/.git/config,
+    find nothing, and wrongly report the issue as fixed."""
+    job = db.session.get(ScanJob, finding.job_id) if finding.job_id else None
+    if job and job.scanner == "nuclei":
+        return job.target
+    if finding.url and finding.url.lower().startswith(("http://", "https://")):
+        parts = urlsplit(finding.url)
+        return f"{parts.scheme}://{parts.netloc}"
+    return finding.scan.requested_target or finding.scan.target
+
+
+def _zap_job(finding: Finding) -> ScanJob | None:
+    job = db.session.get(ScanJob, finding.job_id) if finding.job_id else None
+    return job if job and job.scanner == "zap" else None
+
+
+def _retest_zap(finding: Finding, key: str) -> list[ParsedFinding]:
+    """Re-runs ZAP the way the original job ran it. An alert raised by the
+    active scan cannot reappear in a passive-only run, so re-testing it that
+    way would report a fix that never happened."""
+    job = _zap_job(finding)
+    if not job:
+        # Without the original job VISTA cannot know whether the alert came
+        # from the active scan, so any re-run could miss it.
+        raise process.ToolFailed("the original ZAP job is not recorded, so it cannot be re-run the same way")
+    info = _available("zap")
+    config = json.loads(job.config or "{}")
+    opts = zap.ZapOptions(**{k: v for k, v in config.items() if k in zap.ZapOptions.__dataclass_fields__})
+    folder = os.path.join(str(app_config.VISTA_HOME / "temp"), f"zap-{key}")
+    os.makedirs(folder, exist_ok=True)
+    try:
+        plan = zap.build_plan(job.target, opts, folder.replace("\\", "/"), "report")
+        plan_path = os.path.join(folder, "plan.yaml")
+        with open(plan_path, "w", encoding="utf-8") as fh:
+            json.dump(plan, fh)
+        args = zap.build_command((info.get("java") or {}).get("path"), info["path"], os.path.join(folder, "home"), plan_path)
+        _run(args, key, opts.timeout_seconds, cwd=os.path.dirname(info["path"]))
+        report = os.path.join(folder, "report.json")
+        if not os.path.exists(report):
+            raise process.ToolFailed("ZAP finished without writing a report")
+        with open(report, encoding="utf-8", errors="replace") as fh:
+            try:
+                return zap.parse_report(fh.read())
+            except ValueError as exc:
+                raise process.ToolFailed(f"the ZAP report could not be read: {exc}") from None
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def retest(finding: Finding, scanner: str) -> list[ParsedFinding] | None:
+    """What `scanner` reports now for this finding's target, or None if the
+    scanner cannot re-test (unknown source)."""
+    if scanner not in ("nuclei", "nikto", "nmap", "zap"):
+        return None
+    cfg = scan_settings.load()
+    host = finding.scan.target
+    if scanner == "nuclei":
+        raw = _nuclei_target(finding)
+    elif scanner == "zap":
+        job = _zap_job(finding)
+        raw = job.target if job else (finding.scan.requested_target or host)
+    else:
+        raw = host
+    try:
+        target = targets.parse_target(raw)
+        targets.check_destination(target, cfg["security"]["lab_targets"])
+    except targets.InvalidTarget as exc:
+        raise process.ToolFailed(f"destination refused: {exc}") from None
+    key = f"verify-{finding.id}"
+
+    if scanner == "zap":
+        return _retest_zap(finding, key)
+
+    if scanner == "nuclei":
+        info = _available("nuclei")
+        template = _nuclei_template(finding)
+        if not template:
+            raise process.ToolFailed("this finding has no Nuclei template id to re-test")
+        opts = nuclei.NucleiOptions(severities=list(scan_settings.SEVERITIES), rate_limit=cfg["scans"]["nuclei_rate_limit"])
+        try:
+            args = nuclei.build_command(info["path"], target.for_scanner(), opts, None, template_id=template)
+        except nuclei.OptionError as exc:
+            raise process.ToolFailed(str(exc)) from None
+        result = _run(args, key, RETEST_TIMEOUT)
+        skipped = nuclei.unresponsive_hosts(result.stderr_tail)
+        if skipped:
+            # No findings from a host Nuclei gave up on is not evidence of a fix.
+            raise process.ToolFailed(f"the target stopped responding during the re-test ({', '.join(skipped)})")
+        stats = nuclei.last_stats(result.stderr_tail)
+        if stats and stats.get("errors"):
+            # A failed request cannot show the issue - so it cannot show it is gone either.
+            raise process.ToolFailed(f"{stats['errors']} of {stats['requests']} re-test requests failed; "
+                                     "the result would not be reliable")
+        found, _ = nuclei.parse_output(result.stdout)
+        return found
+
+    if scanner == "nikto":
+        info = _available("nikto")
+        port = finding.port or cfg["nikto"]["default_port"]
+        opts = nikto.NiktoOptions(format=(info.get("formats") or ["csv"])[0], timeout_seconds=cfg["nikto"]["timeout_seconds"])
+        folder = app_config.VISTA_HOME / "temp"
+        folder.mkdir(parents=True, exist_ok=True)
+        out = str(folder / f"nikto-{key}.{opts.format}")
+        args = nikto.build_command((info.get("perl") or {}).get("path"), info["path"], host, port,
+                                   True if port == 443 else None, opts, out)
+        try:
+            result = _run(args, key, opts.timeout_seconds + 120, cwd=os.path.dirname(info["path"]))
+            structured = open(out, encoding="utf-8", errors="replace").read() if os.path.exists(out) else None
+        finally:
+            if os.path.exists(out):
+                os.remove(out)
+        found, _ = nikto.parse_output(structured, opts.format, result.stdout)
+        return found
+
+    info = _available("nmap")
+    ports = nmap.parse_ports(_run(nmap.build_command(info["path"], host), key, RETEST_TIMEOUT).stdout)
+    return nmap.exposure_findings(ports, host)
+
+
+def still_detected(finding: Finding, results: list[ParsedFinding]) -> bool:
+    return any(r.identity_key == finding.identity_key or (finding.fingerprint and r.fingerprint == finding.fingerprint)
+               for r in results)
