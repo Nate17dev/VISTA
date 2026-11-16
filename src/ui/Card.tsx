@@ -23,15 +23,15 @@ export function CardHeader({
   className?: string;
 }): JSX.Element {
   return (
-    <div className={cn('flex items-start justify-between gap-3 border-b border-line px-5 py-3.5', className)}>
-      <div className="flex min-w-0 items-center gap-2.5">
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5', className)}>
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {icon && <span className="text-accent">{icon}</span>}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="truncate text-[13.5px] font-semibold text-ink">{title}</h2>
           {subtitle && <p className="mt-0.5 truncate text-xs text-ink-faint">{subtitle}</p>}
         </div>
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 basis-full flex-wrap items-center gap-2 sm:basis-auto">{actions}</div>}
     </div>
   );
 }
