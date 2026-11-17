@@ -31,7 +31,7 @@ export function FindingHeader({ finding, actions }: { finding: Finding; actions?
   const priority = prioritize(finding);
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[220px]">
         <div className="flex flex-wrap items-center gap-2">
           <TierBadge tier={priority.tier} />
           <SeverityBadge severity={finding.severity} />
