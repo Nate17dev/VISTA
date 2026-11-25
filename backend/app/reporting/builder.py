@@ -11,6 +11,7 @@ import json
 from datetime import datetime, timezone
 
 from ..models import Event, Remediation, Scan
+from ..ops import kev
 
 UNAVAILABLE = "Not available"
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info", "unclassified"]
@@ -80,11 +81,13 @@ def build(scan: Scan) -> dict:
     remediations = [r for r in (remediation_for(f) for f in findings) if r]
     data["remediation_summary"] = _count([r["status"] for r in remediations])
     data["verification_summary"] = _count([f.verify_status for f in findings])
-    data["executive_summary"] = executive_summary(data, findings)
     data["timeline"] = timeline(scan, findings)
+    kev_total = 0
     for f in findings:
         d = f.to_dict(with_evidence=True)
         evidence = d.get("evidence") or ""
+        kev_hits = kev.matches(d["cve_ids"])
+        kev_total += len(kev_hits)
         data["findings"].append({
             "id": f.id, "title": f.title, "scanner": d["scanner"], "severity": f.severity,
             "cvss": ({"score": f.cvss_score, "version": f.cvss_version, "vector": f.cvss_vector,
@@ -99,7 +102,10 @@ def build(scan: Scan) -> dict:
             "rule_based_diagnosis": d["diagnosis"],
             "ai_analysis": analysis_for(f),
             "remediation": remediation_for(f),
+            "kev": {"source": "CISA Known Exploited Vulnerabilities catalog", "matches": kev_hits} if kev_hits else None,
         })
+    data["kev_summary"] = {"source": "CISA KEV catalog", "catalog": kev.status(), "findings_matched": kev_total}
+    data["executive_summary"] = executive_summary(data, findings)
     return data
 
 
@@ -133,6 +139,10 @@ def executive_summary(data: dict, findings) -> dict:
     top = [f for f in findings if f.severity in ("critical", "high")][:3]
     if top:
         parts.append("Most urgent: " + "; ".join(f"{f.title} ({f.severity})" for f in top) + ".")
+    kev_total = data.get("kev_summary", {}).get("findings_matched", 0)
+    if kev_total:
+        parts.append(f"{kev_total} finding{'s' if kev_total != 1 else ''} match a CVE on CISA's Known Exploited "
+                      "Vulnerabilities catalog - these are confirmed to be actively exploited and should be prioritized.")
     fixed = data["verification_summary"].get("FIXED", 0)
     still = data["verification_summary"].get("STILL_DETECTED", 0)
     plans = sum(data["remediation_summary"].values())
@@ -173,7 +183,7 @@ def _cell(value) -> str:
 
 CSV_COLUMNS = ["id", "title", "scanner", "severity", "cvss_score", "cvss_version", "cvss_verified", "cvss_vector",
                "cve_ids", "url", "port", "verification", "detected_at", "description", "references",
-               "ai_summary", "remediation"]
+               "ai_summary", "remediation", "cisa_kev"]
 
 
 def to_csv(data: dict) -> str:
@@ -182,10 +192,12 @@ def to_csv(data: dict) -> str:
     writer.writerow(CSV_COLUMNS)
     for f in data["findings"]:
         cvss = f["cvss"] or {}
+        kev_ids = [m["cve_id"] for m in (f["kev"] or {}).get("matches", [])] if f.get("kev") else []
         writer.writerow([_cell(v) for v in (
             f["id"], f["title"], f["scanner"], f["severity"],
             cvss.get("score") if cvss else "CVSS unavailable", cvss.get("version"), cvss.get("verified"), cvss.get("vector"),
             f["cve_ids"], f["url"], f["port"], f["verification"], f["detected_at"], f["description"], f["references"],
             (f["ai_analysis"] or {}).get("summary"), (f["remediation"] or {}).get("title"),
+            kev_ids,
         )])
     return out.getvalue()

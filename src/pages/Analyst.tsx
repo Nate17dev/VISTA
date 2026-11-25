@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BrainCircuit, CheckCircle2, CircleHelp, ExternalLink, FileSearch, RefreshCw, RotateCcw, ScrollText, Send, Sparkles, Wrench } from 'lucide-react';
+import { BrainCircuit, CircleHelp, ExternalLink, FileSearch, RefreshCw, RotateCcw, ScrollText, Send, Sparkles, Wrench } from 'lucide-react';
+import { CiaTriangleGauge, parseCiaFromVector } from '@/components/CiaTriangleGauge';
+import { EvidenceLedger } from '@/components/EvidenceLedger';
+import { HudFrame } from '@/components/HudFrame';
 import { RichText } from '@/components/RichText';
 import { useAiConfig, useAnalysis, useCurrentFindings, useFindings } from '@/app/data';
 import { useSession } from '@/app/session';
@@ -9,7 +12,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn, formatClock, timeAgo } from '@/lib/format';
 import { invalidate } from '@/lib/query';
 import type { Analysis, Finding, Level } from '@/lib/types';
-import { AiBadge, AiUnavailable, Badge, Button, Card, ConfirmDialog, EmptyState, PageHeader, Prose, SectionLabel, SkeletonRows, Tabs, Textarea, useToast } from '@/ui';
+import { AiBadge, AiUnavailable, Badge, Button, Card, ConfirmDialog, EmptyState, PageHeader, Prose, SkeletonRows, Tabs, Textarea, useToast } from '@/ui';
 import { AiWorking } from './shared/AiWorking';
 import { FindingHeader, useSelectedFinding } from './shared/FindingHeader';
 import { FindingList } from './shared/FindingList';
@@ -70,7 +73,7 @@ function FindingsWorkspace(): JSX.Element {
         onSelect={(id) => navigate(`/analyst/${id}`)}
         marker={(f) => (f.has_ai_analysis ? <Sparkles className="h-3 w-3 text-ai" aria-label="Analysed" /> : null)}
       />
-      <Card className="min-h-0 overflow-y-auto">
+      <HudFrame designation="Analysis" className="min-h-0 overflow-y-auto">
         {selected ? (
           <FindingAnalysis key={selected.id} finding={selected} />
         ) : findings.loading ? (
@@ -78,7 +81,7 @@ function FindingsWorkspace(): JSX.Element {
         ) : (
           <EmptyState icon={<FileSearch className="h-5 w-5" />} title="Awaiting scan" body="Findings appear here once a scan completes." />
         )}
-      </Card>
+      </HudFrame>
     </div>
   );
 }
@@ -242,24 +245,23 @@ function AnalysisBody({ analysis }: { analysis: Analysis }): JSX.Element {
         {a.evidence_conclusive !== undefined && <Badge tone={a.evidence_conclusive ? 'ok' : 'warn'}>{a.evidence_conclusive ? 'Evidence conclusive' : 'Evidence not conclusive'}</Badge>}
       </div>
 
-      {(a.evidence_facts ?? []).length > 0 && (
-        <section className="rounded-lg border border-line bg-canvas/50 p-4">
-          <SectionLabel>What the scanner data shows</SectionLabel>
-          <ul className="space-y-1.5">
-            {a.evidence_facts!.map((fact) => (
-              <li key={fact} className="flex gap-2 text-xs leading-relaxed text-ink-muted">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" />
-                {fact}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="grid gap-4 md:grid-cols-[180px_minmax(0,1fr)]">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-line bg-canvas/50 p-3">
+          <CiaTriangleGauge values={parseCiaFromVector(a.cvss_vector)} />
+          <p className="mt-1 text-center text-2xs text-ink-faint">Parsed from the CVSS vector&apos;s own C/I/A letters</p>
+        </div>
+        <EvidenceLedger
+          facts={a.evidence_facts ?? []}
+          inferences={[
+            a.attack_scenario ? { label: 'How it is typically abused', text: a.attack_scenario } : null,
+            a.technical_detail ? { label: 'Root cause', text: a.technical_detail } : null,
+          ].filter((x): x is { label: string; text: string } => x !== null)}
+          conclusive={a.evidence_conclusive}
+        />
+      </div>
 
       <div className="grid gap-5 md:grid-cols-2">
         <Prose label="Impact">{a.impact}</Prose>
-        {a.technical_detail && <Prose label="Root cause">{a.technical_detail}</Prose>}
-        {a.attack_scenario && <Prose label="How it is typically abused">{a.attack_scenario}</Prose>}
         {a.risk_context && <Prose label="Risk in context">{a.risk_context}</Prose>}
         {a.recommended_mitigation && <Prose label="Recommended mitigation">{a.recommended_mitigation}</Prose>}
         {a.false_positive_indicators && <Prose label="Could it be a false positive?">{a.false_positive_indicators}</Prose>}

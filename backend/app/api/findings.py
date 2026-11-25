@@ -6,6 +6,7 @@ from sqlalchemy import case
 
 from .. import audit
 from ..models import db, Asset, Finding, Scan
+from ..ops import kev
 from ..scanning import verify
 from ..scanning.process import ToolFailed
 
@@ -30,6 +31,14 @@ MAX_PAGE = 200
 
 class BadQuery(ValueError):
     pass
+
+
+def _with_kev(data: dict) -> dict:
+    """Flags any CVE a finding already carries that CISA's KEV catalog lists
+    as actively exploited. [] if the catalog is not downloaded or nothing
+    matches - never used to add or change a finding's severity."""
+    data["kev_matches"] = kev.matches(data.get("cve_ids"))
+    return data
 
 
 def _csv_param(name: str, allowed: set[str], upper: bool = False) -> set[str] | None:
@@ -89,7 +98,7 @@ def list_all_findings():
     try:
         query = _query()
         if "limit" not in request.args:
-            return jsonify([f.to_dict() for f in query.all()])
+            return jsonify([_with_kev(f.to_dict()) for f in query.all()])
         limit, offset = int(request.args["limit"]), int(request.args.get("offset", 0))
         if not 1 <= limit <= MAX_PAGE or offset < 0:
             raise BadQuery(f"limit must be 1-{MAX_PAGE} and offset >= 0")
@@ -97,7 +106,7 @@ def list_all_findings():
         return jsonify({"error": str(exc) if isinstance(exc, BadQuery) else "limit and offset must be numbers"}), 400
     total = query.order_by(None).count()
     items = query.limit(limit).offset(offset).all()
-    return jsonify({"items": [f.to_dict() for f in items], "total": total, "limit": limit, "offset": offset})
+    return jsonify({"items": [_with_kev(f.to_dict()) for f in items], "total": total, "limit": limit, "offset": offset})
 
 
 @bp.get("/findings/<finding_id>")
@@ -105,7 +114,7 @@ def get_finding(finding_id):
     finding = db.session.get(Finding, finding_id)
     if not finding:
         return jsonify({"error": "not found"}), 404
-    return jsonify(finding.to_dict(with_evidence=True))
+    return jsonify(_with_kev(finding.to_dict(with_evidence=True)))
 
 
 @bp.get("/scans/<scan_id>/findings")
@@ -113,7 +122,7 @@ def list_findings(scan_id):
     scan = db.session.get(Scan, scan_id)
     if not scan:
         return jsonify({"error": "not found"}), 404
-    return jsonify([f.to_dict() for f in scan.findings])
+    return jsonify([_with_kev(f.to_dict()) for f in scan.findings])
 
 
 _VERIFY_MESSAGES = {

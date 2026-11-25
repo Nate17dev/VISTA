@@ -1,6 +1,7 @@
+import io
 from pathlib import Path
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, Request, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_socketio import SocketIO
 
@@ -9,10 +10,25 @@ from .models import db
 from .security import require_api_token
 
 
+class VistaRequest(Request):
+    """Uploaded files stay in memory. Werkzeug's default spools anything over
+    500 KB to a temporary file on disk, which would put untrusted (possibly
+    malicious) PDFs on disk. Size is bounded by MAX_CONTENT_LENGTH."""
+
+    def _get_file_stream(self, total_content_length, content_type, filename=None, content_length=None):
+        return io.BytesIO()
+
+
+# The largest legitimate body is a 50 MB PDF plus multipart framing.
+MAX_REQUEST_BYTES = 50 * 1024 * 1024 + 256 * 1024
+
+
 def create_app(static_folder: str | None = None) -> tuple[Flask, SocketIO]:
     app = Flask(__name__, static_folder=static_folder, static_url_path="")
+    app.request_class = VistaRequest
     app.config.from_object(Config)
     app.config["REPORTS_DIR"] = str(REPORTS_DIR)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
 
     db.init_app(app)
     app.before_request(require_api_token)
@@ -33,9 +49,12 @@ def create_app(static_folder: str | None = None) -> tuple[Flask, SocketIO]:
     from .api.remediation import bp as remediation_bp
     from .api.activity import bp as activity_bp
     from .api.scanners import bp as scanners_bp
+    from .api.pdf import bp as pdf_bp
+    from .api.ops import bp as ops_bp
+    from .api.recon import bp as recon_bp
 
     for bp in (assets_bp, scans_bp, findings_bp, reports_bp, tools_bp, dashboard_bp,
-               ai_bp, remediation_bp, activity_bp, scanners_bp):
+               ai_bp, remediation_bp, activity_bp, scanners_bp, pdf_bp, ops_bp, recon_bp):
         app.register_blueprint(bp)
 
     from .telemetry.socket_events import register_socket_events
@@ -48,9 +67,15 @@ def create_app(static_folder: str | None = None) -> tuple[Flask, SocketIO]:
         # Jobs still marked active were interrupted when VISTA last stopped.
         from .scanning.jobs import recover_interrupted
         recover_interrupted()
+        from .scanning import recon
+        recon.recover_interrupted()
 
     # Any unmatched /api/* path returns a real JSON 404, not the SPA's
     # index.html. The catch-all route below only handles non-API paths.
+    @app.errorhandler(413)
+    def handle_413(e):
+        return jsonify({"error": "request body too large (50 MB limit)"}), 413
+
     @app.errorhandler(404)
     def handle_404(e):
         from flask import request

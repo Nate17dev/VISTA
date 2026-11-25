@@ -57,7 +57,7 @@ def app():
         for key in process.active_keys():
             process.cancel(key)
         for t in threading.enumerate():
-            if t is not threading.current_thread() and t.name.startswith(("scan-job-", "verify-")):
+            if t is not threading.current_thread() and t.name.startswith(("scan-job-", "verify-", "recon-")):
                 t.join(timeout=10)
         db.session.remove()
         db.drop_all()

@@ -66,6 +66,19 @@ export function useRemediations() {
   return q;
 }
 
+export const useReconRanges = () => useQuery(paths.reconRanges, api.reconRanges);
+
+/** A range's current picture and its sweeps. Polls fast while a sweep runs. */
+export function useReconRange(id: string | null) {
+  const [active, setActive] = useState(false);
+  const poll = useAdaptivePoll(active, 2000, 30_000);
+  const view = useQuery(id ? paths.reconRange(id) : null, () => api.reconRange(id as string), { poll });
+  const sweeps = useQuery(id ? paths.reconSweeps(id) : null, () => api.reconSweeps(id as string), { poll });
+  const running = Boolean(sweeps.data?.some((s) => s.status === 'queued' || s.status === 'running'));
+  useEffect(() => setActive(running), [running]);
+  return { view, sweeps };
+}
+
 export const useActivity = (limit = 200, kind?: EventKind) =>
   useQuery(paths.activity(limit, kind), () => api.activity(limit, kind), { poll: 15_000 });
 

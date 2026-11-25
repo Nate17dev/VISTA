@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Activity as ActivityIcon, Download, Search } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
+import { CausalityGraph } from '@/components/CausalityGraph';
+import { HudFrame } from '@/components/HudFrame';
 import { useActivity } from '@/app/data';
 import type { ActivityEvent, EventKind } from '@/lib/types';
-import { Button, Card, EmptyState, ErrorState, PageHeader, Segmented, SkeletonRows, Stat } from '@/ui';
+import { Button, EmptyState, ErrorState, PageHeader, Segmented, SkeletonRows, Stat } from '@/ui';
 
 const KINDS: { value: EventKind | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -13,6 +16,9 @@ const KINDS: { value: EventKind | 'all'; label: string }[] = [
   { value: 'remediation', label: 'Remediation' },
   { value: 'verification', label: 'Verification' },
   { value: 'report', label: 'Reports' },
+  { value: 'pdf', label: 'PDF scans' },
+  { value: 'ops', label: 'Operations' },
+  { value: 'recon', label: 'Recon' },
   { value: 'settings', label: 'Settings' },
 ];
 
@@ -41,6 +47,7 @@ function exportCsv(events: ActivityEvent[]): void {
 }
 
 export function ActivityPage(): JSX.Element {
+  const navigate = useNavigate();
   const [kind, setKind] = useState<EventKind | 'all'>('all');
   const [level, setLevel] = useState<'all' | 'warning' | 'error'>('all');
   const [query, setQuery] = useState('');
@@ -89,7 +96,13 @@ export function ActivityPage(): JSX.Element {
         <Stat index={3} label="People" value={people} loading={activity.loading} sub="named in the log" />
       </div>
 
-      <Card className="mt-5">
+      {!activity.loading && !activity.error && (activity.data?.length ?? 0) > 0 && (
+        <HudFrame className="mt-5 overflow-hidden">
+          <CausalityGraph events={activity.data ?? []} onOpen={navigate} />
+        </HudFrame>
+      )}
+
+      <HudFrame className="mt-5 overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
           <div className="max-w-full overflow-x-auto">
             <Segmented label="Event type" value={kind} onChange={setKind} options={KINDS} />
@@ -125,7 +138,7 @@ export function ActivityPage(): JSX.Element {
             ))}
           </div>
         )}
-      </Card>
+      </HudFrame>
     </>
   );
 }

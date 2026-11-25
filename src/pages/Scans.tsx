@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, FileText, Plus, Radar, Search, Square, TriangleAlert } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
 import { CommandConsole } from '@/components/CommandConsole';
+import { HudFrame } from '@/components/HudFrame';
 import { ScanPipeline } from '@/components/ScanPipeline';
+import { ScanRadar } from '@/components/ScanRadar';
 import { SeverityStrip } from '@/components/SeverityStrip';
 import { isActiveScan, useActivity, useFindings, useRemediations, useScanFindings, useScanners, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
@@ -99,7 +101,7 @@ function LiveScan({ scan }: { scan: Scan }): JSX.Element {
   const now = useNow(true);
   const percent = scanPercent(scan);
   return (
-    <Card className="relative overflow-hidden border-accent/25 shadow-glow">
+    <HudFrame designation="Live scan" className="relative overflow-hidden border-accent/25 shadow-glow">
       <div className="absolute inset-x-0 top-0 h-px overflow-hidden">
         <div className="h-full w-1/3 animate-scanline bg-gradient-to-r from-transparent via-accent to-transparent" />
       </div>
@@ -124,10 +126,15 @@ function LiveScan({ scan }: { scan: Scan }): JSX.Element {
           <Button size="sm">Details</Button>
         </Link>
       </div>
+      {(scan.jobs ?? []).length > 0 && (
+        <div className="border-t border-line p-4">
+          <ScanRadar jobs={scan.jobs ?? []} findings={findings ?? []} scanners={scanners} />
+        </div>
+      )}
       <div className="border-t border-line p-4">
         <ScanPipeline stages={pipelineFor(scan, findings, remediations, scanners)} compact />
       </div>
-    </Card>
+    </HudFrame>
   );
 }
 
@@ -370,8 +377,13 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
               </div>
 
               <div className="min-w-0 space-y-5">
-                <Card>
+                <HudFrame designation="Engines">
                   <CardHeader title="Scanner jobs" subtitle="One process per scanner - each with its own status, output and errors" />
+                  {(scan.jobs ?? []).length > 0 && (
+                    <div className="border-b border-line px-5 py-4">
+                      <ScanRadar jobs={scan.jobs ?? []} findings={all ?? []} scanners={scanners} />
+                    </div>
+                  )}
                   {(scan.jobs ?? []).length === 0 ? (
                     <EmptyState title="No scanner jobs" body="This scan was recorded before per-scanner jobs existed." />
                   ) : (
@@ -381,7 +393,7 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
                       ))}
                     </ul>
                   )}
-                </Card>
+                </HudFrame>
 
                 <Card>
                   <CardHeader title="Findings" subtitle="Normalized from every scanner, ranked by remediation priority" />

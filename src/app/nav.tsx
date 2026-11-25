@@ -1,4 +1,4 @@
-import { Activity, BrainCircuit, Bug, Cpu, FileText, Gauge, Network, Radar, Server, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, BrainCircuit, Bug, Cpu, FileSearch, FileText, Gauge, Grid3x3, Network, Radar, Server, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
 
 export type BadgeKey = 'runningScans' | 'p1' | 'awaitingApproval';
 
@@ -25,6 +25,7 @@ export const NAV: NavGroup[] = [
     label: 'Scan',
     items: [
       { to: '/scans', label: 'Scans', icon: Radar, description: 'Launch scans and watch them run', badge: 'runningScans' },
+      { to: '/recon', label: 'Reconnaissance', icon: Grid3x3, description: 'Sweep authorized ranges for live hosts' },
       { to: '/assets', label: 'Assets', icon: Server, description: 'Authorized targets' },
       { to: '/attack-surface', label: 'Attack Surface', icon: Network, description: 'Hosts, ports, services and exposure paths' },
     ],
@@ -34,6 +35,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/vulnerabilities', label: 'Vulnerabilities', icon: Bug, description: 'Every finding, ranked by priority', badge: 'p1' },
       { to: '/analyst', label: 'AI Analyst', icon: BrainCircuit, description: 'NVIDIA NIM analysis and briefings' },
+      { to: '/pdf-scanner', label: 'PDF Scanner', icon: FileSearch, description: 'Static analysis of untrusted PDF files' },
     ],
   },
   {

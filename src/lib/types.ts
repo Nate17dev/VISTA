@@ -128,9 +128,31 @@ export interface Finding {
   ai_cvss_vector: string | null;
   environment: Environment | null;
   has_ai_analysis: boolean;
+  /** CVEs this finding already carries that CISA's KEV catalog lists as
+   * actively exploited. [] when the catalog is not downloaded or nothing matches. */
+  kev_matches: KevMatch[];
   /** Only on GET /api/findings/:id */
   extracted?: string[];
   evidence?: string | null;
+}
+
+export interface KevMatch {
+  cve_id: string;
+  vulnerability_name: string | null;
+  date_added: string | null;
+  due_date: string | null;
+  known_ransomware_use: string | null;
+}
+
+export interface KevStatus {
+  available: boolean;
+  count: number;
+  catalog_version: string | null;
+  date_released: string | null;
+  age_days: number | null;
+  stale: boolean;
+  path: string;
+  update_running?: boolean;
 }
 
 export type Level = 'low' | 'medium' | 'high';
@@ -223,7 +245,7 @@ export interface Remediation {
   verification_error?: string;
 }
 
-export type EventKind = 'asset' | 'scan' | 'verification' | 'ai' | 'remediation' | 'settings' | 'report';
+export type EventKind = 'asset' | 'scan' | 'verification' | 'ai' | 'remediation' | 'settings' | 'report' | 'pdf' | 'ops' | 'recon';
 
 export interface ActivityEvent {
   id: string;
@@ -356,4 +378,236 @@ export interface ScanOptions {
   };
   nikto?: { port?: number; ssl?: 'auto' | 'force' | 'disable'; timeout_seconds?: number };
   zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number };
+}
+
+/* ── PDF security scanner ───────────────────────────────────────── */
+
+export type PdfRisk = 'clean' | 'low' | 'medium' | 'high' | 'critical';
+export type PdfSeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+
+export interface PdfFinding {
+  id: string;
+  title: string;
+  severity: PdfSeverity;
+  confidence: 'high' | 'medium' | 'low';
+  category: 'active_content' | 'embedded_file' | 'links' | 'obfuscation' | 'structure';
+  evidence: string;
+  object_refs: number[];
+  recommendation: string;
+}
+
+export interface PdfResult {
+  analyzer_version: string;
+  filename: string;
+  size: number;
+  sha256: string;
+  sha1: string;
+  pdf_version: string;
+  header_offset: number;
+  encrypted: boolean;
+  object_count: number;
+  compressed_object_count: number;
+  stream_count: number;
+  incremental_updates: number;
+  keywords: Record<string, number>;
+  javascript: { object: number; length: number; indicators: string[]; preview: string }[];
+  urls: { url: string; domain: string | null; object: number; suspicious: string[] }[];
+  attachments: { name: string | null; object: number; size: number; sha256: string | null; type: string; executable: boolean; risky_name: boolean; mismatch: boolean; decoded: boolean }[];
+  findings: PdfFinding[];
+  risk_score: number;
+  risk_level: PdfRisk;
+  limitations: string[];
+  duration_ms: number;
+}
+
+export interface PdfAnalysisSummary {
+  id: string;
+  created_at: string | null;
+  filename: string;
+  sha256: string;
+  size: number;
+  pdf_version: string | null;
+  encrypted: boolean;
+  risk_score: number;
+  risk_level: PdfRisk;
+  findings_count: number;
+  actor: string | null;
+}
+
+export interface PdfAnalysis extends PdfAnalysisSummary {
+  result: PdfResult;
+  duplicate?: boolean;
+}
+
+/* ── VAOC (operations center) ───────────────────────────────────── */
+
+export type OpsTool = 'nmap' | 'nuclei' | 'zap' | 'nikto' | 'yara' | 'clamav';
+export type OpsState = 'ready' | 'degraded' | 'failed' | 'configuration_required' | 'not_installed' | 'unavailable' | 'not_tested' | 'running';
+
+export interface OpsCheck {
+  name: string;
+  ok: boolean;
+  level: 'ok' | 'warning' | 'error';
+  detail: string | null;
+}
+
+export interface OpsHealthCheck {
+  id: string;
+  tool: OpsTool;
+  state: OpsState;
+  message: string | null;
+  path: string | null;
+  version: string | null;
+  checks: OpsCheck[];
+  trigger: 'operator' | 'monitor';
+  actor: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_seconds: number | null;
+}
+
+export interface ClamavSignatures {
+  directory: string;
+  available: boolean;
+  daily_version: number | null;
+  built: string | null;
+  age_days: number | null;
+  stale: boolean;
+  signatures: number;
+}
+
+export interface OpsToolStatus {
+  name: OpsTool;
+  label: string;
+  state: OpsState;
+  reason: string | null;
+  installed: boolean;
+  path: string | null;
+  version: string | null;
+  last_check: OpsHealthCheck | null;
+  signatures?: ClamavSignatures;
+  signature_update_running?: boolean;
+  can_update_signatures?: boolean;
+}
+
+export interface OpsStatus {
+  tools: OpsToolStatus[];
+  ready: number;
+  total: number;
+  monitor: { started_at: string | null; last_run: string | null; interval_seconds: number | null; runs: number; last_error: string | null };
+  kev: KevStatus;
+}
+
+export interface OpsDirectory {
+  path: string;
+  exists: boolean;
+  writable: boolean;
+}
+
+export interface OpsEnvironment {
+  os: { system: string; release: string; version: string; machine: string };
+  cpu_count: number;
+  memory: { total: number; available: number; load_percent: number } | null;
+  disk: { path: string; total: number; free: number; low: boolean };
+  python: string;
+  frozen: boolean;
+  directories: Record<string, OpsDirectory>;
+}
+
+export interface IntelUpdate {
+  id: string;
+  source: 'clamav' | 'nuclei';
+  state: 'running' | 'succeeded' | 'failed';
+  message: string | null;
+  version: string | null;
+  actor: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+/* ── Reconnaissance ─────────────────────────────────────────────── */
+
+export type SweepStatus = 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'timed_out';
+export type SweepStageName = 'discovery' | 'ports' | 'services' | 'os';
+export type SweepStageState = 'pending' | 'running' | 'completed' | 'failed' | 'skipped' | 'cancelled';
+
+export interface SweepStage {
+  name: SweepStageName;
+  state: SweepStageState;
+  started_at: string | null;
+  finished_at: string | null;
+  detail: string | null;
+  /** nmap's own reported percent for the stage, while it runs. */
+  percent: number | null;
+}
+
+export interface ReconPort {
+  port: number;
+  protocol: string;
+  service: string | null;
+  product: string | null;
+  version: string | null;
+}
+
+export interface ReconHost {
+  id: string;
+  sweep_id: string;
+  address: string;
+  hostname: string | null;
+  mac: string | null;
+  vendor: string | null;
+  ports: ReconPort[];
+  os_name: string | null;
+  os_accuracy: number | null;
+  seen_at: string | null;
+  /** On a range's current view: the block of the sweep that last saw this host. */
+  sweep_cidr?: string;
+}
+
+export interface ReconSweep {
+  id: string;
+  range_id: string;
+  cidr: string;
+  status: SweepStatus;
+  options: { top_ports: 100 | 1000; os_detection: boolean };
+  stages: SweepStage[];
+  started_at: string | null;
+  finished_at: string | null;
+  duration_seconds: number | null;
+  requested_by: string | null;
+  error: string | null;
+  hosts_up: number;
+  open_ports: number;
+  addresses: number;
+  scanner_version: string | null;
+  hosts?: ReconHost[];
+}
+
+export interface ReconRange {
+  id: string;
+  cidr: string;
+  label: string;
+  environment: Environment;
+  authorized: boolean;
+  authorization_ref: string | null;
+  authorized_by: string | null;
+  authorized_at: string | null;
+  created_at: string | null;
+  size: number;
+  /** Whether the destination policy (lab targets) currently lets VISTA sweep it. */
+  policy: { allowed: boolean; reason: string | null };
+  latest_sweep: ReconSweep | null;
+}
+
+/** A range with each address as the newest sweep that covered it last saw it. */
+export interface ReconRangeView extends ReconRange {
+  hosts: ReconHost[];
+  swept: { cidr: string; finished_at: string | null; sweep_id: string }[];
+}
+
+export interface RepairResult {
+  action: string;
+  ok: boolean;
+  changes: string[];
+  problems: string[];
 }

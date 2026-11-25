@@ -431,3 +431,207 @@ class Event(db.Model):
             "ref_id": self.ref_id,
             "actor": self.actor,
         }
+
+
+class PdfAnalysis(db.Model):
+    """One static analysis of an uploaded PDF. The file itself is never
+    stored - only its hashes and the analysis result."""
+
+    __tablename__ = "pdf_analyses"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    created_at = db.Column(db.DateTime, default=utcnow, index=True)
+    filename = db.Column(db.String(255), nullable=False)
+    sha256 = db.Column(db.String(64), nullable=False, index=True)
+    size = db.Column(db.Integer, nullable=False)
+    pdf_version = db.Column(db.String(8), nullable=True)
+    encrypted = db.Column(db.Boolean, nullable=False, default=False)
+    risk_score = db.Column(db.Integer, nullable=False, default=0)
+    risk_level = db.Column(db.String(10), nullable=False, default="clean", index=True)
+    findings_count = db.Column(db.Integer, nullable=False, default=0)
+    result = db.Column(db.Text, nullable=False)  # JSON from pdf_analyzer.analyze
+    actor = db.Column(db.String(120), nullable=True)
+
+    def to_dict(self, full: bool = False):
+        data = {
+            "id": self.id,
+            "created_at": _iso(self.created_at),
+            "filename": self.filename,
+            "sha256": self.sha256,
+            "size": self.size,
+            "pdf_version": self.pdf_version,
+            "encrypted": self.encrypted,
+            "risk_score": self.risk_score,
+            "risk_level": self.risk_level,
+            "findings_count": self.findings_count,
+            "actor": self.actor,
+        }
+        if full:
+            data["result"] = json.loads(self.result)
+        return data
+
+
+class ToolHealthCheck(db.Model):
+    """One VAOC check of one tool: a functional self-test, or a change the
+    monitor noticed. The latest row per tool is its current state."""
+
+    __tablename__ = "tool_health_checks"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    tool = db.Column(db.String(20), nullable=False, index=True)
+    state = db.Column(db.String(20), nullable=False)
+    message = db.Column(db.String(500), nullable=True)
+    path = db.Column(db.String(500), nullable=True)
+    version = db.Column(db.String(120), nullable=True)
+    checks = db.Column(db.Text, nullable=False, default="[]")
+    trigger = db.Column(db.String(20), nullable=False, default="operator")  # operator | monitor
+    actor = db.Column(db.String(120), nullable=True)
+    started_at = db.Column(db.DateTime, default=utcnow, index=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+    duration_seconds = db.Column(db.Float, nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "tool": self.tool, "state": self.state, "message": self.message,
+            "path": self.path, "version": self.version, "checks": json.loads(self.checks or "[]"),
+            "trigger": self.trigger, "actor": self.actor, "started_at": _iso(self.started_at),
+            "finished_at": _iso(self.finished_at), "duration_seconds": self.duration_seconds,
+        }
+
+
+class ReconRange(db.Model):
+    """An address range (IPv4 CIDR) VISTA may sweep for live hosts. Like an
+    asset, it carries its own recorded authorization: sweeping a range sends
+    traffic to every address in it, so permission is per range, not per host."""
+
+    __tablename__ = "recon_ranges"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    cidr = db.Column(db.String(43), nullable=False, unique=True)
+    label = db.Column(db.String(120), nullable=False)
+    environment = db.Column(db.String(20), nullable=False, default="lab")
+    authorized = db.Column(db.Boolean, nullable=False, default=False)
+    authorization_ref = db.Column(db.String(255), nullable=True)
+    authorized_by = db.Column(db.String(120), nullable=True)
+    authorized_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    sweeps = db.relationship("ReconSweep", backref="range", cascade="all, delete-orphan",
+                             order_by="ReconSweep.started_at.desc()")
+
+    def to_dict(self):
+        latest = self.sweeps[0] if self.sweeps else None
+        return {
+            "id": self.id,
+            "cidr": self.cidr,
+            "label": self.label,
+            "environment": self.environment,
+            "authorized": self.authorized,
+            "authorization_ref": self.authorization_ref,
+            "authorized_by": self.authorized_by,
+            "authorized_at": _iso(self.authorized_at),
+            "created_at": _iso(self.created_at),
+            "latest_sweep": latest.to_dict() if latest else None,
+        }
+
+
+class ReconSweep(db.Model):
+    """One sweep of a range (or a sub-block of it): host discovery, then a
+    port scan, service/version detection and, if asked for, OS fingerprinting
+    of the hosts that answered. Each stage records its own state."""
+
+    __tablename__ = "recon_sweeps"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    range_id = db.Column(db.String(36), db.ForeignKey("recon_ranges.id"), nullable=False, index=True)
+    cidr = db.Column(db.String(43), nullable=False)            # what was swept: the range or a block of it
+    status = db.Column(db.String(20), nullable=False, default="queued", index=True)
+    options = db.Column(db.Text, default="{}")                 # JSON: top_ports, os_detection
+    stages = db.Column(db.Text, default="[]")                  # JSON: [{name, state, started_at, finished_at, detail, percent}]
+    started_at = db.Column(db.DateTime, default=utcnow, index=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+    requested_by = db.Column(db.String(120), nullable=True)
+    error = db.Column(db.String(1000), nullable=True)
+    hosts_up = db.Column(db.Integer, default=0)
+    open_ports = db.Column(db.Integer, default=0)
+    addresses = db.Column(db.Integer, default=0)               # addresses probed (excluded ones not counted)
+    scanner_version = db.Column(db.String(40), nullable=True)
+
+    hosts = db.relationship("ReconHost", backref="sweep", cascade="all, delete-orphan", order_by="ReconHost.address")
+
+    def to_dict(self, with_hosts: bool = False):
+        data = {
+            "id": self.id,
+            "range_id": self.range_id,
+            "cidr": self.cidr,
+            "status": self.status,
+            "options": json.loads(self.options or "{}"),
+            "stages": json.loads(self.stages or "[]"),
+            "started_at": _iso(self.started_at),
+            "finished_at": _iso(self.finished_at),
+            "duration_seconds": _duration(self.started_at, self.finished_at),
+            "requested_by": self.requested_by,
+            "error": self.error,
+            "hosts_up": self.hosts_up or 0,
+            "open_ports": self.open_ports or 0,
+            "addresses": self.addresses or 0,
+            "scanner_version": self.scanner_version,
+        }
+        if with_hosts:
+            data["hosts"] = [h.to_dict() for h in self.hosts]
+        return data
+
+
+class ReconHost(db.Model):
+    """A host that answered during a sweep, exactly as nmap reported it."""
+
+    __tablename__ = "recon_hosts"
+    __table_args__ = (db.UniqueConstraint("sweep_id", "address", name="uq_recon_host_sweep_address"),)
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    sweep_id = db.Column(db.String(36), db.ForeignKey("recon_sweeps.id"), nullable=False, index=True)
+    address = db.Column(db.String(45), nullable=False, index=True)
+    hostname = db.Column(db.String(253), nullable=True)
+    mac = db.Column(db.String(17), nullable=True)
+    vendor = db.Column(db.String(120), nullable=True)
+    ports = db.Column(db.Text, default="[]")                   # JSON: [{port, protocol, service, product, version}]
+    os_name = db.Column(db.String(200), nullable=True)
+    os_accuracy = db.Column(db.Integer, nullable=True)
+    seen_at = db.Column(db.DateTime, default=utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "sweep_id": self.sweep_id,
+            "address": self.address,
+            "hostname": self.hostname,
+            "mac": self.mac,
+            "vendor": self.vendor,
+            "ports": _json_list(self.ports),
+            "os_name": self.os_name,
+            "os_accuracy": self.os_accuracy,
+            "seen_at": _iso(self.seen_at),
+        }
+
+
+class IntelUpdate(db.Model):
+    """One run of an intelligence update (signatures, templates, feeds)."""
+
+    __tablename__ = "intel_updates"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    source = db.Column(db.String(30), nullable=False, index=True)
+    state = db.Column(db.String(20), nullable=False)  # running | succeeded | failed
+    message = db.Column(db.String(500), nullable=True)
+    version = db.Column(db.String(120), nullable=True)
+    detail = db.Column(db.Text, nullable=True)
+    actor = db.Column(db.String(120), nullable=True)
+    started_at = db.Column(db.DateTime, default=utcnow, index=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "source": self.source, "state": self.state, "message": self.message,
+            "version": self.version, "detail": json.loads(self.detail) if self.detail else None,
+            "actor": self.actor, "started_at": _iso(self.started_at), "finished_at": _iso(self.finished_at),
+        }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BrainCircuit, CheckCircle2, FileText, Radar, Settings2, ShieldCheck, Target, Wand2, XCircle, type LucideIcon } from 'lucide-react';
+import { BrainCircuit, CheckCircle2, Cpu, FileSearch, FileText, Grid3x3, Radar, Settings2, ShieldCheck, Target, Wand2, XCircle, type LucideIcon } from 'lucide-react';
 import { cn, formatClock, timeAgo } from '@/lib/format';
 import type { ActivityEvent, EventKind } from '@/lib/types';
 
@@ -11,6 +11,9 @@ const KIND_ICON: Record<EventKind, LucideIcon> = {
   remediation: Wand2,
   settings: Settings2,
   report: FileText,
+  pdf: FileSearch,
+  ops: Cpu,
+  recon: Grid3x3,
 };
 
 /** Where an event's record lives in the console, if it has one. */
@@ -20,6 +23,9 @@ export function eventLink(e: ActivityEvent): string | null {
   if (e.ref_type === 'finding') return `/vulnerabilities/${e.ref_id}`;
   if (e.ref_type === 'remediation') return '/remediation';
   if (e.ref_type === 'asset') return '/assets';
+  if (e.ref_type === 'pdf') return `/pdf-scanner/${e.ref_id}`;
+  if (e.ref_type === 'tool' || e.ref_type === 'repair' || e.ref_type === 'intel') return '/tools';
+  if (e.ref_type === 'recon_range' || e.ref_type === 'recon_sweep') return '/recon';
   return null;
 }
 

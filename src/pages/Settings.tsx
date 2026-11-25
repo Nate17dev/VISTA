@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrainCircuit, CheckCircle2, Info, KeyRound, LogOut, Server, ShieldHalf, SlidersHorizontal, Zap } from 'lucide-react';
-import { useAiConfig } from '@/app/data';
+import { useAiConfig, useScanners } from '@/app/data';
 import { useSession } from '@/app/session';
+import { HudFrame } from '@/components/HudFrame';
+import { ServiceOrbit } from '@/components/ServiceOrbit';
 import { api, errorMessage } from '@/lib/api';
 import { bridge, type AppInfo } from '@/lib/bridge';
 import { cn } from '@/lib/format';
@@ -69,8 +71,9 @@ type Form = AIConfig['settings'];
 
 function AiProvider(): JSX.Element {
   const toast = useToast();
-  const { operator } = useSession();
+  const { operator, backend, mode } = useSession();
   const config = useAiConfig();
+  const scanners = useScanners();
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,8 +84,29 @@ function AiProvider(): JSX.Element {
     if (config.data) setForm(config.data.settings);
   }, [config.data]);
 
-  if (config.loading) return <Card><SkeletonRows rows={6} /></Card>;
-  if (config.error || !config.data || !form) return <Card className="p-5">{config.error ? <AiUnavailable error={config.error} onRetry={config.refresh} /> : <ErrorState error="No configuration" />}</Card>;
+  // The orbit is overall service health (scanners, backend, AI reachability) -
+  // it renders even when the AI config form itself can't (no key, demo mode,
+  // a fetch error), since those are exactly the states it needs to show.
+  const orbit = (
+    <HudFrame designation="Service orbit" className="p-5">
+      <ServiceOrbit scanners={scanners.data?.scanners ?? []} backendState={backend.state} aiConfig={config.data ?? null} dataMode={mode} />
+    </HudFrame>
+  );
+
+  if (config.loading)
+    return (
+      <>
+        {orbit}
+        <Card><SkeletonRows rows={6} /></Card>
+      </>
+    );
+  if (config.error || !config.data || !form)
+    return (
+      <>
+        {orbit}
+        <Card className="p-5">{config.error ? <AiUnavailable error={config.error} onRetry={config.refresh} /> : <ErrorState error="No configuration" />}</Card>
+      </>
+    );
 
   const saved = config.data.settings;
   const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== saved[k]);
@@ -119,7 +143,8 @@ function AiProvider(): JSX.Element {
 
   return (
     <>
-      <Card>
+      {orbit}
+      <HudFrame designation="AI provider">
         <CardHeader title="NVIDIA NIM" subtitle="Powers AI analysis, remediation plans and the assistant" icon={<BrainCircuit className="h-4 w-4" />} actions={<Badge tone={form.enabled && key.configured ? 'ok' : 'warn'}>{form.enabled ? (key.configured ? 'Ready' : 'Needs a key') : 'Disabled'}</Badge>} />
         <div className="p-5">
           <div className={cn('flex items-start gap-3 rounded-xl border p-4', key.configured ? 'border-ok/25 bg-ok/[0.05]' : 'border-warn/30 bg-warn/[0.05]')}>
@@ -191,7 +216,7 @@ function AiProvider(): JSX.Element {
             Test connection
           </Button>
         </div>
-      </Card>
+      </HudFrame>
       {test &&
         (test.ok ? (
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3 rounded-xl border border-ok/25 bg-ok/[0.06] p-4 text-xs">

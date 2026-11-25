@@ -22,6 +22,8 @@ const ReportsPage = named(() => import('@/pages/Reports'), 'ReportsPage');
 const ActivityPage = named(() => import('@/pages/Activity'), 'ActivityPage');
 const ToolsPage = named(() => import('@/pages/Tools'), 'ToolsPage');
 const SettingsPage = named(() => import('@/pages/Settings'), 'SettingsPage');
+const PdfScannerPage = named(() => import('@/pages/PdfScanner'), 'PdfScannerPage');
+const ReconPage = named(() => import('@/pages/Recon'), 'ReconPage');
 
 /** Old links keep working. */
 function Redirect({ to }: { to: (id?: string) => string }): JSX.Element {
@@ -46,8 +48,11 @@ function Routed(): JSX.Element {
           <Route path="/remediation" element={<RemediationPage />} />
           <Route path="/remediation/:findingId" element={<RemediationPage />} />
           <Route path="/attack-surface" element={<AttackSurfacePage />} />
+          <Route path="/recon" element={<ReconPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
+          <Route path="/pdf-scanner" element={<PdfScannerPage />} />
+          <Route path="/pdf-scanner/:analysisId" element={<PdfScannerPage />} />
           <Route path="/tools" element={<ToolsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/:section" element={<SettingsPage />} />

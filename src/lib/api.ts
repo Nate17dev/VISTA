@@ -10,6 +10,18 @@ import type {
   Environment,
   EventKind,
   Finding,
+  IntelUpdate,
+  KevStatus,
+  OpsEnvironment,
+  OpsHealthCheck,
+  OpsStatus,
+  OpsTool,
+  ReconRange,
+  ReconRangeView,
+  ReconSweep,
+  RepairResult,
+  PdfAnalysis,
+  PdfAnalysisSummary,
   Remediation,
   RemediationPlan,
   ReportFormat,
@@ -117,7 +129,30 @@ export const paths = {
   remediation: (id: string) => `/api/remediations/${id}`,
   aiConfig: '/api/ai/config',
   activity: (limit = 200, kind?: EventKind) => `/api/activity?limit=${limit}${kind ? `&kind=${kind}` : ''}`,
+  pdfAnalyses: (q = '') => `/api/pdf/analyses?per_page=100${q ? `&q=${encodeURIComponent(q)}` : ''}`,
+  pdfAnalysis: (id: string) => `/api/pdf/analyses/${id}`,
+  opsStatus: '/api/ops/status',
+  opsEnvironment: '/api/ops/environment',
+  opsHistory: (tool: OpsTool) => `/api/ops/tools/${tool}/history?limit=10`,
+  intelHistory: '/api/ops/intel/history?limit=10',
+  kevStatus: '/api/ops/intel/kev',
+  reconRanges: '/api/recon/ranges',
+  reconRange: (id: string) => `/api/recon/ranges/${id}`,
+  reconSweeps: (rangeId: string) => `/api/recon/ranges/${rangeId}/sweeps`,
 } as const;
+
+/**
+ * Sends one file to the PDF analyzer. Bytes are read here and handed to the
+ * main process, which builds the upload - the renderer never holds the token.
+ */
+export async function analyzePdf(file: File, force = false): Promise<PdfAnalysis> {
+  if (mode === 'demo') throw new ApiError(503, 'Demo data is read-only. Open VISTA with its backend running to analyse files.', 'demo');
+  const b = bridge();
+  if (mode === 'offline' || !b) throw new ApiError(503, offlineReason, 'offline');
+  const res = await b.backend.analyzePdf(new Uint8Array(await file.arrayBuffer()), file.name || 'document.pdf', force);
+  if (!res.ok) throw new ApiError(res.status, res.error ?? `Request failed (${res.status})`);
+  return res.data as PdfAnalysis;
+}
 
 export interface StartScanInput {
   assetId: string;
@@ -129,6 +164,18 @@ export interface StartScanInput {
 }
 
 export const api = {
+  opsStatus: () => request<OpsStatus>('GET', paths.opsStatus),
+  opsEnvironment: () => request<OpsEnvironment>('GET', paths.opsEnvironment),
+  opsHistory: (tool: OpsTool) => request<OpsHealthCheck[]>('GET', paths.opsHistory(tool)),
+  opsVerify: (tool: OpsTool, actor?: string) => request<{ started: boolean }>('POST', `/api/ops/tools/${tool}/verify`, { actor }),
+  updateClamavSignatures: (actor?: string) => request<{ started: boolean; id: string }>('POST', '/api/ops/intel/clamav/update', { actor }),
+  updateKev: (actor?: string) => request<{ started: boolean; id: string }>('POST', '/api/ops/intel/kev/update', { actor }),
+  kevStatus: () => request<KevStatus>('GET', paths.kevStatus),
+  intelHistory: () => request<IntelUpdate[]>('GET', paths.intelHistory),
+  opsRepair: (action: string, actor?: string) => request<RepairResult>('POST', `/api/ops/repairs/${action}`, { actor }),
+  pdfAnalyses: (q = '') => request<{ items: PdfAnalysisSummary[]; total: number }>('GET', paths.pdfAnalyses(q)),
+  pdfAnalysis: (id: string) => request<PdfAnalysis>('GET', paths.pdfAnalysis(id)),
+  deletePdfAnalysis: (id: string) => request<{ ok: true }>('DELETE', paths.pdfAnalysis(id)),
   summary: () => request<Summary>('GET', paths.summary),
   tools: () => request<Tool[]>('GET', paths.tools),
 
@@ -225,6 +272,26 @@ export const api = {
   },
 
   activity: (limit?: number, kind?: EventKind) => request<ActivityEvent[]>('GET', paths.activity(limit, kind)),
+
+  // reconnaissance: authorized ranges and their sweeps
+  reconRanges: () => request<ReconRange[]>('GET', paths.reconRanges),
+  reconRange: (id: string) => request<ReconRangeView>('GET', paths.reconRange(id)),
+  reconSweeps: (rangeId: string) => request<ReconSweep[]>('GET', paths.reconSweeps(rangeId)),
+  createReconRange: (input: {
+    cidr: string;
+    label?: string;
+    environment: Environment;
+    authorized: boolean;
+    authorization_ref?: string;
+    authorized_by?: string;
+    actor?: string;
+  }) => request<ReconRange>('POST', paths.reconRanges, input),
+  setReconAuthorization: (id: string, input: { authorized: boolean; authorization_ref?: string; authorized_by?: string; actor?: string }) =>
+    request<ReconRange>('PUT', `/api/recon/ranges/${id}/authorization`, input),
+  /** The operator confirms permission for every sweep; the backend refuses without it. */
+  startSweep: (rangeId: string, input: { cidr?: string; options: ReconSweep['options']; actor?: string }) =>
+    request<ReconSweep>('POST', paths.reconSweeps(rangeId), { ...input, confirm_authorized: true }),
+  cancelSweep: (id: string) => request<ReconSweep>('POST', `/api/recon/sweeps/${id}/cancel`),
 };
 
 export function errorMessage(err: unknown): string {

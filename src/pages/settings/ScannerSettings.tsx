@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Server, ShieldHalf, Trash2 } from 'lucide-react';
+import { HudFrame } from '@/components/HudFrame';
 import { StatusIndicator } from '@/components/StatusIndicator';
 import { useScanners, useScannerSettings, useSecuritySettings } from '@/app/data';
 import { useSession } from '@/app/session';
@@ -93,7 +94,7 @@ export function ScannerPaths(): JSX.Element {
 
   return (
     <>
-      <Card>
+      <HudFrame designation="Scanner paths">
         <CardHeader
           title="Scanner executables"
           subtitle="Leave empty to auto-detect. A path is saved only after VISTA has run it and it identified itself as that tool."
@@ -135,7 +136,7 @@ export function ScannerPaths(): JSX.Element {
             );
           })}
         </ul>
-      </Card>
+      </HudFrame>
 
       <Card>
         <CardHeader title="Scan limits" subtitle="Applied to new scans" />

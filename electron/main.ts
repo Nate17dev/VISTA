@@ -8,6 +8,8 @@ import {
   callBackend,
   downloadRemediation,
   downloadReport,
+  downloadPdfExport,
+  uploadPdf,
   isAllowedCall,
   REPORT_FORMATS,
   type ReportFormat,
@@ -217,6 +219,26 @@ ipcMain.handle('vista:report:save', async (event, scanId: unknown, format: unkno
   await fs.promises.writeFile(choice.filePath, bytes);
   // Recorded by the main process itself, so the renderer cannot skip it.
   await callBackend('POST', `/api/scans/${scanId}/report/exported`, { format: fmt, actor: readPrefs().operator ?? null });
+  return { saved: true, error: null };
+});
+
+/** PDF scanner: the renderer passes bytes it read from a picked or dropped file. */
+ipcMain.handle('vista:pdf:analyze', async (event, bytes: unknown, filename: unknown, force: unknown) => {
+  if (!fromApp(event)) return { ok: false, status: 403, data: null, error: 'Untrusted sender' };
+  return uploadPdf(bytes, filename, readPrefs().operator ?? null, force === true);
+});
+
+ipcMain.handle('vista:pdf:export', async (event, id: unknown, format: unknown) => {
+  if (!fromApp(event) || !mainWindow || (format !== 'json' && format !== 'csv')) return { saved: false, error: 'Not permitted' };
+  const bytes = await downloadPdfExport(id, format);
+  if (!bytes) return { saved: false, error: 'Analysis not found' };
+  const choice = await dialog.showSaveDialog(mainWindow, {
+    title: 'Export PDF analysis',
+    defaultPath: `vista-pdf-analysis-${String(id).slice(0, 8)}.${format}`,
+    filters: [format === 'json' ? { name: 'JSON', extensions: ['json'] } : { name: 'CSV', extensions: ['csv'] }],
+  });
+  if (choice.canceled || !choice.filePath) return { saved: false, error: null };
+  await fs.promises.writeFile(choice.filePath, bytes);
   return { saved: true, error: null };
 });
 

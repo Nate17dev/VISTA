@@ -70,6 +70,31 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/scanners/zap/diagnostics'],
     ['GET', '/api/findings?scanner=zap,nuclei'],
     ['PUT', '/api/remediations/3f2b8c1e-0000-4000-8000-000000000000'],
+    // PDF security scanner (reads only - uploads go through the main process)
+    ['GET', '/api/pdf/analyses'],
+    ['GET', '/api/pdf/analyses?page=2&per_page=25&risk=high,critical&q=invoice'],
+    ['GET', '/api/pdf/analyses/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['DELETE', '/api/pdf/analyses/3f2b8c1e-0000-4000-8000-000000000000'],
+    // VAOC
+    ['GET', '/api/ops/status'],
+    ['GET', '/api/ops/environment'],
+    ['POST', '/api/ops/tools/clamav/verify'],
+    ['GET', '/api/ops/tools/nmap/history?limit=10'],
+    ['POST', '/api/ops/intel/clamav/update'],
+    ['GET', '/api/ops/intel/kev'],
+    ['POST', '/api/ops/intel/kev/update'],
+    ['GET', '/api/ops/intel/history?limit=10&source=clamav'],
+    ['GET', '/api/ops/intel/history?limit=10&source=cisa_kev'],
+    ['POST', '/api/ops/repairs/directories'],
+    // reconnaissance
+    ['GET', '/api/recon/ranges'],
+    ['POST', '/api/recon/ranges'],
+    ['GET', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['GET', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000/sweeps'],
+    ['PUT', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000/authorization'],
+    ['POST', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000/sweeps'],
+    ['GET', '/api/recon/sweeps/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['POST', '/api/recon/sweeps/3f2b8c1e-0000-4000-8000-000000000000/cancel'],
   ];
   for (const [method, path] of allowed) {
     test(`allows ${method} ${path}`, () => assert.ok(isAllowedCall(method, path)));
@@ -108,6 +133,20 @@ describe('backend IPC allowlist', () => {
     ['GET', '/api/scans/abc/report/download?format=pdf'], // binary, main-process only
     ['GET', '/api/remediations/abc/export?format=md'], // main-process only
     ['GET', '/api/scanners/openvas'],
+    ['POST', '/api/pdf/analyses'], // upload is main-process only (multipart)
+    ['POST', '/api/ops/tools/openvas/verify'], // fixed tool names only
+    ['POST', '/api/ops/repairs/format-disk'], // fixed repair names only
+    ['POST', '/api/ops/intel/nuclei/update'], // nuclei templates use the scanner route
+    ['GET', '/api/ops/intel/history?source=web'],
+    ['DELETE', '/api/ops/status'],
+    ['DELETE', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000'], // ranges are deauthorized, not deleted
+    ['GET', '/api/recon/ranges?cidr=10.0.0.0/8'], // no query on this route
+    ['POST', '/api/recon/sweeps'], // a sweep always belongs to a range
+    ['POST', '/api/recon/ranges/../../scans'],
+    ['GET', '/api/pdf/analyses/abc/export?format=json'], // main-process only
+    ['GET', '/api/pdf/analyses?q=%0Ax'], // control characters
+    ['GET', '/api/pdf/analyses?risk=HIGH'],
+    ['GET', '/api/pdf/analyses?per_page=1000'],
     ['POST', '/api/scanners/zap/templates/update'], // only Nuclei has templates
     ['POST', '/api/scanners/zap/run'], // there is no raw scanner endpoint
     ['PUT', '/api/remediations/abc/applied'], // edits are PUT on the plan itself only

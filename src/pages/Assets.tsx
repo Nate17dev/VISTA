@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Plus, Radar, Search, Server, ShieldCheck, ShieldOff } from 'lucide-react';
+import { AssetSkyline } from '@/components/AssetSkyline';
+import { HudFrame } from '@/components/HudFrame';
 import { SeverityStrip } from '@/components/SeverityStrip';
 import { StatusIndicator } from '@/components/StatusIndicator';
 import { isActiveScan, useAssets, useCurrentFindings, useScans } from '@/app/data';
@@ -35,6 +37,7 @@ export function AssetsPage(): JSX.Element {
   const [registering, setRegistering] = useState(false);
   const [query, setQuery] = useState('');
   const [env, setEnv] = useState<Environment | 'all'>('all');
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
   const lastScan = useMemo(() => {
     const map = new Map<string, Scan>();
@@ -72,7 +75,13 @@ export function AssetsPage(): JSX.Element {
         <Stat index={3} label="Never scanned" value={never} loading={assets.loading || scans.loading} />
       </div>
 
-      <Card className="mt-5">
+      {!assets.loading && !assets.error && (assets.data?.length ?? 0) > 0 && (
+        <HudFrame designation="Skyline" className="mt-5 overflow-hidden p-5">
+          <AssetSkyline assets={assets.data ?? []} findings={findings.data ?? []} selectedId={selectedAssetId} onSelect={setSelectedAssetId} />
+        </HudFrame>
+      )}
+
+      <HudFrame designation="Inventory" className="mt-5 overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
           <h2 className="mr-auto text-[13.5px] font-semibold">Asset inventory</h2>
           <label className="flex h-8 w-full items-center gap-2 rounded-lg border border-line-strong bg-canvas/60 px-2.5 focus-within:border-accent/50 sm:w-56">
@@ -121,7 +130,7 @@ export function AssetsPage(): JSX.Element {
             ))}
           </ul>
         )}
-      </Card>
+      </HudFrame>
 
       <Card className="mt-5 p-5">
         <div className="flex items-start gap-3">

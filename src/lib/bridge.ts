@@ -65,6 +65,9 @@ export interface Bridge {
     saveReport: (scanId: string, format?: 'pdf' | 'json' | 'csv') => Promise<SaveResult>;
     /** An approved plan as Markdown instructions or its patch, via the save dialog. */
     exportRemediation: (id: string, format?: 'md' | 'patch') => Promise<SaveResult>;
+    /** Static PDF analysis of file bytes read in the renderer (picked or dropped). */
+    analyzePdf: (bytes: Uint8Array, filename: string, force?: boolean) => Promise<BackendResult>;
+    exportPdfAnalysis: (id: string, format: 'json' | 'csv') => Promise<SaveResult>;
   };
 }
 

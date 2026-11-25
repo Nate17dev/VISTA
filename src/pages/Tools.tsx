@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, Cpu, Database, DownloadCloud, RefreshCw, Stethoscope, TriangleAlert, XCircle } from 'lucide-react';
 import { CommandConsole } from '@/components/CommandConsole';
 import { StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
-import { useDatabase, useLogs, useScanners, useScans, useTools } from '@/app/data';
+import { useDatabase, useLogs, useScanners, useScans } from '@/app/data';
+import { EnvironmentCard, KevCard, OperationsCenter, RepairsCard } from '@/pages/tools/OperationsCenter';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, cn, formatDateTime, timeAgo } from '@/lib/format';
@@ -58,6 +59,10 @@ export function ToolsPage(): JSX.Element {
         }
       />
 
+      <div className="mb-5">
+        <OperationsCenter />
+      </div>
+
       {scanners.loading ? (
         <SkeletonRows rows={6} />
       ) : scanners.error ? (
@@ -78,7 +83,9 @@ export function ToolsPage(): JSX.Element {
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_1.4fr]">
         <div className="space-y-5">
-          <AuxiliaryTools />
+          <EnvironmentCard />
+          <KevCard />
+          <RepairsCard />
           <DatabaseCard />
         </div>
         <BackendLog />
@@ -264,40 +271,6 @@ function ScannerCard({ scanner: s }: { scanner: ScannerInfo }): JSX.Element {
         confirmLabel="Update"
         body="Nuclei downloads the latest community templates from ProjectDiscovery's GitHub. This needs internet access and is recorded in the audit log. Scans already running are not affected."
       />
-    </Card>
-  );
-}
-
-function AuxiliaryTools(): JSX.Element {
-  const tools = useTools();
-  const aux = (tools.data ?? []).filter((t) => t.tool === 'clamscan' || t.tool === 'yara64');
-  const NAMES: Record<string, string> = { clamscan: 'ClamAV', yara64: 'YARA' };
-  return (
-    <Card>
-      <CardHeader title="Auxiliary tools" subtitle="Detected for reference; VISTA does not scan with them" />
-      {tools.loading ? (
-        <SkeletonRows rows={2} />
-      ) : tools.error ? (
-        <ErrorState error={tools.error} onRetry={tools.refresh} />
-      ) : (
-        <ul className="divide-y divide-line">
-          {['clamscan', 'yara64'].map((name) => {
-            const t = aux.find((x) => x.tool === name);
-            return (
-              <li key={name} className="flex items-center gap-3 px-5 py-3">
-                <span className="w-16 text-[13px] font-medium text-ink">{NAMES[name]}</span>
-                <StatusIndicator tone={t?.available ? 'ok' : 'idle'} label={t?.available ? 'Detected' : 'Not configured'} />
-                <span className="min-w-0 flex-1 truncate text-right font-mono text-2xs text-ink-faint" title={t?.version}>
-                  {t?.available ? t.version : name === 'clamscan' ? 'VISTA_CLAMSCAN_PATH' : 'VISTA_YARA_PATH'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className="border-t border-line px-5 py-3 text-2xs leading-relaxed text-ink-faint">
-        These are file and malware scanners; VISTA&apos;s pipeline scans network targets. They are listed so their presence is visible - no results are produced from them.
-      </p>
     </Card>
   );
 }

@@ -34,6 +34,9 @@ const api = {
     },
     saveReport: (scanId: string, format: 'pdf' | 'json' | 'csv' = 'pdf') => ipcRenderer.invoke('vista:report:save', scanId, format),
     exportRemediation: (id: string, format: 'md' | 'patch' = 'md') => ipcRenderer.invoke('vista:remediation:export', id, format),
+    /** PDF security scanner: the bytes of a picked or dropped file, never a path. */
+    analyzePdf: (bytes: Uint8Array, filename: string, force = false) => ipcRenderer.invoke('vista:pdf:analyze', bytes, filename, force),
+    exportPdfAnalysis: (id: string, format: 'json' | 'csv') => ipcRenderer.invoke('vista:pdf:export', id, format),
   },
 };
 

@@ -196,6 +196,26 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['POST', re(`/api/remediations/${ID}/(approve|reject|applied)`)],
   // activity log
   ['GET', re('/api/activity'), { limit: /^\d{1,4}$/, kind: /^[a-z]{1,20}$/ }],
+  // PDF security scanner - uploads go through uploadPdf (main process), never this proxy
+  ['GET', re('/api/pdf/analyses'), { page: /^\d{1,5}$/, per_page: /^\d{1,3}$/, risk: /^[a-z,]{1,60}$/, q: /^[^\x00-\x1f]{1,128}$/ }],
+  ['GET', re(`/api/pdf/analyses/${ID}`)],
+  ['DELETE', re(`/api/pdf/analyses/${ID}`)],
+  // VAOC: verified tool readiness, intel updates, safe repairs (fixed names only)
+  ['GET', re('/api/ops/(status|environment|repairs)')],
+  ['POST', re('/api/ops/tools/(nmap|nuclei|zap|nikto|yara|clamav)/verify')],
+  ['GET', re('/api/ops/tools/(nmap|nuclei|zap|nikto|yara|clamav)/history'), { limit: /^\d{1,3}$/ }],
+  ['POST', re('/api/ops/intel/clamav/update')],
+  ['GET', re('/api/ops/intel/kev')],
+  ['POST', re('/api/ops/intel/kev/update')],
+  ['GET', re('/api/ops/intel/history'), { limit: /^\d{1,3}$/, source: /^(clamav|nuclei|cisa_kev)$/ }],
+  ['POST', re('/api/ops/repairs/(directories|detection-cache|selftest-temp)')],
+  // reconnaissance: authorized ranges and their sweeps
+  ['GET', re(`/api/recon/ranges(/${ID}(/sweeps)?)?`)],
+  ['POST', re('/api/recon/ranges')],
+  ['PUT', re(`/api/recon/ranges/${ID}/authorization`)],
+  ['POST', re(`/api/recon/ranges/${ID}/sweeps`)],
+  ['GET', re(`/api/recon/sweeps/${ID}`)],
+  ['POST', re(`/api/recon/sweeps/${ID}/cancel`)],
 ];
 
 function queryAllowed(query: string, spec: QuerySpec | undefined): boolean {
@@ -313,4 +333,43 @@ export async function downloadRemediation(id: unknown, format: unknown, actor: s
   if (!isId(id) || (format !== 'md' && format !== 'patch')) return null;
   const who = actor ? `&actor=${encodeURIComponent(actor)}` : '';
   return fetchBinary(`/api/remediations/${id}/export?format=${format}${who}`);
+}
+
+/* ── PDF security scanner ─────────────────────────────────────────── */
+
+export const PDF_MAX_BYTES = 50 * 1024 * 1024;
+const PDF_TIMEOUT_MS = 120_000; // 30s analysis budget plus a wait for a free analyzer slot
+
+/**
+ * Sends a PDF's bytes to the analyzer as multipart. Called only by the main
+ * process after it has checked the sender; the renderer supplies bytes and a
+ * display name, never a path, and never sees the API token.
+ */
+export async function uploadPdf(bytes: unknown, filename: unknown, actor: string | null, force = false): Promise<ApiResult> {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) return { ok: false, status: 400, data: null, error: 'No file data' };
+  if (bytes.byteLength > PDF_MAX_BYTES) return { ok: false, status: 413, data: null, error: 'File exceeds the 50 MB limit' };
+  if (typeof filename !== 'string' || filename.length === 0 || filename.length > 255) {
+    return { ok: false, status: 400, data: null, error: 'Invalid file name' };
+  }
+  if (status.state !== 'ready' || !port) return { ok: false, status: 503, data: null, error: status.detail ?? 'Backend is not running' };
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'application/pdf' }), filename);
+  if (actor) form.append('actor', actor);
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/pdf/analyses${force ? '?force=1' : ''}`, {
+      method: 'POST',
+      body: form,
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(PDF_TIMEOUT_MS),
+    });
+    const data: unknown = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
+    return { ok: res.ok, status: res.status, data, error: res.ok ? null : ((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`) };
+  } catch (err) {
+    return { ok: false, status: 0, data: null, error: (err as Error).name === 'TimeoutError' ? 'PDF analysis timed out' : 'Backend unreachable' };
+  }
+}
+
+export async function downloadPdfExport(id: unknown, format: unknown): Promise<Buffer | null> {
+  if (!isId(id) || (format !== 'json' && format !== 'csv')) return null;
+  return fetchBinary(`/api/pdf/analyses/${id}/export?format=${format}`);
 }

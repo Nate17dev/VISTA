@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, Download, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
 import { HudFrame } from '@/components/HudFrame';
 import { SecurityScore } from '@/components/SecurityScore';
+import { SeverityDonut } from '@/components/SeverityDonut';
 import { SeverityStrip } from '@/components/SeverityStrip';
 import { isFinishedScan, useRemediations, useScanFindings, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
@@ -167,6 +168,10 @@ function ReportPanel({ scan, stateFor, setState }: { scan: Scan; stateFor: (f: R
                     </span>
                   ))}
                 </div>
+              </section>
+              <section>
+                <SectionLabel>Severity → target</SectionLabel>
+                <SeverityDonut findings={findings.data ?? []} />
               </section>
               <section>
                 <SectionLabel>Critical and high-risk findings</SectionLabel>

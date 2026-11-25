@@ -1,13 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownWideNarrow, Bug, Download, Search, SlidersHorizontal, X } from 'lucide-react';
+import { HudFrame } from '@/components/HudFrame';
+import { PriorityWheel } from '@/components/PriorityWheel';
 import { VulnerabilityDetails } from '@/components/VulnerabilityDetails';
+import { VulnerabilityTerrain } from '@/components/VulnerabilityTerrain';
 import { useCurrentFindings, useFindings } from '@/app/data';
 import { facetCounts, matches, sortRows, STATE_LABEL, toRows, type FindingFilter, type FindingState, type SortKey } from '@/lib/findings';
 import { cn, SCANNER_LABEL, SEVERITIES, SEVERITY_LABEL, timeAgo } from '@/lib/format';
 import type { Finding, ScannerName, Severity } from '@/lib/types';
-import { Button, Card, CvssChip, Drawer, EmptyState, ErrorState, PageHeader, ScannerBadge, Segmented, Select, SeverityDot, SkeletonRows, Tabs, TierBadge, VerifyBadge, VirtualList } from '@/ui';
+import { Badge, Button, CvssChip, Drawer, EmptyState, ErrorState, PageHeader, ScannerBadge, Segmented, Select, SeverityDot, SkeletonRows, Tabs, TierBadge, VerifyBadge, VirtualList } from '@/ui';
 import { PriorityView } from './vulnerabilities/PriorityView';
+
+type VizMode = 'wheel' | 'terrain' | 'off';
 
 const STATES: FindingState[] = ['open', 'verifying', 'still_detected', 'verify_failed', 'fixed'];
 const SORTS: { value: SortKey; label: string }[] = [
@@ -49,6 +54,7 @@ export function VulnerabilitiesPage(): JSX.Element {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const view = params.get('view') === 'priority' ? 'priority' : 'register';
+  const viz: VizMode = params.get('viz') === 'terrain' ? 'terrain' : params.get('viz') === 'off' ? 'off' : 'wheel';
   const scope = params.get('scope') === 'all' ? 'all' : 'current';
   const sort = (SORTS.some((s) => s.value === params.get('sort')) ? params.get('sort') : 'priority') as SortKey;
   const dir = params.get('dir') === 'asc' ? 'asc' : 'desc';
@@ -170,7 +176,7 @@ export function VulnerabilitiesPage(): JSX.Element {
             </aside>
 
             {/* register */}
-            <Card className="min-w-0 overflow-hidden">
+            <HudFrame className="min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
                 <label className="flex h-8 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-line-strong bg-canvas/60 px-2.5 focus-within:border-accent/50">
                   <Search className="h-3.5 w-3.5 text-ink-faint" />
@@ -200,7 +206,26 @@ export function VulnerabilitiesPage(): JSX.Element {
                     Clear
                   </Button>
                 ) : null}
+                <Segmented
+                  label="Visualization"
+                  value={viz}
+                  onChange={(v) => update({ viz: v === 'wheel' ? null : v })}
+                  options={[
+                    { value: 'wheel', label: 'Priority wheel' },
+                    { value: 'terrain', label: 'Terrain' },
+                    { value: 'off', label: 'List only' },
+                  ]}
+                />
               </div>
+              {viz !== 'off' && rows.length > 0 && (
+                <div className="border-b border-line px-4 py-4">
+                  {viz === 'wheel' ? (
+                    <PriorityWheel findings={rows.map((r) => r.finding)} selectedId={findingId ?? null} onSelect={(id) => navigate({ pathname: `/vulnerabilities/${id}`, search: params.toString() })} />
+                  ) : (
+                    <VulnerabilityTerrain findings={rows.map((r) => r.finding)} selectedId={findingId ?? null} onSelect={(id) => navigate({ pathname: `/vulnerabilities/${id}`, search: params.toString() })} />
+                  )}
+                </div>
+              )}
               <div className="hidden grid-cols-[44px_minmax(0,1fr)_110px_64px_56px_80px] items-center gap-3 border-b border-line px-4 py-2 text-2xs font-semibold uppercase tracking-wider text-ink-faint md:grid" aria-hidden>
                 <span>Tier</span>
                 <span>Finding</span>
@@ -244,6 +269,11 @@ export function VulnerabilitiesPage(): JSX.Element {
                           {f.scanner && <ScannerBadge scanner={f.scanner} />}
                           {f.cve_ids[0] && <span>{f.cve_ids[0]}</span>}
                           {!f.cve_ids[0] && f.cwe_ids[0] && <span>{f.cwe_ids[0]}</span>}
+                          {f.kev_matches.length > 0 && (
+                            <Badge tone="bad" title="On CISA's Known Exploited Vulnerabilities catalog">
+                              KEV
+                            </Badge>
+                          )}
                         </span>
                       </span>
                       <span className="hidden md:block">
@@ -263,7 +293,7 @@ export function VulnerabilitiesPage(): JSX.Element {
                   {rows.length} of {base.length} findings · {facets.states.get('open') ?? 0} {STATE_LABEL.open.toLowerCase()}
                 </p>
               )}
-            </Card>
+            </HudFrame>
           </div>
         )}
       </div>

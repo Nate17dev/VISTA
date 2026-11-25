@@ -1,8 +1,9 @@
 import { ApiError } from '@/lib/api';
 import type { HttpMethod } from '@/lib/bridge';
-import type { ActivityEvent, Asset, Finding, Scan, ScannerName, ScanStatus, Summary, VerifyStatus } from '@/lib/types';
+import type { ActivityEvent, Asset, Finding, Scan, ScannerName, ScanJob, ScanStatus, Summary, VerifyStatus } from '@/lib/types';
 import { MOCK_ASSETS } from './mock/assets';
 import { MOCK_FINDINGS } from './mock/findings';
+import { MOCK_RECON_RANGES, MOCK_RECON_SWEEPS, MOCK_RECON_VIEWS } from './mock/recon';
 import { MOCK_SCANS } from './mock/scans';
 import type { Finding as DemoFinding, Scan as DemoScan } from './types';
 
@@ -58,7 +59,7 @@ const SCANNER_OF = (source: string): ScannerName => (['nuclei', 'nikto', 'nmap',
 const findings: Finding[] = MOCK_FINDINGS.map((f) => ({
   id: f.id,
   scan_id: f.scanId,
-  job_id: null,
+  job_id: `${f.scanId}-${SCANNER_OF(f.source)}`,
   target: f.assetHost,
   title: f.title,
   severity: f.severity,
@@ -94,7 +95,44 @@ const findings: Finding[] = MOCK_FINDINGS.map((f) => ({
   ai_cvss_vector: null,
   environment: f.environment,
   has_ai_analysis: false,
+  kev_matches: [],
 }));
+
+/** A scan's jobs, synthesized only for the sample workspace: one per scanner
+ * it actually used, with status/progress derived from the scan's own real
+ * (sample) status - never fabricated independently of it. */
+function jobsFor(scanId: string, status: ScanStatus, scanners: ScannerName[], own: Finding[]): ScanJob[] {
+  return scanners.map((scanner, i): ScanJob => {
+    const jobId = `${scanId}-${scanner}`;
+    const findingsCount = own.filter((f) => f.job_id === jobId).length;
+    // Only the first job is "in progress" for a running scan; the rest already finished.
+    const jobStatus = status === 'running' && i === 0 ? 'running' : status === 'pending' ? 'queued' : status === 'failed' && i === 0 ? 'failed' : status === 'cancelled' ? 'cancelled' : 'completed';
+    return {
+      id: jobId,
+      scan_id: scanId,
+      scanner,
+      status: jobStatus,
+      target: '',
+      config: {},
+      created_at: null,
+      started_at: null,
+      finished_at: jobStatus === 'completed' ? null : null,
+      duration_seconds: null,
+      exit_code: jobStatus === 'failed' ? 1 : null,
+      error: jobStatus === 'failed' ? 'Sample data: scanner exited before completing' : null,
+      stderr_tail: null,
+      scanner_version: null,
+      findings_count: findingsCount,
+      output_bytes: 0,
+      output_truncated: false,
+      parser: null,
+      parse_notes: null,
+      requested_by: 'sample',
+      progress: jobStatus === 'running' ? { percent: 45 } : null,
+      warning: null,
+    };
+  });
+}
 
 const scans: Scan[] = MOCK_SCANS.map((s) => {
   const own = findings.filter((f) => f.scan_id === s.id);
@@ -102,6 +140,7 @@ const scans: Scan[] = MOCK_SCANS.map((s) => {
   const penalty = own.reduce((sum, f) => sum + WEIGHT[f.severity as keyof typeof WEIGHT], 0);
   const status = SCAN_STATUS[s.status];
   const scanners = [...new Set(own.map((f) => f.scanner ?? 'nuclei'))] as ScannerName[];
+  const effectiveScanners = scanners.length ? scanners : (['nmap', 'nuclei'] as ScannerName[]);
   return {
     id: s.id,
     asset_id: s.assetId,
@@ -116,10 +155,10 @@ const scans: Scan[] = MOCK_SCANS.map((s) => {
     open_ports: asset?.ports.length ?? 0,
     core_score: status === 'completed' ? Math.max(0, 100 - penalty) : null,
     finding_count: own.length,
-    scanners: scanners.length ? scanners : ['nmap', 'nuclei'],
+    scanners: effectiveScanners,
     confirmed_by: 'sample',
     environment: asset?.environment ?? null,
-    jobs: [],
+    jobs: jobsFor(s.id, status, effectiveScanners, own),
   };
 });
 
@@ -184,7 +223,7 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
     if (route === '/api/tools/health') return [];
     // There is no machine behind sample data: no scanners, settings or logs to report.
     if (route === '/api/scanners') return { checked_at: null, scanners: [] };
-    if (/^\/api\/(scanners\/|settings\/|system\/)/.test(route)) {
+    if (/^\/api\/(scanners\/|settings\/|system\/|ops\/)/.test(route)) {
       throw new ApiError(503, 'Scanner, settings and system details come from the VISTA backend. Sample data has none.', 'demo');
     }
     if (route === '/api/assets') return assets;
@@ -203,6 +242,12 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
       return activity.filter((e) => !kind || e.kind === kind).slice(0, Number(params.get('limit') ?? 200));
     }
     if (route === '/api/ai/config') return aiUnavailable();
+    // Sample data contains no analysed PDFs.
+    if (route === '/api/pdf/analyses') return { items: [], total: 0, page: 1, per_page: 100 };
+    if (/^\/api\/pdf\/analyses\/[^/]+$/.test(route)) return notFound();
+    if (route === '/api/recon/ranges') return MOCK_RECON_RANGES;
+    if ((m = /^\/api\/recon\/ranges\/([^/]+)$/.exec(route))) return MOCK_RECON_VIEWS[m[1]] ?? notFound();
+    if ((m = /^\/api\/recon\/ranges\/([^/]+)\/sweeps$/.exec(route))) return MOCK_RECON_SWEEPS[m[1]] ?? notFound();
   }
 
   if (/^\/api\/(ai\/|findings\/[^/]+\/(analysis|remediation))/.test(route)) return aiUnavailable();
