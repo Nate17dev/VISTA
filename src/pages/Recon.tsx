@@ -58,6 +58,9 @@ export function ReconPage(): JSX.Element {
   const { view, sweeps } = useReconRange(rangeId);
   const range = view.data ?? ranges.data?.find((r) => r.id === rangeId) ?? null;
   const layout = useMemo(() => (view.data ? layoutBlocks(view.data) : null), [view.data]);
+  // A /16 has 256 blocks: like the reference, the map zooms to one Hilbert quarter of 64
+  // (the quarter holding the selected block, else the most hosts); the minimap shows the whole range.
+  const zoom = useMemo(() => (layout ? zoomWindow(layout.blocks, layout.side, selectedBlock) : null), [layout, selectedBlock]);
   const latest = sweeps.data?.[0] ?? null;
   const active = latest && (latest.status === 'queued' || latest.status === 'running') ? latest : null;
 
@@ -69,7 +72,8 @@ export function ReconPage(): JSX.Element {
     setSelectedBlock(busiest?.cidr ?? null);
   }, [layout, selectedBlock]);
 
-  const scopeOf = (b: Block): BlockScope | null => (b.hosts.length ? (b.hosts.every((h) => isAuthorized(h, assets.data)) ? 'authorized' : 'unverified') : null);
+  // A block is in scope when at least one of its hosts is an authorized asset; the hosts that are not are listed as unverified.
+  const scopeOf = (b: Block): BlockScope | null => (b.hosts.length ? (b.hosts.some((h) => isAuthorized(h, assets.data)) ? 'authorized' : 'unverified') : null);
   const block = layout?.blocks.find((b) => b.cidr === selectedBlock) ?? null;
   const hosts = view.data?.hosts ?? [];
   const services = new Set(hosts.flatMap((h) => h.ports.map((p) => p.service).filter(Boolean))).size;
@@ -87,7 +91,7 @@ export function ReconPage(): JSX.Element {
   };
 
   const subtitle = latest
-    ? `Host & service discovery · ${latest.cidr} ${latest.status === 'running' || latest.status === 'queued' ? 'sweep running' : `${latest.status.replace('_', ' ')} ${timeAgo(latest.finished_at ?? latest.started_at)}`}${mode === 'demo' ? ' · illustrative demo workspace' : ''}`
+    ? `Host & service discovery · ${latest.id.length <= 12 ? latest.id : latest.cidr} ${latest.status === 'running' || latest.status === 'queued' ? 'sweep running' : `${latest.status.replace('_', ' ')} ${timeAgo(latest.finished_at ?? latest.started_at)}`}${mode === 'demo' ? ' · illustrative demo workspace' : ''}`
     : 'Host & service discovery across an authorized address range · every block and host comes from a real nmap sweep';
 
   return (
@@ -107,24 +111,23 @@ export function ReconPage(): JSX.Element {
         }
         aside={
           ranges.data?.length ? (
-            <>
-              <HeaderChip active>{plural(ranges.data.length, 'range')}</HeaderChip>
-              {ranges.data.map((r) => (
-                <HeaderChip
-                  key={r.id}
-                  active={false}
-                  onClick={() => {
-                    setRangeId(r.id);
-                    setSelectedBlock(null);
-                  }}
-                  title={r.label}
-                >
-                  <span className={cn('font-mono', r.id === rangeId ? 'text-ink' : '')}>{r.cidr}</span>
-                  {!r.authorized && <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-label="not authorized" />}
+            <div role="group" aria-label="Address ranges" className="flex flex-wrap items-center gap-[6px]">
+              <RangePicker
+                ranges={ranges.data}
+                current={rangeId}
+                onPick={(id) => {
+                  setRangeId(id);
+                  setSelectedBlock(null);
+                }}
+              />
+              {range && (
+                <HeaderChip title={range.label} onClick={() => setSelectedBlock(null)}>
+                  {range.cidr}
+                  {!range.authorized && <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-label="not authorized" />}
                 </HeaderChip>
-              ))}
+              )}
               <HeaderChip onClick={() => setAdding(true)}>+ add range</HeaderChip>
-            </>
+            </div>
           ) : undefined
         }
       />
@@ -169,18 +172,18 @@ export function ReconPage(): JSX.Element {
             </Notice>
           )}
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
-            <section className="card starfield relative min-w-0 overflow-hidden" aria-label="Address-space map">
-              <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
+          <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
+            <section className="card starfield relative flex h-[508px] min-w-0 flex-col overflow-hidden" aria-label="Address-space map">
+              <div className="relative z-10 flex flex-wrap items-start justify-between gap-3 px-[15px] pt-[11px]">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-ink-muted">Address-space map · {range?.cidr}</p>
-                  <p className="mt-1.5 text-xs text-ink-faint">
-                    {layout
-                      ? `${layout.blocks.length > 1 ? `blocks 0–${layout.blocks.length - 1} of ${layout.blocks.length} ` : ''}${layout.blockPrefix === 32 ? 'addresses' : `/${layout.blockPrefix}s`} on a Hilbert curve · neighbours stay neighbours · height = open ports`
+                  <h2 className="panel-title">Address-space map · {range?.cidr}</h2>
+                  <p className="panel-sub mt-[3px]">
+                    {layout && zoom
+                      ? `${zoom.blocks.length < layout.blocks.length ? `zoom: blocks ${zoom.first}–${zoom.last} of ${layout.blocks.length} ` : layout.blocks.length > 1 ? `blocks 0–${layout.blocks.length - 1} of ${layout.blocks.length} ` : ''}${layout.blockPrefix === 32 ? 'addresses' : `/${layout.blockPrefix}s`} on a Hilbert curve · neighbours stay neighbours · height = open ports`
                       : '—'}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-[6px]">
                   <Tile value={hosts.length} label="hosts up" />
                   <Tile value={openPorts} label="open ports" />
                   <Tile value={services} label="services" />
@@ -191,17 +194,17 @@ export function ReconPage(): JSX.Element {
                 <SkeletonRows rows={8} className="p-5" />
               ) : view.error && !view.data ? (
                 <ErrorState error={view.error} onRetry={view.refresh} />
-              ) : layout ? (
-                <div className="relative px-4 pb-2">
-                  <AddressSpaceMap blocks={layout.blocks} side={layout.side} selected={selectedBlock} onSelect={setSelectedBlock} scopeOf={scopeOf} sweepStart={sweepStart} />
-                  {layout.blocks.length > 1 && <MiniMap blocks={layout.blocks} side={layout.side} cidr={range?.cidr ?? ''} selected={selectedBlock} scopeOf={scopeOf} onSelect={setSelectedBlock} />}
+              ) : layout && zoom ? (
+                <div className="min-h-0 flex-1">
+                  <AddressSpaceMap blocks={zoom.blocks} side={zoom.side} selected={selectedBlock} onSelect={setSelectedBlock} scopeOf={scopeOf} sweepStart={sweepStart} fit />
+                  {layout.blocks.length > 1 && <MiniMap blocks={layout.blocks} side={layout.side} cidr={range?.cidr ?? ''} selected={selectedBlock} window={zoom.blocks.length < layout.blocks.length ? zoom : null} scopeOf={scopeOf} onSelect={setSelectedBlock} />}
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 pb-4 text-xs text-ink-muted">
+              <div className="relative z-10 flex flex-wrap items-center gap-x-[14px] gap-y-1 px-[15px] pb-[11px] text-[10px] text-ink-muted">
                 <Legend className="bg-accent" label="Authorized range" />
                 <Legend className="bg-sev-medium" label="Outside scope · needs authorization" />
                 <Legend className="bg-ink-faint/60" label="Probed · no host answered" />
-                {mode === 'demo' && <span className="ml-auto font-mono text-[11px] text-ink-faint/70">illustrative topology · not live data</span>}
+                {mode === 'demo' && <span className="ml-auto font-mono text-[9px] text-ink-faint">illustrative topology · not live data</span>}
               </div>
             </section>
 
@@ -210,9 +213,9 @@ export function ReconPage(): JSX.Element {
 
           <StageTracker sweep={latest} onCancel={active ? () => void cancelSweep(active) : undefined} />
 
-          <section className="card mt-4 overflow-hidden" aria-label="Discovered hosts">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
-              <h2 className="text-[14px] font-semibold text-ink">Discovered hosts</h2>
+          <section className="card mt-[13px] overflow-hidden" aria-label="Discovered hosts">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-[15px] pb-[4px] pt-[12px]">
+              <h2 className="text-[11.5px] font-medium text-ink">Discovered hosts</h2>
               <Segmented
                 label="Filter hosts"
                 value={filter}
@@ -245,15 +248,67 @@ async function cancelSweep(sweep: ReconSweep): Promise<void> {
   }
 }
 
+/** The "N ranges" chip: opens the list of registered ranges. */
+function RangePicker({ ranges, current, onPick }: { ranges: ReconRange[]; current: string | null; onPick: (id: string) => void }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <HeaderChip active onClick={() => setOpen((o) => !o)}>
+        {plural(ranges.length, 'range')}
+      </HeaderChip>
+      {open && (
+        <ul role="menu" className="absolute right-0 top-[25px] z-30 min-w-[230px] overflow-hidden rounded-[6px] border border-line-strong bg-panel py-1 shadow-pop">
+          {ranges.map((r) => (
+            <li key={r.id}>
+              <button
+                role="menuitem"
+                onClick={() => (setOpen(false), onPick(r.id))}
+                className={cn('flex w-full items-center justify-between gap-3 px-3 py-[6px] text-left text-[11px] hover:bg-raised', r.id === current ? 'text-accent' : 'text-ink')}
+              >
+                <span className="font-mono">{r.cidr}</span>
+                <span className="truncate text-[10px] text-ink-faint">{r.authorized ? r.label : 'not authorized'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface Zoom {
+  blocks: Block[];
+  side: number;
+  first: number;
+  last: number;
+  /** The window's place on the whole range's grid, for the minimap. */
+  x0: number;
+  y0: number;
+}
+
+const ZOOM = 64; // one Hilbert quarter of a 256-block range is a contiguous 8x8 square
+
+function zoomWindow(blocks: Block[], side: number, selected: string | null): Zoom {
+  if (blocks.length <= ZOOM) return { blocks, side, first: 0, last: blocks.length - 1, x0: 0, y0: 0 };
+  const quarters = Math.ceil(blocks.length / ZOOM);
+  const sel = blocks.find((b) => b.cidr === selected);
+  const hostsIn = (q: number): number => blocks.slice(q * ZOOM, (q + 1) * ZOOM).reduce((n, b) => n + b.hosts.length, 0);
+  const q = sel ? Math.floor(sel.index / ZOOM) : Array.from({ length: quarters }, (_, i) => i).sort((a, b) => hostsIn(b) - hostsIn(a))[0];
+  const part = blocks.slice(q * ZOOM, (q + 1) * ZOOM);
+  const x0 = Math.min(...part.map((b) => b.x));
+  const y0 = Math.min(...part.map((b) => b.y));
+  return { blocks: part.map((b) => ({ ...b, x: b.x - x0, y: b.y - y0 })), side: Math.sqrt(ZOOM), first: q * ZOOM, last: q * ZOOM + part.length - 1, x0, y0 };
+}
+
 function Notice({ children }: { children: React.ReactNode }): JSX.Element {
   return <p className="mb-4 rounded-lg border border-warn/30 bg-warn/[0.06] px-3.5 py-2.5 text-xs text-warn">{children}</p>;
 }
 
 function Tile({ value, label, tone }: { value: number; label: string; tone?: 'warn' }): JSX.Element {
   return (
-    <div className={cn('min-w-[78px] rounded-lg border bg-canvas/60 px-3 py-2', tone === 'warn' && value > 0 ? 'border-sev-medium/40' : 'border-line-strong')}>
-      <p className={cn('font-display text-[22px] font-semibold leading-none tabular', tone === 'warn' && value > 0 ? 'text-sev-medium' : 'text-ink')}>{value}</p>
-      <p className="mt-1.5 text-[11px] leading-tight text-ink-faint">{label}</p>
+    <div className={cn('min-w-[58px] rounded-[6px] border bg-canvas/60 px-[10px] py-[6px]', tone === 'warn' && value > 0 ? 'border-sev-medium/50' : 'border-line-strong')}>
+      <p className={cn('font-display text-[17px] font-semibold leading-[20px] tabular', tone === 'warn' && value > 0 ? 'text-sev-medium' : 'text-ink')}>{value}</p>
+      <p className="mt-[2px] text-[9px] leading-tight text-ink-faint">{label}</p>
     </div>
   );
 }
@@ -273,6 +328,7 @@ function MiniMap({
   side,
   cidr,
   selected,
+  window: win,
   scopeOf,
   onSelect,
 }: {
@@ -280,14 +336,22 @@ function MiniMap({
   side: number;
   cidr: string;
   selected: string | null;
+  window: Zoom | null;
   scopeOf: (b: Block) => BlockScope | null;
   onSelect: (cidr: string) => void;
 }): JSX.Element {
-  const cell = side > 8 ? 10 : 18;
+  const cell = side > 8 ? 8 : 16;
   return (
-    <div className="absolute bottom-3 right-6 hidden rounded-lg border border-line-strong bg-canvas/85 p-2.5 backdrop-blur md:block">
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-ink-faint">Whole {cidr}</p>
-      <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${side}, ${cell}px)` }}>
+    <div className="absolute bottom-[30px] right-[20px] hidden rounded-[6px] border border-line-strong bg-canvas/85 p-[8px] backdrop-blur md:block">
+      <p className="mb-[8px] font-mono text-[8.5px] uppercase tracking-wider text-ink-faint">Whole {cidr}</p>
+      <div className="relative grid gap-px" style={{ gridTemplateColumns: `repeat(${side}, ${cell}px)` }}>
+        {win && (
+          <span
+            className="pointer-events-none absolute border border-dashed border-white/80"
+            style={{ left: win.x0 * (cell + 1) - 2, top: win.y0 * (cell + 1) - 2, width: win.side * (cell + 1) + 3, height: win.side * (cell + 1) + 3 }}
+            aria-hidden
+          />
+        )}
         {Array.from({ length: side * side }, (_, i) => {
           const x = i % side;
           const y = Math.floor(i / side);
@@ -304,7 +368,7 @@ function MiniMap({
               className={cn(
                 'rounded-[1px]',
                 !b ? 'bg-transparent' : scope === 'authorized' ? 'bg-accent' : scope === 'unverified' ? 'bg-sev-medium' : b.probed ? 'bg-[#16243a]' : 'bg-[#0f1828]',
-                b?.cidr === selected && 'outline outline-1 outline-offset-1 outline-dashed outline-white/80',
+                b?.cidr === selected && 'outline outline-1 outline-offset-1 outline-white/90',
               )}
             />
           );
@@ -332,38 +396,38 @@ function BlockPanel({
   onAuthorize: () => void;
 }): JSX.Element {
   return (
-    <section className="card flex min-h-[420px] flex-col overflow-hidden border-accent/25" aria-label="Selected block">
+    <section className="card flex h-[508px] flex-col overflow-hidden border-accent/30" aria-label="Selected block">
       {!block ? (
         <p className="p-5 text-xs text-ink-faint">Select a block on the map.</p>
       ) : (
         <>
-          <div className="px-5 pb-3 pt-4">
+          <div className="px-[15px] pb-[8px] pt-[13px]">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">Selected block</p>
-              {scope && <span className="rounded-md bg-raised px-2 py-0.5 text-[11px] text-ink-muted">{scope}</span>}
-              {!scope && range && <span className="rounded-md bg-raised px-2 py-0.5 text-[11px] text-ink-muted">{range.authorized ? 'authorized' : 'not authorized'}</span>}
+              <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">Selected block</p>
+              {scope && <span className="rounded-[3px] bg-raised px-[6px] text-[9.5px] leading-[16px] text-ink-muted">{scope}</span>}
+              {!scope && range && <span className="rounded-[3px] bg-raised px-[6px] text-[9.5px] leading-[16px] text-ink-muted">{range.authorized ? 'authorized' : 'not authorized'}</span>}
             </div>
-            <h2 className="mt-2 font-mono text-[22px] font-semibold text-ink">{block.cidr}</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink-faint">
+            <h2 className="mt-[10px] font-mono text-[17px] font-semibold text-ink">{block.cidr}</h2>
+            <p className="mt-[8px] text-[10.5px] leading-[14px] text-ink-muted">
               Block #{block.index} on the curve · {plural(block.hosts.length, 'host')} · {plural(block.openPorts, 'open port')}
               {range && range.label !== range.cidr ? ` · ${range.label}` : ''}
               {block.probed ? '' : ' · not swept yet'}
             </p>
           </div>
-          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
+          <ul className="min-h-0 flex-1 space-y-[7px] overflow-y-auto px-[15px] pb-2">
             {block.hosts.length === 0 ? (
-              <li className="px-2 py-3 text-xs text-ink-faint">{block.probed ? 'Swept: no host in this block answered.' : 'No sweep has covered this block yet.'}</li>
+              <li className="px-2 py-3 text-[11px] text-ink-faint">{block.probed ? 'Swept: no host in this block answered.' : 'No sweep has covered this block yet.'}</li>
             ) : (
               block.hosts.map((h) => {
                 const ok = isAuthorized(h, assets);
                 return (
-                  <li key={h.address} className={cn('rounded-lg border border-line bg-canvas/50 py-2.5 pl-3 pr-3 border-l-2', ok ? 'border-l-accent' : 'border-l-sev-medium')}>
+                  <li key={h.address} className={cn('rounded-[5px] border border-l-2 border-line-strong bg-canvas/40 py-[6px] pl-[10px] pr-[10px]', ok ? 'border-l-accent' : 'border-l-sev-medium')}>
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-mono text-[13px] font-semibold text-ink">{h.address}</p>
-                      <span className={cn('text-[11px]', ok ? 'text-accent' : 'text-sev-medium')}>{ok ? 'authorized' : 'unverified'}</span>
+                      <p className="font-mono text-[11px] font-semibold leading-[14px] text-ink">{h.address}</p>
+                      <span className={cn('text-[9.5px]', ok ? 'text-ok' : 'text-sev-medium')}>{ok ? 'authorized' : 'unverified'}</span>
                     </div>
-                    <p className="truncate text-xs text-ink-muted">{h.hostname ?? '—'}</p>
-                    <p className="mt-1 truncate font-mono text-[11px] text-ink-faint">
+                    <p className="truncate text-[10.5px] leading-[14px] text-ink">{h.hostname ?? '—'}</p>
+                    <p className="truncate font-mono text-[9px] leading-[13px] text-ink-faint">
                       {h.ports.length ? h.ports.map((p) => p.port).join(', ') : 'no open ports in the scanned set'}
                       {h.ports.length ? ` · ${serviceSummary(h)}` : ''}
                     </p>
@@ -372,7 +436,7 @@ function BlockPanel({
               })
             )}
           </ul>
-          <div className="grid grid-cols-2 gap-2 p-4 pt-2">
+          <div className="grid grid-cols-2 gap-[8px] px-[15px] pb-[13px] pt-[8px]">
             <Button variant="primary" className="justify-center" disabled={disabled || !range} onClick={() => onSweep(block.cidr)}>
               Scan block
             </Button>
@@ -387,19 +451,19 @@ function BlockPanel({
 }
 
 function StageIcon({ state }: { state: SweepStage['state'] }): JSX.Element {
-  if (state === 'completed') return <CheckCircle2 className="h-6 w-6 text-ok" strokeWidth={1.5} />;
-  if (state === 'running') return <Loader2 className="h-6 w-6 animate-spin text-accent" strokeWidth={1.5} />;
-  if (state === 'failed') return <XCircle className="h-6 w-6 text-bad" strokeWidth={1.5} />;
-  if (state === 'skipped' || state === 'cancelled') return <MinusCircle className="h-6 w-6 text-ink-faint" strokeWidth={1.5} />;
-  return <CircleDashed className="h-6 w-6 text-ink-faint" strokeWidth={1.5} />;
+  if (state === 'completed') return <CheckCircle2 className="h-[19px] w-[19px] text-ok" strokeWidth={1.5} />;
+  if (state === 'running') return <Loader2 className="h-[19px] w-[19px] animate-spin text-accent" strokeWidth={1.5} />;
+  if (state === 'failed') return <XCircle className="h-[19px] w-[19px] text-bad" strokeWidth={1.5} />;
+  if (state === 'skipped' || state === 'cancelled') return <MinusCircle className="h-[19px] w-[19px] text-ink-faint" strokeWidth={1.5} />;
+  return <CircleDashed className="h-[19px] w-[19px] text-ink-faint" strokeWidth={1.5} />;
 }
 
 function StageTracker({ sweep, onCancel }: { sweep: ReconSweep | null; onCancel?: () => void }): JSX.Element {
   if (!sweep) {
-    return <Card className="mt-4 px-5 py-4 text-xs text-ink-faint">No sweep has run on this range yet. A sweep runs host discovery, a port scan, service detection and - if you ask for it - OS fingerprinting.</Card>;
+    return <Card className="mt-[13px] px-[15px] py-[14px] text-[11px] text-ink-faint">No sweep has run on this range yet. A sweep runs host discovery, a port scan, service detection and - if you ask for it - OS fingerprinting.</Card>;
   }
   return (
-    <Card className="mt-4 px-5 py-3.5">
+    <Card className="mt-[13px] px-[15px] py-[8px]">
       <div className="flex items-center gap-3">
         <ol className="flex min-w-0 flex-1 items-center">
           {sweep.stages.map((s, i) => (
@@ -407,18 +471,18 @@ function StageTracker({ sweep, onCancel }: { sweep: ReconSweep | null; onCancel?
               <div className="flex shrink-0 items-center gap-2.5" title={s.detail ?? undefined}>
                 <StageIcon state={s.state} />
                 <div className="leading-tight">
-                  <p className="whitespace-nowrap text-[13px] font-semibold text-ink">
+                  <p className="whitespace-nowrap text-[11px] font-medium text-ink">
                     {STAGE_LABEL[s.name].title}
                     {s.state === 'running' && s.percent !== null && <span className="ml-1.5 font-mono text-[11px] text-accent">{s.percent}%</span>}
                   </p>
-                  <p className="font-mono text-[11px] text-ink-faint">{STAGE_LABEL[s.name].flag}</p>
+                  <p className="font-mono text-[9px] text-ink-faint">{STAGE_LABEL[s.name].flag}</p>
                 </div>
               </div>
-              {i < sweep.stages.length - 1 && <span className={cn('mx-5 h-px flex-1', s.state === 'completed' ? 'bg-ok/45' : 'bg-line-strong')} aria-hidden />}
+              {i < sweep.stages.length - 1 && <span className={cn('mx-[18px] h-px flex-1', s.state === 'completed' ? 'bg-ok/45' : 'bg-line-strong')} aria-hidden />}
             </li>
           ))}
         </ol>
-        {sweep.duration_seconds !== null && <span className="shrink-0 font-mono text-xs text-ink-faint">{formatDuration(sweep.duration_seconds)}</span>}
+        {sweep.duration_seconds !== null && <span className="shrink-0 font-mono text-[9.5px] text-ink-faint">{formatDuration(sweep.duration_seconds)}</span>}
         {onCancel && (
           <Button size="sm" icon={<Square className="h-3 w-3" />} onClick={onCancel}>
             Cancel
@@ -439,16 +503,16 @@ function HostTable({ hosts, assets, loading, onPick }: { hosts: ReconHost[]; ass
   if (loading) return <SkeletonRows rows={6} />;
   if (!hosts.length) return <p className="px-5 py-6 text-xs text-ink-faint">No hosts to show. Hosts appear here once a sweep's host discovery finds them.</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-[13px]">
+    <div className="max-h-[172px] overflow-auto">
+      <table className="w-full min-w-[760px] text-left text-[11px]">
         <thead>
-          <tr className="text-[11px] uppercase tracking-[0.12em] text-ink-faint">
-            <th className="px-5 py-2.5 font-medium">Address</th>
-            <th className="px-3 py-2.5 font-medium">Hostname</th>
-            <th className="px-3 py-2.5 font-medium">OS guess</th>
-            <th className="px-3 py-2.5 font-medium">Open ports</th>
-            <th className="px-3 py-2.5 font-medium">Services</th>
-            <th className="px-5 py-2.5 text-right font-medium">Status</th>
+          <tr className="th">
+            <th className="px-[15px] py-[8px] font-medium">Address</th>
+            <th className="px-2 py-[8px] font-medium">Hostname</th>
+            <th className="px-2 py-[8px] font-medium">OS guess</th>
+            <th className="px-2 py-[8px] font-medium">Open ports</th>
+            <th className="px-2 py-[8px] font-medium">Services</th>
+            <th className="px-[15px] py-[8px] text-right font-medium">Status</th>
           </tr>
         </thead>
         <tbody>
@@ -456,12 +520,12 @@ function HostTable({ hosts, assets, loading, onPick }: { hosts: ReconHost[]; ass
             const ok = isAuthorized(h, assets);
             return (
               <tr key={h.address} onClick={() => onPick(h)} className="cursor-pointer border-t border-line transition-colors hover:bg-raised/50">
-                <td className="px-5 py-3 font-mono text-ink">{h.address}</td>
-                <td className="px-3 py-3 text-ink-muted">{h.hostname ?? '—'}</td>
-                <td className="px-3 py-3 text-ink-muted">{h.os_name ? `${h.os_name}${h.os_accuracy ? ` (${h.os_accuracy}%)` : ''}` : '—'}</td>
-                <td className="px-3 py-3 font-mono text-ink-faint">{h.ports.length ? h.ports.map((p) => p.port).join(', ') : '—'}</td>
-                <td className="max-w-[300px] truncate px-3 py-3 text-ink-muted">{serviceSummary(h)}</td>
-                <td className="px-5 py-3 text-right">
+                <td className="h-[32.5px] px-[15px] font-mono text-ink">{h.address}</td>
+                <td className="px-2 text-ink">{h.hostname ?? '—'}</td>
+                <td className="px-2 text-ink">{h.os_name ? `${h.os_name}${h.os_accuracy ? ` (${h.os_accuracy}%)` : ''}` : '—'}</td>
+                <td className="px-2 font-mono text-ink-muted">{h.ports.length ? h.ports.map((p) => p.port).join(', ') : '—'}</td>
+                <td className="max-w-[300px] truncate px-2 text-ink">{serviceSummary(h)}</td>
+                <td className="px-[15px] text-right">
                   <Badge tone={ok ? 'ok' : 'warn'}>{ok ? 'Authorized' : 'Unverified'}</Badge>
                 </td>
               </tr>

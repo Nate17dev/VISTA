@@ -19,8 +19,8 @@ export type BlockScope = 'authorized' | 'unverified';
 /**
  * The range as an isometric grid of blocks in Hilbert-curve order (network
  * neighbours stay visual neighbours). A block rises only where a finished
- * sweep found hosts; height = its open ports. Cyan = every host in it is an
- * authorized asset; amber = at least one host is not. A lit tile was probed
+ * sweep found hosts; height = its open ports. Cyan = at least one host in it is an
+ * authorized asset; amber = none is (outside scope). A lit tile was probed
  * and nothing answered; a dark tile has never been swept.
  */
 export function AddressSpaceMap({
@@ -30,6 +30,7 @@ export function AddressSpaceMap({
   onSelect,
   scopeOf,
   sweepStart,
+  fit,
 }: {
   blocks: Block[];
   side: number;
@@ -38,12 +39,16 @@ export function AddressSpaceMap({
   scopeOf: (b: Block) => BlockScope | null;
   /** Hilbert index where the latest sweep's block begins, marked "sweep start". */
   sweepStart?: number | null;
+  /** Fill the parent box, scaled to fit, instead of sizing by width. */
+  fit?: boolean;
 }): JSX.Element {
   const maxPorts = Math.max(1, ...blocks.map((b) => b.openPorts));
   // A small range (a /32 is one block) still gets a canvas wide enough for its
   // labels, and is never scaled up past ~2x - else one block fills the card.
-  const width = Math.max(MIN_W, side * CELL_W + PAD * 2 + 120);
+  // Fitted into a panel, the canvas is just the plane plus room for callouts and towers.
   const height = LABEL_BAND + side * CELL_H + MAX_H + PAD * 2;
+  // Fitted into a panel, the canvas takes the panel's wide shape so callouts can spread out.
+  const width = fit ? Math.max(side * CELL_W + PAD * 2 + 40, height * 2.05) : Math.max(MIN_W, side * CELL_W + PAD * 2 + 120);
   const ox = width / 2;
   const oy = LABEL_BAND + PAD + MAX_H + CELL_H / 2;
 
@@ -64,7 +69,12 @@ export function AddressSpaceMap({
   const start = sweepStart != null ? blocks.find((b) => b.index === sweepStart) : null;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto block h-auto w-full" style={{ maxWidth: width * MAX_SCALE }} role="img" aria-label="Address space by block, raised where hosts answered">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className={fit ? 'absolute inset-x-0 bottom-[26px] top-[52px] block h-[calc(100%-78px)] w-full' : 'mx-auto block h-auto w-full'}
+      style={fit ? undefined : { maxWidth: width * MAX_SCALE }}
+      preserveAspectRatio="xMidYMid meet"
+      role="img" aria-label="Address space by block, raised where hosts answered">
       <defs>
         <filter id="asm-glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="4" result="b" />

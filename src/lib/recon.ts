@@ -91,9 +91,18 @@ const DB_SERVICES = /^(mysql|postgresql|ms-sql-s|oracle|mongodb|redis|cassandra|
 export const isWebPort = (p: ReconPort): boolean => WEB_PORTS.has(p.port) || /http/.test(p.service ?? '');
 export const isDbPort = (p: ReconPort): boolean => DB_PORTS.has(p.port) || DB_SERVICES.test(p.service ?? '');
 
-/** The registered asset a discovered host corresponds to, by address or reverse-DNS name. */
+/**
+ * The registered asset a discovered host corresponds to: by address, by its
+ * reverse-DNS name, or - for an asset registered by bare short name such as
+ * "web-01" - by the first label of that name ("web-01.lab.internal").
+ */
 export function assetFor(host: ReconHost, assets: Asset[] | undefined): Asset | undefined {
-  return assets?.find((a) => a.host === host.address || (host.hostname && a.host === host.hostname.toLowerCase()));
+  const name = host.hostname?.toLowerCase() ?? null;
+  const short = name?.split('.')[0] ?? null;
+  return assets?.find((a) => {
+    const h = a.host.toLowerCase();
+    return h === host.address || (name !== null && (h === name || (!h.includes('.') && h === short)));
+  });
 }
 
 export function serviceSummary(host: ReconHost): string {

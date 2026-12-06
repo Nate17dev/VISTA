@@ -106,7 +106,7 @@ await step('add 127.0.0.1/32 from the UI, with its authorization', async () => {
 
 await step('start a sweep from the UI: the confirmation is required', async () => {
   await chip().click();
-  await page.getByRole('button', { name: 'Sweep range' }).click();
+  await page.getByRole('button', { name: /^(Sweep range|New reconnaissance)$/ }).click();
   await page.getByRole('dialog').waitFor();
   await page.waitForTimeout(150);
   const start = page.getByRole('dialog').getByRole('button', { name: 'Start sweep' });
