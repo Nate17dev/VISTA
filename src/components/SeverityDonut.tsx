@@ -4,7 +4,7 @@ import { SEVERITY_HEX, SEVERITY_LABEL, severityCounts } from '@/lib/format';
 import type { Finding, Severity } from '@/lib/types';
 
 const MAX_ASSET_SLICES = 6;
-const ASSET_HEX = ['#f0682a', '#9d8cf0', '#3ecf8e', '#5ea2ff', '#f5c451', '#a99f8c'];
+const ASSET_HEX = ['#22d3ee', '#8b7bff', '#2ecc8f', '#3d8bfd', '#f5b942', '#a99f8c'];
 
 interface SeveritySlice {
   key: Severity;

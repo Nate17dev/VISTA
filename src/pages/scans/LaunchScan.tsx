@@ -162,7 +162,7 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
                         !ok ? 'cursor-not-allowed border-line opacity-60' : chosen.has(name) ? 'border-accent/40 bg-accent/[0.06]' : 'border-line hover:border-line-strong',
                       )}
                     >
-                      <input type="checkbox" disabled={!ok} checked={chosen.has(name)} onChange={() => toggle(name)} className="mt-0.5 accent-[#f0682a]" />
+                      <input type="checkbox" disabled={!ok} checked={chosen.has(name)} onChange={() => toggle(name)} className="mt-0.5 accent-[#22d3ee]" />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="text-[13px] font-medium text-ink">{SCANNER_LABEL[name]}</span>
@@ -190,7 +190,7 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
                     <label key={s} className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1 text-xs text-ink-muted">
                       <input
                         type="checkbox"
-                        className="accent-[#f0682a]"
+                        className="accent-[#22d3ee]"
                         checked={severities.has(s)}
                         onChange={() =>
                           setSeverities((cur) => {
@@ -243,7 +243,7 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
 
           {asset && (
             <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-4', confirmed ? 'border-ok/30 bg-ok/[0.05]' : 'border-warn/30 bg-warn/[0.05]')}>
-              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-[#f0682a]" />
+              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
               <span className="text-xs leading-relaxed text-ink-muted">
                 <span className="flex items-center gap-1.5 font-medium text-ink">
                   <ShieldCheck className="h-3.5 w-3.5 text-ok" /> I confirm I have permission to scan <span className="font-mono">{url.trim() || asset.host}</span>

@@ -151,7 +151,7 @@ export function LoginScreen(): JSX.Element {
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Priya Raman" autoFocus maxLength={60} autoComplete="name" />
           </label>
           <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[#f0682a]" />
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[#22d3ee]" />
             Remember me on this computer
           </label>
 

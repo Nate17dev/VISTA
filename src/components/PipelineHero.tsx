@@ -32,7 +32,7 @@ export function PipelineHero({ className }: { className?: string }): JSX.Element
       <span className="pointer-events-none absolute left-[8%] right-[8%] top-[22px] hidden h-px bg-line-strong sm:block" aria-hidden />
       {!reduced && (
         <motion.span
-          className="pointer-events-none absolute top-[19px] hidden h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_14px_3px_rgb(240_104_42/0.7)] sm:block"
+          className="pointer-events-none absolute top-[19px] hidden h-[7px] w-[7px] rounded-full bg-accent shadow-[0_0_14px_3px_rgb(34_211_238/0.7)] sm:block"
           animate={{ left: `${8 + (active / (STAGES.length - 1)) * 84}%` }}
           transition={{ duration: 0.9, ease: [0.65, 0, 0.35, 1] }}
           style={{ marginLeft: -3 }}

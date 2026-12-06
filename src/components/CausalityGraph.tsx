@@ -1,281 +1,340 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BrainCircuit, Cpu, FileSearch, FileText, Grid3x3, Radar, Settings2, ShieldCheck, Target, Wand2, type LucideIcon } from 'lucide-react';
-import { eventLink } from '@/components/ActivityTimeline';
-import { ACCENT_HEX, AI_HEX, cn, formatClock, timeAgo } from '@/lib/format';
-import type { ActivityEvent, EventKind } from '@/lib/types';
-import { Button } from '@/ui';
+import { cn, plural } from '@/lib/format';
+import type { ActivityEvent } from '@/lib/types';
 
-const KIND_ICON: Record<EventKind, LucideIcon> = {
-  asset: Target,
-  scan: Radar,
-  verification: ShieldCheck,
-  ai: BrainCircuit,
-  remediation: Wand2,
-  settings: Settings2,
-  report: FileText,
-  pdf: FileSearch,
-  ops: Cpu,
-  recon: Grid3x3,
-};
+/* ── shared model: lanes, chains, status ───────────────────────── */
 
-const KIND_LABEL: Record<EventKind, string> = {
-  asset: 'Assets',
-  scan: 'Scans',
-  verification: 'Verification',
+export type Lane = 'scan' | 'findings' | 'ai' | 'remediation' | 'reports' | 'other';
+
+export const LANE_LABEL: Record<Lane, string> = {
+  scan: 'Scan',
+  findings: 'Findings',
   ai: 'AI',
   remediation: 'Remediation',
-  settings: 'Settings',
-  report: 'Reports',
-  pdf: 'PDF scans',
-  ops: 'Operations',
-  recon: 'Recon',
+  reports: 'Reports',
+  other: 'System',
 };
 
-/** A fixed, readable row order - only kinds actually present in the data get a lane. */
-const LANE_ORDER: EventKind[] = ['recon', 'scan', 'verification', 'ai', 'remediation', 'report', 'pdf', 'asset', 'ops', 'settings'];
+export const LANE_COLOR: Record<Lane, string> = {
+  scan: '#22d3ee',
+  findings: '#f0506e',
+  ai: '#8b7bff',
+  remediation: '#2ecc8f',
+  reports: '#3d8bfd',
+  other: '#6b7a90',
+};
 
-const NEUTRAL = '#7d7d88';
+const LANE_ORDER: Lane[] = ['scan', 'findings', 'ai', 'remediation', 'reports', 'other'];
 
-function dotColor(e: ActivityEvent): string {
-  if (e.level === 'error') return '#ff5c5c';
-  if (e.level === 'warning') return '#f5c451';
-  if (e.kind === 'ai') return AI_HEX;
-  if (e.action === 'fixed' || e.action === 'completed' || e.action === 'approved' || e.action === 'verified') return '#3ecf8e';
-  return NEUTRAL;
+/** Which swimlane an event belongs to - from its own kind and record type only. */
+export function laneOf(e: ActivityEvent): Lane {
+  if (e.kind === 'ai') return 'ai';
+  if (e.kind === 'remediation') return 'remediation';
+  if (e.kind === 'report') return 'reports';
+  if (e.kind === 'verification' || e.ref_type === 'finding') return 'findings';
+  if (e.kind === 'scan' || e.kind === 'recon') return 'scan';
+  return 'other';
 }
 
-interface Chain {
+/** The colour of an event's node: failures and warnings override its lane. */
+export function eventColor(e: ActivityEvent): string {
+  if (e.level === 'error') return '#f0506e';
+  if (e.level === 'warning') return '#f5b942';
+  return LANE_COLOR[laneOf(e)];
+}
+
+const OK_ACTIONS = /(completed|fixed|approved|verified|authorized|registered|succeeded|applied|generated)$/;
+
+export type EventStatus = 'logged' | 'ok' | 'failed';
+
+export function statusOf(e: ActivityEvent): EventStatus {
+  if (e.level === 'error') return 'failed';
+  return OK_ACTIONS.test(e.action) ? 'ok' : 'logged';
+}
+
+export interface Chain {
   key: string;
+  /** A, B, C… in order of each chain's first event. */
+  name: string;
   refType: string;
   refId: string;
   events: ActivityEvent[]; // chronological
 }
 
-const MAX_WINDOW = 60;
-
 /**
- * The audit log as a causal graph: events that share a ref_type+ref_id (the
- * same scan, finding, or remediation record) are one real chain - VISTA
- * already enforces their order (e.g. a remediation's proposed -> approved ->
- * applied -> verify started -> verify result). No edge is drawn between
- * events that aren't provably about the same record.
+ * Events that share a ref_type + ref_id (the same scan, finding or
+ * remediation) are one real chain - VISTA already enforces their order. No
+ * edge is ever drawn between events that aren't provably about the same record.
  */
-export function CausalityGraph({ events, onOpen }: { events: ActivityEvent[]; onOpen?: (to: string) => void }): JSX.Element {
-  const [activeKinds, setActiveKinds] = useState<Set<EventKind> | null>(null); // null = all
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const svgWrapRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(640);
+export function buildChains(events: ActivityEvent[]): { chains: Chain[]; byEvent: Map<string, Chain> } {
+  const groups = new Map<string, ActivityEvent[]>();
+  for (const e of events) {
+    if (!e.ts || !e.ref_type || !e.ref_id) continue;
+    const key = `${e.ref_type}:${e.ref_id}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(e);
+  }
+  const list = [...groups.entries()]
+    .filter(([, l]) => l.length > 1)
+    .map(([key, l]) => ({ key, l: [...l].sort((a, b) => t(a) - t(b)) }))
+    .sort((a, b) => t(a.l[0]) - t(b.l[0]));
+  const chains: Chain[] = list.map(({ key, l }, i) => ({
+    key,
+    name: chainName(i),
+    refType: l[0].ref_type as string,
+    refId: l[0].ref_id as string,
+    events: l,
+  }));
+  const byEvent = new Map<string, Chain>();
+  for (const c of chains) for (const e of c.events) byEvent.set(e.id, c);
+  return { chains, byEvent };
+}
 
-  // The viewBox must match real pixel dimensions - a 0..100 viewBox stretched
-  // with preserveAspectRatio="none" scales x and y independently, which
-  // turns circles into ellipses and garbles text. Measuring the real width
-  // keeps the coordinate system uniform.
+const chainName = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + Math.floor(i / 26) - 1)}${String.fromCharCode(65 + (i % 26))}`);
+const t = (e: ActivityEvent): number => new Date(e.ts as string).getTime();
+
+export const clockHM = (iso: string | null | undefined): string => {
+  if (!iso) return '--:--';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+};
+
+/** A short label for an event's node on the arc line. */
+function shortLabel(e: ActivityEvent): string {
+  if (e.level === 'error') return e.action.toUpperCase();
+  const text = e.message.replace(/^(Scan|Sweep) of /, '').replace(/\s*\(.*\)$/, '');
+  return text.length > 26 ? `${text.slice(0, 25)}…` : text;
+}
+
+/* ── the hero graph ─────────────────────────────────────────────── */
+
+const MAX_WINDOW = 80;
+const GUTTER = 84; // lane labels
+const PAD_R = 24;
+const AXIS_Y = 190; // the arc line
+const LANE_TOP = 216;
+const LANE_H = 24;
+
+export function CausalityGraph({
+  events,
+  chains,
+  byEvent,
+  selectedId,
+  onSelect,
+  footnote,
+}: {
+  events: ActivityEvent[];
+  chains: Chain[];
+  byEvent: Map<string, Chain>;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  footnote?: string;
+}): JSX.Element {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+
+  // The viewBox matches real pixels, so arcs, nodes and text never stretch.
   useLayoutEffect(() => {
-    const el = svgWrapRef.current;
+    const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(200, entry.contentRect.width)));
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(480, entry.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const windowed = useMemo(() => {
-    const withTs = events.filter((e) => e.ts).slice(0, MAX_WINDOW);
-    return [...withTs].sort((a, b) => new Date(a.ts as string).getTime() - new Date(b.ts as string).getTime());
-  }, [events]);
+  const windowed = useMemo(
+    () => events.filter((e) => e.ts).slice(0, MAX_WINDOW).sort((a, b) => t(a) - t(b)),
+    [events],
+  );
+  const lanes = useMemo(() => LANE_ORDER.filter((l) => l !== 'other' || windowed.some((e) => laneOf(e) === 'other')), [windowed]);
 
-  const lanes = useMemo(() => LANE_ORDER.filter((k) => windowed.some((e) => e.kind === k)), [windowed]);
-
-  const chains = useMemo(() => {
-    const byKey = new Map<string, ActivityEvent[]>();
-    for (const e of windowed) {
-      if (!e.ref_type || !e.ref_id) continue;
-      const key = `${e.ref_type}:${e.ref_id}`;
-      (byKey.get(key) ?? byKey.set(key, []).get(key)!).push(e);
-    }
-    const out: Chain[] = [];
-    for (const [key, list] of byKey) {
-      if (list.length < 2) continue;
-      out.push({ key, refType: list[0].ref_type as string, refId: list[0].ref_id as string, events: list });
-    }
-    return out;
-  }, [windowed]);
-
-  const chainByEventId = useMemo(() => {
-    const map = new Map<string, Chain>();
-    for (const c of chains) for (const e of c.events) map.set(e.id, c);
-    return map;
-  }, [chains]);
-
-  const selectedChain = selectedId ? chainByEventId.get(selectedId) ?? null : null;
-  const selectedEvent = selectedId ? windowed.find((e) => e.id === selectedId) ?? null : null;
-
-  const minT = windowed[0] ? new Date(windowed[0].ts as string).getTime() : 0;
-  const maxT = windowed[windowed.length - 1] ? new Date(windowed[windowed.length - 1].ts as string).getTime() : 0;
-  const span = Math.max(1, maxT - minT);
-  const PAD = 12;
-  const xOf = (e: ActivityEvent): number => PAD + ((new Date(e.ts as string).getTime() - minT) / span) * (width - PAD * 2);
-
-  const visible = (e: ActivityEvent): boolean => !activeKinds || activeKinds.has(e.kind);
-
-  const laneY = (k: EventKind): number => lanes.indexOf(k) * 34 + 20;
-  const graphHeight = Math.max(lanes.length * 34 + 16, 60);
-
-  const toggleKind = (k: EventKind | 'all'): void => {
-    if (k === 'all') return setActiveKinds(null);
-    setActiveKinds((prev) => {
-      const next = new Set(prev ?? lanes);
-      if (next.has(k)) next.delete(k);
-      else next.add(k);
-      return next;
-    });
-  };
-
-  if (windowed.length === 0) {
-    return <p className="p-5 text-xs text-ink-faint">No timestamped events yet - the causality graph appears once activity is recorded.</p>;
+  if (!windowed.length) {
+    return <p className="p-6 text-xs text-ink-faint">No timestamped events yet - the causality graph appears once activity is recorded.</p>;
   }
 
+  const minT = t(windowed[0]);
+  const lastT = t(windowed[windowed.length - 1]);
+  const now = Date.now();
+  // Show "now" only when it is close to the latest event; otherwise it would squash the timeline.
+  const showNow = now >= lastT && now - lastT <= Math.max(60_000, (lastT - minT) * 0.25);
+  const maxT = showNow ? now : lastT;
+  const span = Math.max(60_000, maxT - minT);
+  const x = (ms: number): number => GUTTER + ((ms - minT) / span) * (width - GUTTER - PAD_R);
+
+  const height = LANE_TOP + lanes.length * LANE_H + 34;
+  const selectedChain = selectedId ? byEvent.get(selectedId) ?? null : null;
+  const inSelected = (e: ActivityEvent): boolean => Boolean(selectedChain?.events.some((c) => c.id === e.id));
+  const visibleIds = new Set(windowed.map((e) => e.id));
+
+  // Labels: the selected chain, failures, and each chain's first event - spaced so they never collide.
+  const labelled: ActivityEvent[] = [];
+  const candidates = [
+    ...(selectedChain?.events ?? []),
+    ...windowed.filter((e) => e.level === 'error'),
+    ...chains.map((c) => c.events[0]),
+  ].filter((e) => visibleIds.has(e.id));
+  for (const e of candidates) {
+    if (labelled.includes(e)) continue;
+    if (labelled.some((l) => Math.abs(x(t(l)) - x(t(e))) < 110)) continue;
+    labelled.push(e);
+    if (labelled.length >= 9) break;
+  }
+
+  const ticks = Array.from({ length: 10 }, (_, i) => minT + (span * i) / 9);
+  const selX = selectedChain ? selectedChain.events.filter((e) => visibleIds.has(e.id)).map((e) => x(t(e))) : [];
+
   return (
-    <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="min-w-0 border-b border-line p-4 lg:border-b-0 lg:border-r">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-2xs uppercase tracking-[0.14em] text-ink-faint">
-            Causality arcs · {formatClock(windowed[0].ts)} → {formatClock(windowed[windowed.length - 1].ts)} · arcs connect events proven to share one record
-          </p>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by event type">
-            <button
-              onClick={() => toggleKind('all')}
-              className={cn('rounded-full border px-2 py-0.5 text-2xs', !activeKinds ? 'border-accent/50 bg-accent/10 text-accent-soft' : 'border-line-strong text-ink-faint hover:text-ink')}
-            >
-              All {windowed.length}
-            </button>
-            {lanes.map((k) => (
-              <button
-                key={k}
-                onClick={() => toggleKind(k)}
-                className={cn(
-                  'rounded-full border px-2 py-0.5 text-2xs',
-                  !activeKinds || activeKinds.has(k) ? 'border-accent/50 bg-accent/10 text-accent-soft' : 'border-line-strong text-ink-faint hover:text-ink',
-                )}
-              >
-                {KIND_LABEL[k]} {windowed.filter((e) => e.kind === k).length}
-              </button>
-            ))}
-          </div>
-        </div>
+    <div ref={wrap} className="relative">
+      <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block" role="img" aria-label="Events over time, arcs connecting events about the same record">
+        <defs>
+          <filter id="arc-glow" x="-20%" y="-50%" width="140%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
 
-        <div ref={svgWrapRef}>
-        <svg viewBox={`0 0 ${width} ${graphHeight}`} className="h-auto w-full" style={{ height: graphHeight }} role="img" aria-label="Events over time, arcs showing causal chains">
-          {lanes.map((k, i) => (
-            <g key={k}>
-              <line x1={0} x2={width} y1={i * 34 + 20} y2={i * 34 + 20} stroke="currentColor" className="text-line" strokeWidth={1} />
-              <text x={4} y={i * 34 + 12} className="fill-ink-faint" style={{ fontSize: 9, letterSpacing: '0.04em' }}>
-                {KIND_LABEL[k].toUpperCase()}
-              </text>
+        {/* vertical grid */}
+        {ticks.map((ms, i) => (
+          <line key={i} x1={x(ms)} x2={x(ms)} y1={36} y2={height - 26} stroke="rgb(148 180 230 / 0.06)" />
+        ))}
+
+        {/* arcs */}
+        {chains.map((c) => {
+          const active = selectedChain?.key === c.key;
+          return c.events.slice(1).map((e, i) => {
+            const prev = c.events[i];
+            if (!visibleIds.has(e.id) || !visibleIds.has(prev.id)) return null;
+            const x1 = x(t(prev));
+            const x2 = x(t(e));
+            if (x2 - x1 < 2) return null;
+            const rx = (x2 - x1) / 2;
+            const ry = Math.min(rx, AXIS_Y - 48);
+            return (
+              <path
+                key={`${c.key}-${e.id}`}
+                d={`M ${x1} ${AXIS_Y} A ${rx} ${ry} 0 0 1 ${x2} ${AXIS_Y}`}
+                fill="none"
+                stroke="#22d3ee"
+                strokeOpacity={active ? 0.95 : selectedChain ? 0.12 : 0.35}
+                strokeWidth={active ? 2 : 1.2}
+                filter={active ? 'url(#arc-glow)' : undefined}
+              />
+            );
+          });
+        })}
+
+        {/* the event line */}
+        <line x1={GUTTER - 6} x2={width - PAD_R + 6} y1={AXIS_Y} y2={AXIS_Y} stroke="rgb(148 180 230 / 0.25)" />
+
+        {/* labels */}
+        {labelled.map((e) => (
+          <text key={`l-${e.id}`} x={x(t(e))} y={AXIS_Y - 16} textAnchor="middle" fontSize={11} fill={e.level === 'error' ? '#f0506e' : inSelected(e) ? '#67e8f9' : '#9aa7bb'}>
+            {shortLabel(e)}
+          </text>
+        ))}
+
+        {/* nodes */}
+        {windowed.map((e) => {
+          const cx = x(t(e));
+          const sel = e.id === selectedId;
+          const color = eventColor(e);
+          const dim = selectedChain && !inSelected(e);
+          return (
+            <g key={e.id} className="cursor-pointer" opacity={dim ? 0.35 : 1} onClick={() => onSelect(sel ? null : e.id)}>
+              <title>
+                {clockHM(e.ts)} · {e.message}
+              </title>
+              {sel && <circle cx={cx} cy={AXIS_Y} r={13} fill="none" stroke={color} strokeDasharray="3 3" strokeOpacity={0.8} />}
+              <circle cx={cx} cy={AXIS_Y} r={8} fill="#0b1019" stroke={color} strokeWidth={1.5} />
+              <circle cx={cx} cy={AXIS_Y} r={3.5} fill={color} />
             </g>
-          ))}
+          );
+        })}
 
-          {chains.map((c) => {
-            const dimmed = selectedChain ? selectedChain.key !== c.key : false;
-            return (
-              <g key={c.key} opacity={dimmed ? 0.18 : 1}>
-                {c.events.slice(1).map((e, i) => {
-                  const prev = c.events[i];
-                  if (!visible(prev) && !visible(e)) return null;
-                  const x1 = xOf(prev);
-                  const x2 = xOf(e);
-                  const y1 = laneY(prev.kind);
-                  const y2 = laneY(e.kind);
-                  const midY = Math.min(y1, y2) - 10 - Math.min(28, Math.abs(x2 - x1) * 0.12);
-                  const active = selectedChain?.key === c.key;
-                  return (
-                    <path
-                      key={e.id}
-                      d={`M ${x1} ${y1} Q ${(x1 + x2) / 2} ${midY} ${x2} ${y2}`}
-                      fill="none"
-                      stroke={active ? ACCENT_HEX : NEUTRAL}
-                      strokeWidth={active ? 1.6 : 1}
-                    />
-                  );
-                })}
-              </g>
-            );
-          })}
-
-          {windowed.map((e) => {
-            if (!visible(e)) return null;
-            const x = xOf(e);
-            const y = laneY(e.kind);
-            const inSelectedChain = selectedChain?.events.some((c) => c.id === e.id);
-            const isSelected = e.id === selectedId;
-            return (
-              <circle
-                key={e.id}
-                cx={x}
-                cy={y}
-                r={isSelected ? 5 : 3.5}
-                fill={dotColor(e)}
-                stroke={isSelected ? '#fff' : inSelectedChain ? ACCENT_HEX : 'none'}
-                strokeWidth={isSelected || inSelectedChain ? 1.5 : 0}
-                opacity={selectedChain && !inSelectedChain ? 0.3 : 1}
-                className="cursor-pointer"
-                onClick={() => setSelectedId(e.id === selectedId ? null : e.id)}
-              >
-                <title>
-                  {formatClock(e.ts)} · {e.message}
-                </title>
-              </circle>
-            );
-          })}
-        </svg>
-        </div>
-      </div>
-
-      <div className="min-w-0 p-4">
-        {selectedEvent ? (
-          <>
-            <p className="font-mono text-2xs text-ink-faint">
-              {formatClock(selectedEvent.ts)} · {timeAgo(selectedEvent.ts)}
-            </p>
-            <p className="mt-0.5 text-[13px] font-semibold text-ink">{selectedEvent.message}</p>
-            <p className="mt-0.5 text-2xs text-ink-faint">
-              {selectedEvent.kind} · {selectedEvent.action.replace(/_/g, ' ')}
-              {selectedEvent.actor ? ` · ${selectedEvent.actor}` : ' · system'}
-            </p>
-
-            {selectedChain ? (
-              <div className="mt-4">
-                <p className="label mb-1.5">Causal chain · {selectedChain.events.length} events</p>
-                <ol className="space-y-1.5 border-l border-line pl-3">
-                  {selectedChain.events.map((e, i) => {
-                    const Icon = KIND_ICON[e.kind] ?? Radar;
-                    return (
-                      <li key={e.id} className={cn('flex items-start gap-1.5 text-2xs', e.id === selectedId ? 'text-ink' : 'text-ink-muted')}>
-                        <Icon className="mt-0.5 h-3 w-3 shrink-0" style={{ color: dotColor(e) }} aria-hidden />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{e.message}</span>
-                          <span className="text-ink-faint">{formatClock(e.ts)}</span>
-                        </span>
-                        <span className="shrink-0 text-ink-faint">#{i + 1}</span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            ) : (
-              <p className="mt-3 text-2xs text-ink-faint">No other event shares this record's ref - it stands alone in the log.</p>
-            )}
-
-            <p className="mt-3 text-2xs text-ink-faint">Source: audit log · immutable record</p>
-            {eventLink(selectedEvent) && (
-              <Button className="mt-3 w-full justify-center" variant="primary" onClick={() => onOpen?.(eventLink(selectedEvent) as string)}>
-                Open record
-              </Button>
-            )}
-          </>
-        ) : (
-          <p className="text-xs text-ink-faint">Select an event to see the chain of events about the same record.</p>
+        {/* now */}
+        {showNow && (
+          <g>
+            <line x1={x(now)} x2={x(now)} y1={30} y2={height - 26} stroke="#22d3ee" strokeOpacity={0.6} strokeDasharray="3 4" />
+            <circle cx={x(now) - 22} cy={24} r={3} fill="#22d3ee" />
+            <text x={x(now) - 15} y={28} fontSize={10.5} fill="#22d3ee" fontWeight={600}>
+              NOW
+            </text>
+            <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="#22d3ee" strokeOpacity={0.5} />
+            <circle cx={x(now)} cy={AXIS_Y} r={5} fill="none" stroke="#22d3ee" />
+          </g>
         )}
-      </div>
+
+        {/* swimlanes */}
+        {lanes.map((lane, i) => {
+          const y = LANE_TOP + i * LANE_H;
+          return (
+            <g key={lane}>
+              <text x={6} y={y + 15} fontSize={11} fill="#6b7a90">
+                {LANE_LABEL[lane]}
+              </text>
+              <rect x={GUTTER - 6} y={y + 3} width={width - GUTTER - PAD_R + 12} height={LANE_H - 6} rx={3} fill="rgb(148 180 230 / 0.035)" />
+              {windowed
+                .filter((e) => laneOf(e) === lane)
+                .map((e) => (
+                  <rect
+                    key={e.id}
+                    x={x(t(e)) - 12}
+                    y={y + 6}
+                    width={24}
+                    height={LANE_H - 12}
+                    rx={2}
+                    fill={eventColor(e)}
+                    fillOpacity={selectedChain && !inSelected(e) ? 0.25 : 0.75}
+                    className="cursor-pointer"
+                    onClick={() => onSelect(e.id === selectedId ? null : e.id)}
+                  />
+                ))}
+            </g>
+          );
+        })}
+
+        {/* selection window over the selected chain */}
+        {selX.length > 0 && (
+          <g pointerEvents="none">
+            <rect
+              x={Math.min(...selX) - 18}
+              y={LANE_TOP - 2}
+              width={Math.max(...selX) - Math.min(...selX) + 36}
+              height={lanes.length * LANE_H + 4}
+              rx={4}
+              fill="rgb(34 211 238 / 0.05)"
+              stroke="#22d3ee"
+              strokeOpacity={0.8}
+            />
+            {[Math.min(...selX) - 18, Math.max(...selX) + 18].map((hx) => (
+              <rect key={hx} x={hx - 2.5} y={LANE_TOP + (lanes.length * LANE_H) / 2 - 16} width={5} height={32} rx={2.5} fill="#22d3ee" />
+            ))}
+          </g>
+        )}
+
+        {/* x axis */}
+        {ticks.map((ms, i) => (
+          <text key={`t-${i}`} x={x(ms)} y={height - 8} textAnchor="middle" fontSize={10.5} fill="#6b7a90" className="font-mono">
+            {clockHM(new Date(ms).toISOString())}
+          </text>
+        ))}
+      </svg>
+      {footnote && <p className="pointer-events-none absolute bottom-7 right-6 font-mono text-[10.5px] text-ink-faint/80">{footnote}</p>}
+      {windowed.length === MAX_WINDOW && events.length > MAX_WINDOW && (
+        <p className="px-5 pb-2 text-2xs text-ink-faint">Showing the most recent {plural(MAX_WINDOW, 'event')} of {events.length}.</p>
+      )}
     </div>
   );
+}
+
+export const STATUS_CLASS: Record<EventStatus, string> = {
+  logged: 'border-line-strong bg-raised text-ink-muted',
+  ok: 'border-ok/30 bg-ok/10 text-ok',
+  failed: 'border-bad/40 bg-bad/10 text-bad',
+};
+
+export function StatusPill({ status }: { status: EventStatus }): JSX.Element {
+  return <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-[11px]', STATUS_CLASS[status])}>{status}</span>;
 }

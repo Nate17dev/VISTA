@@ -10,3 +10,4 @@ export * from './VistaMark';
 export * from './ErrorBoundary';
 export * from './VirtualList';
 export * from './Drawer';
+export * from './TopBarSlot';

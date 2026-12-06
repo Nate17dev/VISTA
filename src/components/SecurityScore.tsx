@@ -2,9 +2,9 @@ import { motion } from 'framer-motion';
 import { cn, scoreTone } from '@/lib/format';
 
 const STROKE: Record<ReturnType<typeof scoreTone>, string> = {
-  ok: '#3ecf8e',
-  warn: '#f5c451',
-  bad: '#ff5c5c',
+  ok: '#2ecc8f',
+  warn: '#f5b942',
+  bad: '#f0506e',
   none: '#3a3a42',
 };
 

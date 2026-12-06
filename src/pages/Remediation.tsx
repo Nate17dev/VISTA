@@ -456,7 +456,7 @@ function Workspace({ finding }: { finding: Finding }): JSX.Element {
             <ChangeRisk plan={r.plan} />
             {warnings.length > 0 && (
               <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-xs', dangers.length ? 'border-bad/40 bg-bad/[0.06]' : 'border-warn/30 bg-warn/[0.05]')}>
-                <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="mt-0.5 accent-[#f0682a]" />
+                <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
                 <span className="text-ink-muted">
                   <span className="font-medium text-ink">
                     I have reviewed the {warnings.length} validation warning{warnings.length === 1 ? '' : 's'}

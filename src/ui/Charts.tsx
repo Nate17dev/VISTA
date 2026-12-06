@@ -19,7 +19,7 @@ import {
 import { ACCENT_HEX, SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import type { Severity } from '@/lib/types';
 
-const AXIS = { stroke: '#7d7d88', fontSize: 11, tickLine: false, axisLine: false } as const;
+const AXIS = { stroke: '#6b7a90', fontSize: 11, tickLine: false, axisLine: false } as const;
 const GRID = { stroke: 'rgb(255 255 255 / 0.06)', vertical: false } as const;
 
 function ChartTooltip({ active, payload, label, unit }: TooltipProps<number, string> & { unit?: string }): JSX.Element | null {
@@ -94,7 +94,7 @@ export function ScoreTrend({ data, height = 220 }: { data: { label: string; scor
         <CartesianGrid {...GRID} />
         <XAxis dataKey="label" {...AXIS} minTickGap={24} />
         <YAxis domain={[0, 100]} {...AXIS} width={40} />
-        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(240 104 42 / 0.3)' }} />
+        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(34 211 238 / 0.3)' }} />
         <Area type="monotone" dataKey="score" name="Security score" stroke={ACCENT_HEX} strokeWidth={2} fill="url(#score-fill)" animationDuration={800} />
       </AreaChart>
     </ResponsiveContainer>
@@ -113,7 +113,7 @@ export function SeverityBars({
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }} barCategoryGap={8}>
         <CartesianGrid stroke="rgb(255 255 255 / 0.06)" horizontal={false} />
         <XAxis type="number" allowDecimals={false} {...AXIS} />
-        <YAxis type="category" dataKey="label" {...AXIS} width={140} tick={{ fill: '#a8a8b2', fontSize: 11 }} />
+        <YAxis type="category" dataKey="label" {...AXIS} width={140} tick={{ fill: '#9aa7bb', fontSize: 11 }} />
         <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgb(255 255 255 / 0.04)' }} />
         {SEVERITIES.map((s, i) => (
           <Bar
@@ -144,7 +144,7 @@ export function PriorityMatrix({ points, height = 280, onSelect }: { points: Mat
     <ResponsiveContainer width="100%" height={height}>
       <ScatterChart margin={{ top: 10, right: 16, left: -10, bottom: 8 }}>
         <CartesianGrid stroke="rgb(255 255 255 / 0.06)" />
-        <XAxis type="number" dataKey="cvss" name="CVSS" domain={[0, 10]} {...AXIS} label={{ value: 'CVSS base', position: 'insideBottom', offset: -4, fill: '#7d7d88', fontSize: 11 }} />
+        <XAxis type="number" dataKey="cvss" name="CVSS" domain={[0, 10]} {...AXIS} label={{ value: 'CVSS base', position: 'insideBottom', offset: -4, fill: '#6b7a90', fontSize: 11 }} />
         <YAxis type="number" dataKey="priority" name="Priority" domain={[0, 10]} {...AXIS} width={40} />
         <ZAxis range={[70, 70]} />
         <Tooltip

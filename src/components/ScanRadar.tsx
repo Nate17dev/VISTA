@@ -66,19 +66,19 @@ export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findi
         {rings.map((ring) => (
           <g key={ring.scanner}>
             <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="currentColor" className="text-line" strokeWidth={1} strokeDasharray={ring.state === 'unavailable' || ring.state === 'waiting' ? '2 5' : undefined} />
-            {ring.state === 'done' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="var(--accent,#f0682a)" className="text-accent" strokeWidth={2} />}
+            {ring.state === 'done' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="var(--accent,#22d3ee)" className="text-accent" strokeWidth={2} />}
             {ring.state === 'active' && ring.percent !== null && (
-              <path d={arcPath(CENTER, CENTER, ring.r, 0, Math.max(2, (ring.percent / 100) * 360))} fill="none" stroke="#f0682a" strokeWidth={2.5} strokeLinecap="round" />
+              <path d={arcPath(CENTER, CENTER, ring.r, 0, Math.max(2, (ring.percent / 100) * 360))} fill="none" stroke="#22d3ee" strokeWidth={2.5} strokeLinecap="round" />
             )}
             {ring.state === 'active' && ring.percent === null && (
-              <path d={arcPath(CENTER, CENTER, ring.r, 0, 70)} fill="none" stroke="#f0682a" strokeWidth={2.5} strokeLinecap="round" opacity={0.85}>
+              <path d={arcPath(CENTER, CENTER, ring.r, 0, 70)} fill="none" stroke="#22d3ee" strokeWidth={2.5} strokeLinecap="round" opacity={0.85}>
                 <animateTransform attributeName="transform" type="rotate" from={`0 ${CENTER} ${CENTER}`} to={`360 ${CENTER} ${CENTER}`} dur="2.4s" repeatCount="indefinite" />
               </path>
             )}
-            {ring.state === 'failed' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="#ff5c5c" strokeWidth={1.5} strokeDasharray="1 4" />}
+            {ring.state === 'failed' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="#f0506e" strokeWidth={1.5} strokeDasharray="1 4" />}
             {ring.blips.map((b, bi) => {
               const [x, y] = polar(CENTER, CENTER, ring.r, b.angle);
-              return <circle key={bi} cx={x} cy={y} r={3} fill={SEVERITY_HEX[b.severity]} stroke="#09090a" strokeWidth={1} />;
+              return <circle key={bi} cx={x} cy={y} r={3} fill={SEVERITY_HEX[b.severity]} stroke="#060912" strokeWidth={1} />;
             })}
           </g>
         ))}

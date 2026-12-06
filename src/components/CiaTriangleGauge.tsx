@@ -61,7 +61,7 @@ export function CiaTriangleGauge({ values, className }: { values: CiaValues; cla
           const [x, y] = point(ax.angle, MAX_R);
           return <line key={ax.key} x1={CENTER} y1={CENTER} x2={x} y2={y} stroke="currentColor" className="text-line" strokeWidth={1} />;
         })}
-        {shapePoints && <polygon points={shapePoints} fill="var(--tw-color-ai, #9d8cf0)" className="fill-ai/25 stroke-ai" strokeWidth={1.5} />}
+        {shapePoints && <polygon points={shapePoints} fill="var(--tw-color-ai, #8b7bff)" className="fill-ai/25 stroke-ai" strokeWidth={1.5} />}
         {AXES.map((ax) => {
           const [lx, ly] = point(ax.angle, MAX_R + 16);
           const v = values[ax.key];

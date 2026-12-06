@@ -1,63 +1,89 @@
 import { useMemo } from 'react';
-import { ACCENT_HEX, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
 import type { Block } from '@/lib/recon';
 
-const CELL_W = 34;
+const CELL_W = 40;
 const CELL_H = CELL_W / 2;
-const MAX_H = 64;
+const MAX_H = 90;
 const PAD = 24;
-const MIN_W = 360;
+const LABEL_BAND = 80;
+const MIN_W = 420;
 const MAX_SCALE = 2;
+const MAX_CALLOUTS = 5;
 
-/** Shade a hex color toward black (amount < 1) for the prism's side faces. */
-function shade(hex: string, amount: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v * amount));
-  return `rgb(${c.join(' ')})`;
-}
+const CYAN = { top: 'rgb(34 211 238 / 0.55)', left: 'rgb(34 211 238 / 0.32)', right: 'rgb(34 211 238 / 0.2)', edge: 'rgb(103 232 249 / 0.85)', label: '#22d3ee' };
+const AMBER = { top: 'rgb(232 195 60 / 0.6)', left: 'rgb(232 195 60 / 0.36)', right: 'rgb(232 195 60 / 0.22)', edge: 'rgb(245 210 90 / 0.9)', label: '#e6c040' };
+
+export type BlockScope = 'authorized' | 'unverified';
 
 /**
  * The range as an isometric grid of blocks in Hilbert-curve order (network
  * neighbours stay visual neighbours). A block rises only where a finished
- * sweep found hosts; height = its open ports. A flat lit tile was probed and
- * nothing answered; a dark tile has never been swept.
+ * sweep found hosts; height = its open ports. Cyan = every host in it is an
+ * authorized asset; amber = at least one host is not. A lit tile was probed
+ * and nothing answered; a dark tile has never been swept.
  */
 export function AddressSpaceMap({
   blocks,
   side,
   selected,
   onSelect,
+  scopeOf,
+  sweepStart,
 }: {
   blocks: Block[];
   side: number;
   selected: string | null;
   onSelect: (cidr: string) => void;
+  scopeOf: (b: Block) => BlockScope | null;
+  /** Hilbert index where the latest sweep's block begins, marked "sweep start". */
+  sweepStart?: number | null;
 }): JSX.Element {
   const maxPorts = Math.max(1, ...blocks.map((b) => b.openPorts));
-  // A small range (a /32 is one block) still gets a canvas wide enough for
-  // its label, and is never scaled up past ~2x - else one block fills the card.
-  const width = Math.max(MIN_W, side * CELL_W + PAD * 2);
-  const height = side * CELL_H + MAX_H + PAD * 2;
+  // A small range (a /32 is one block) still gets a canvas wide enough for its
+  // labels, and is never scaled up past ~2x - else one block fills the card.
+  const width = Math.max(MIN_W, side * CELL_W + PAD * 2 + 120);
+  const height = LABEL_BAND + side * CELL_H + MAX_H + PAD * 2;
   const ox = width / 2;
-  const oy = PAD + MAX_H + CELL_H / 2;
+  const oy = LABEL_BAND + PAD + MAX_H + CELL_H / 2;
 
-  // Back to front, so nearer prisms cover farther ones.
   const ordered = useMemo(() => [...blocks].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x), [blocks]);
-  const label = blocks.find((b) => b.cidr === selected);
-
   const center = (b: Block): [number, number] => [ox + ((b.x - b.y) * CELL_W) / 2, oy + ((b.x + b.y) * CELL_H) / 2];
-  const heightOf = (b: Block): number => (b.hosts.length ? 8 + (b.openPorts / maxPorts) * (MAX_H - 8) : 0);
+  const heightOf = (b: Block): number => (b.hosts.length ? 10 + (b.openPorts / maxPorts) * (MAX_H - 10) : 0);
+
+  // Callouts for the busiest blocks (and the selected one), spread across a top band.
+  const callouts = useMemo(() => {
+    const busy = blocks.filter((b) => b.hosts.length).sort((a, b) => b.openPorts - a.openPorts || b.hosts.length - a.hosts.length);
+    const picked = busy.slice(0, MAX_CALLOUTS);
+    const sel = blocks.find((b) => b.cidr === selected);
+    if (sel && sel.hosts.length && !picked.includes(sel)) picked[picked.length - 1] = sel;
+    return picked.map((b) => ({ b, cx: center(b)[0] })).sort((a, b) => a.cx - b.cx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks, selected, width]);
+
+  const start = sweepStart != null ? blocks.find((b) => b.index === sweepStart) : null;
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto block h-auto w-full" style={{ maxWidth: width * MAX_SCALE }} role="img" aria-label="Address space by block, raised where hosts answered">
+      <defs>
+        <filter id="asm-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="4" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
       {ordered.map((b) => {
         const [cx, cy] = center(b);
         const h = heightOf(b);
         const top = (lift: number): string =>
           [`${cx},${cy - lift - CELL_H / 2}`, `${cx + CELL_W / 2},${cy - lift}`, `${cx},${cy - lift + CELL_H / 2}`, `${cx - CELL_W / 2},${cy - lift}`].join(' ');
         const isSelected = b.cidr === selected;
-        const base = b.hosts.length ? ACCENT_HEX : b.probed ? '#2a2a31' : '#141418';
-        const stroke = isSelected ? '#ffffff' : b.hosts.length ? 'rgb(255 147 97 / 0.7)' : 'rgb(255 255 255 / 0.07)';
+        const scope = scopeOf(b);
+        const c = scope === 'unverified' ? AMBER : CYAN;
+        const tile = b.probed ? 'rgb(30 64 110 / 0.35)' : 'rgb(20 34 58 / 0.4)';
+        const tileEdge = 'rgb(56 120 190 / 0.35)';
         return (
           <g
             key={b.cidr}
@@ -71,42 +97,63 @@ export function AddressSpaceMap({
             <title>
               {b.cidr} · {b.hosts.length ? `${b.hosts.length} hosts · ${b.openPorts} open ports` : b.probed ? 'swept · no host answered' : 'not swept yet'}
             </title>
+            <polygon points={top(0)} fill={tile} stroke={tileEdge} strokeWidth={0.7} />
             {h > 0 && (
-              <>
+              <g filter={isSelected ? 'url(#asm-glow)' : undefined}>
                 <polygon
                   points={[`${cx - CELL_W / 2},${cy - h}`, `${cx},${cy - h + CELL_H / 2}`, `${cx},${cy + CELL_H / 2}`, `${cx - CELL_W / 2},${cy}`].join(' ')}
-                  fill={shade(ACCENT_HEX, 0.55)}
-                  stroke={stroke}
-                  strokeWidth={isSelected ? 1.4 : 0.6}
+                  fill={c.left}
+                  stroke={c.edge}
+                  strokeWidth={0.8}
                 />
                 <polygon
                   points={[`${cx},${cy - h + CELL_H / 2}`, `${cx + CELL_W / 2},${cy - h}`, `${cx + CELL_W / 2},${cy}`, `${cx},${cy + CELL_H / 2}`].join(' ')}
-                  fill={shade(ACCENT_HEX, 0.38)}
-                  stroke={stroke}
-                  strokeWidth={isSelected ? 1.4 : 0.6}
+                  fill={c.right}
+                  stroke={c.edge}
+                  strokeWidth={0.8}
                 />
-              </>
+                <polygon points={top(h)} fill={c.top} stroke={isSelected ? '#ffffff' : c.edge} strokeWidth={isSelected ? 1.4 : 0.9} />
+                <circle cx={cx} cy={cy - h} r={2.2} fill={c.label} />
+              </g>
             )}
-            <polygon points={top(h)} fill={base} fillOpacity={b.hosts.length ? 0.95 : 1} stroke={stroke} strokeWidth={isSelected ? 1.4 : 0.6} />
           </g>
         );
       })}
-      {label && (() => {
-        const [cx, cy] = center(label);
-        const y = cy - heightOf(label) - CELL_H / 2 - 10;
-        const text = `${label.cidr} · ${plural(label.hosts.length, 'host')} · ${plural(label.openPorts, 'port')}`;
-        const w = text.length * 5.6 + 14;
-        const x = Math.min(Math.max(cx - w / 2, 4), width - w - 4);
+
+      {start && (() => {
+        const [cx, cy] = center(start);
         return (
           <g pointerEvents="none">
-            <line x1={cx} y1={y} x2={cx} y2={cy - heightOf(label) - CELL_H / 2} stroke="#ffffff" strokeOpacity={0.5} />
-            <rect x={x} y={Math.max(2, y - 18)} width={w} height={18} rx={4} fill="#101012" stroke={ACCENT_HEX} strokeOpacity={0.7} />
-            <text x={x + 7} y={Math.max(2, y - 18) + 12.5} className="fill-ink font-mono" fontSize={9.5}>
-              {text}
+            <circle cx={cx} cy={cy} r={4} fill="#ffffff" filter="url(#asm-glow)" />
+            <text x={cx + 9} y={cy + 4} className="fill-ink-muted" fontSize={10}>
+              sweep start
             </text>
           </g>
         );
       })()}
+
+      {callouts.map(({ b }, i) => {
+        const [cx, cy] = center(b);
+        const scope = scopeOf(b);
+        const color = scope === 'unverified' ? AMBER.label : CYAN.label;
+        const w = Math.max(b.cidr.length, 16) * 6.4 + 18;
+        const slot = (width - PAD * 2) / Math.max(1, callouts.length);
+        const x = Math.min(Math.max(PAD + slot * i + (slot - w) / 2, 4), width - w - 4);
+        const y = PAD + (i % 2) * 34;
+        const sub = scope === 'unverified' ? `${plural(b.hosts.length, 'host')} · outside scope` : `${plural(b.hosts.length, 'host')} · ${plural(b.openPorts, 'port')}`;
+        return (
+          <g key={b.cidr} pointerEvents="none">
+            <line x1={x + w / 2} y1={y + 32} x2={cx} y2={cy - heightOf(b) - 2} stroke={color} strokeOpacity={0.7} strokeWidth={0.9} />
+            <rect x={x} y={y} width={w} height={32} rx={3} fill="rgb(6 9 18 / 0.85)" stroke={color} strokeOpacity={b.cidr === selected ? 1 : 0.75} />
+            <text x={x + 9} y={y + 14} className="fill-ink font-mono" fontSize={11} fontWeight={600}>
+              {b.cidr}
+            </text>
+            <text x={x + 9} y={y + 26} fill={color} fontSize={9.5}>
+              {sub}
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }

@@ -14,13 +14,13 @@ const NODE_W = 172;
 const NODE_H = 28;
 
 const KIND_FILL: Record<SurfaceNode['kind'], string> = {
-  internet: '#f0682a',
-  domain: '#a8a8b2',
-  host: '#ededef',
-  port: '#7d7d88',
-  tech: '#5ea2ff',
-  vuln: '#ff4d6a',
-  more: '#7d7d88',
+  internet: '#22d3ee',
+  domain: '#9aa7bb',
+  host: '#e6edf7',
+  port: '#6b7a90',
+  tech: '#3d8bfd',
+  vuln: '#f0506e',
+  more: '#6b7a90',
 };
 
 export function AttackSurfacePage(): JSX.Element {
@@ -131,8 +131,8 @@ export function AttackSurfacePage(): JSX.Element {
                   const dim = related && !(related.has(e.from) && related.has(e.to));
                   return (
                     <g key={`${e.from}-${e.to}`} opacity={dim ? 0.15 : 1}>
-                      <path d={d} fill="none" stroke={e.onPath ? 'rgb(240 104 42 / 0.55)' : 'rgb(255 255 255 / 0.14)'} strokeWidth={e.onPath ? 1.4 : 1} />
-                      {e.onPath && !reduced && <path d={d} fill="none" stroke="#ff9361" strokeWidth={1.4} strokeDasharray="2 14" className="animate-flow" />}
+                      <path d={d} fill="none" stroke={e.onPath ? 'rgb(34 211 238 / 0.55)' : 'rgb(255 255 255 / 0.14)'} strokeWidth={e.onPath ? 1.4 : 1} />
+                      {e.onPath && !reduced && <path d={d} fill="none" stroke="#67e8f9" strokeWidth={1.4} strokeDasharray="2 14" className="animate-flow" />}
                     </g>
                   );
                 })}
@@ -201,8 +201,8 @@ function GraphNode({ node: n, selected, dim, onSelect, onHover }: { node: Surfac
         width={NODE_W}
         height={NODE_H}
         rx={7}
-        fill={selected ? 'rgb(240 104 42 / 0.16)' : '#101012'}
-        stroke={selected ? '#f0682a' : n.onPath ? 'rgb(240 104 42 / 0.5)' : 'rgb(255 255 255 / 0.12)'}
+        fill={selected ? 'rgb(34 211 238 / 0.16)' : '#0b1019'}
+        stroke={selected ? '#22d3ee' : n.onPath ? 'rgb(34 211 238 / 0.5)' : 'rgb(255 255 255 / 0.12)'}
         strokeWidth={selected ? 1.5 : 1}
       />
       <circle cx={13} cy={NODE_H / 2} r={3.5} fill={color} />
