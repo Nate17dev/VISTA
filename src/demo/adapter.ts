@@ -1,11 +1,8 @@
 import { ApiError } from '@/lib/api';
 import type { HttpMethod } from '@/lib/bridge';
-import type { ActivityEvent, Asset, Finding, Scan, ScannerName, ScanJob, ScanStatus, Summary, VerifyStatus } from '@/lib/types';
-import { MOCK_ASSETS } from './mock/assets';
-import { MOCK_FINDINGS } from './mock/findings';
+import type { ActivityEvent, Asset, Finding, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
 import { MOCK_RECON_RANGES, MOCK_RECON_SWEEPS, MOCK_RECON_VIEWS } from './mock/recon';
-import { MOCK_SCANS } from './mock/scans';
-import type { Finding as DemoFinding, Scan as DemoScan } from './types';
+import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_SCANS } from './reference';
 
 /* ────────────────────────────────────────────────────────────────────
  * Demo transport: the bundled sample workspace, reshaped into exactly what
@@ -17,86 +14,10 @@ import type { Finding as DemoFinding, Scan as DemoScan } from './types';
  * feature need the real backend, and say so - there is no simulated AI.
  * ──────────────────────────────────────────────────────────────────── */
 
-const SCAN_STATUS: Record<DemoScan['status'], ScanStatus> = {
-  queued: 'pending',
-  running: 'running',
-  completed: 'completed',
-  failed: 'failed',
-  cancelled: 'cancelled',
-};
-
-const VERIFY: Record<DemoFinding['status'], VerifyStatus> = {
-  open: 'UNVERIFIED',
-  triaged: 'UNVERIFIED',
-  'in-remediation': 'UNVERIFIED',
-  'awaiting-verification': 'UNVERIFIED',
-  resolved: 'FIXED',
-  'accepted-risk': 'UNVERIFIED',
-  'false-positive': 'UNVERIFIED',
-};
-
-const WEIGHT = { critical: 40, high: 25, medium: 10, low: 4, info: 1 } as const;
-
-function portOf(location: string): number | null {
-  const match = /:(\d{2,5})\b/.exec(location);
-  return match ? Number(match[1]) : null;
-}
-
-const assets: Asset[] = MOCK_ASSETS.map((a) => ({
-  id: a.id,
-  host: a.host,
-  name: a.name,
-  environment: a.environment,
-  authorized: a.authorized,
-  authorization_ref: a.authorized ? `DEMO-${a.id.toUpperCase()}` : null,
-  authorized_by: a.authorizedBy ?? null,
-  authorized_at: a.authorizedAt ?? null,
-  created_at: a.createdAt,
-}));
-
-const SCANNER_OF = (source: string): ScannerName => (['nuclei', 'nikto', 'nmap', 'zap'].includes(source) ? (source as ScannerName) : 'nuclei');
-
-const findings: Finding[] = MOCK_FINDINGS.map((f) => ({
-  id: f.id,
-  scan_id: f.scanId,
-  job_id: `${f.scanId}-${SCANNER_OF(f.source)}`,
-  target: f.assetHost,
-  title: f.title,
-  severity: f.severity,
-  port: portOf(f.location),
-  service: null,
-  scanner: SCANNER_OF(f.source),
-  sources: [f.source],
-  description: f.description,
-  verify_status: VERIFY[f.status],
-  detected_at: f.detectedAt,
-  diagnosis: f.riskAnalysis,
-  remediation: null,
-  fingerprint: null,
-  host: f.assetHost,
-  ip: null,
-  protocol: null,
-  url: null,
-  method: null,
-  template_id: null,
-  matcher_name: null,
-  scanner_ref: null,
-  cve_ids: f.cve ? [f.cve] : [],
-  cwe_ids: f.cwe ? [f.cwe] : [],
-  references: [],
-  tags: [],
-  cvss_score: f.cvss,
-  cvss_vector: f.cvssVector || null,
-  cvss_source: 'scanner',
-  cvss_version: f.cvssVector ? '3.1' : null,
-  cvss_verified: false,
-  cvss_note: null,
-  ai_cvss_score: null,
-  ai_cvss_vector: null,
-  environment: f.environment,
-  has_ai_analysis: false,
-  kev_matches: [],
-}));
+// The demo workspace the approved UI references were drawn from (src/demo/reference.ts).
+const assets: Asset[] = DEMO_ASSETS;
+const findings: Finding[] = DEMO_FINDINGS;
+const remediations: Remediation[] = DEMO_REMEDIATIONS;
 
 /** A scan's jobs, synthesized only for the sample workspace: one per scanner
  * it actually used, with status/progress derived from the scan's own real
@@ -134,33 +55,7 @@ function jobsFor(scanId: string, status: ScanStatus, scanners: ScannerName[], ow
   });
 }
 
-const scans: Scan[] = MOCK_SCANS.map((s) => {
-  const own = findings.filter((f) => f.scan_id === s.id);
-  const asset = MOCK_ASSETS.find((a) => a.id === s.assetId);
-  const penalty = own.reduce((sum, f) => sum + WEIGHT[f.severity as keyof typeof WEIGHT], 0);
-  const status = SCAN_STATUS[s.status];
-  const scanners = [...new Set(own.map((f) => f.scanner ?? 'nuclei'))] as ScannerName[];
-  const effectiveScanners = scanners.length ? scanners : (['nmap', 'nuclei'] as ScannerName[]);
-  return {
-    id: s.id,
-    asset_id: s.assetId,
-    target: s.assetHost,
-    requested_target: s.assetHost,
-    status,
-    stage: null,
-    error: status === 'failed' ? 'Sample data: scanner exited before completing' : null,
-    started_at: s.startedAt,
-    finished_at: s.completedAt,
-    duration_seconds: null,
-    open_ports: asset?.ports.length ?? 0,
-    core_score: status === 'completed' ? Math.max(0, 100 - penalty) : null,
-    finding_count: own.length,
-    scanners: effectiveScanners,
-    confirmed_by: 'sample',
-    environment: asset?.environment ?? null,
-    jobs: jobsFor(s.id, status, effectiveScanners, own),
-  };
-});
+const scans: Scan[] = DEMO_SCANS.map((s) => ({ ...s, jobs: jobsFor(s.id, s.status, s.scanners, findings.filter((f) => f.scan_id === s.id)) }));
 
 const activity: ActivityEvent[] = scans
   .flatMap((s): ActivityEvent[] => {
@@ -235,8 +130,10 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
       return wanted ? findings.filter((f) => wanted.includes(f.severity)) : findings;
     }
     if ((m = /^\/api\/findings\/([^/]+)$/.exec(route))) return findings.find((f) => f.id === m![1]) ?? notFound();
-    if (/^\/api\/findings\/[^/]+\/(analysis|remediation)$/.test(route)) return notFound();
-    if (route === '/api/remediations') return [];
+    if ((m = /^\/api\/findings\/([^/]+)\/remediation$/.exec(route))) return remediations.find((r) => r.finding_id === m![1]) ?? notFound();
+    if (/^\/api\/findings\/[^/]+\/analysis$/.test(route)) return notFound();
+    if (route === '/api/remediations') return remediations;
+    if ((m = /^\/api\/remediations\/([^/]+)$/.exec(route))) return remediations.find((r) => r.id === m![1]) ?? notFound();
     if (route === '/api/activity') {
       const kind = params.get('kind');
       return activity.filter((e) => !kind || e.kind === kind).slice(0, Number(params.get('limit') ?? 200));
