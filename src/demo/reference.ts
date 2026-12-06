@@ -1,4 +1,4 @@
-import type { Asset, Environment, Finding, Remediation, Scan, ScannerName, Severity, VerifyStatus } from '@/lib/types';
+import type { Asset, Environment, Finding, Remediation, Scan, ScanJob, ScannerName, Severity, VerifyStatus } from '@/lib/types';
 import { daysAgo, hoursAgo, minutesAgo } from './mock/time';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -255,8 +255,71 @@ export const DEMO_FINDINGS: Finding[] = FINDING_SEEDS.map((s, i) => {
 
 /* ── scans ─────────────────────────────────────────────────────────── */
 
+/* What the two running scans (SC-0141 api-02, SC-0142 web-01) have reported so far:
+ * the same issues the earlier scans found, re-detected minutes ago. These are not
+ * "current" findings (the current picture is each target's latest completed scan). */
+const RUNNING: { scan: string; finding: number; scanner: ScannerName; minutes: number }[] = [
+  { scan: 'SC-0142', finding: 0, scanner: 'nuclei', minutes: 4.6 }, // Log4Shell on web-01
+  { scan: 'SC-0141', finding: 2, scanner: 'nuclei', minutes: 4.2 }, // HTTP request smuggling on api-02
+  { scan: 'SC-0141', finding: 7, scanner: 'nuclei', minutes: 3.7 }, // TLS 1.0 on api-02
+  { scan: 'SC-0142', finding: 6, scanner: 'nikto', minutes: 2.3 }, // outdated nginx on web-01
+  { scan: 'SC-0141', finding: 13, scanner: 'zap', minutes: 1.8 }, // X-Frame-Options on api-02
+  { scan: 'SC-0142', finding: 12, scanner: 'nikto', minutes: 0.9 }, // server banner on web-01
+];
+
+export const DEMO_RUNNING_FINDINGS: Finding[] = RUNNING.map((r, i) => {
+  const base = DEMO_FINDINGS[r.finding];
+  return {
+    ...base,
+    id: `VULN-${String(90 + i).padStart(4, '0')}`,
+    scan_id: r.scan,
+    job_id: `${r.scan}-${r.scanner}`,
+    scanner: r.scanner,
+    sources: [r.scanner],
+    detected_at: minutesAgo(r.minutes),
+    verify_status: 'UNVERIFIED',
+  };
+});
+
+const ALL_FINDINGS = [...DEMO_FINDINGS, ...DEMO_RUNNING_FINDINGS];
+
+function job(scanId: string, scanner: ScannerName, status: ScanJob['status'], startedMin: number, finishedMin: number | null, progress: ScanJob['progress'], version: string): ScanJob {
+  return {
+    id: `${scanId}-${scanner}`,
+    scan_id: scanId,
+    scanner,
+    status,
+    target: '',
+    config: {},
+    created_at: minutesAgo(startedMin + 0.1),
+    started_at: status === 'queued' ? null : minutesAgo(startedMin),
+    finished_at: finishedMin === null ? null : minutesAgo(finishedMin),
+    duration_seconds: finishedMin === null ? null : Math.round((startedMin - finishedMin) * 60),
+    exit_code: status === 'completed' ? 0 : null,
+    error: null,
+    stderr_tail: null,
+    scanner_version: version,
+    findings_count: ALL_FINDINGS.filter((f) => f.job_id === `${scanId}-${scanner}`).length,
+    output_bytes: 0,
+    output_truncated: false,
+    parser: null,
+    parse_notes: null,
+    requested_by: 'Neo',
+    progress,
+    warning: null,
+  };
+}
+
+/** The running scans' engines: nmap and Nikto done, Nuclei and ZAP mid-run with their own reported progress. */
+const runningJobs = (scanId: string): ScanJob[] => [
+  job(scanId, 'nmap', 'completed', 7.8, 6.2, null, '7.95'),
+  job(scanId, 'nikto', 'completed', 6.1, 1.0, null, '2.5.0'),
+  job(scanId, 'nuclei', 'running', 6.1, null, { percent: 68, requests: 1402, total: 2060, matched: 4 }, '3.3.2'),
+  job(scanId, 'zap', 'running', 6.0, null, { percent: 35, phase: 'spidering · 72 URLs · passive' }, '2.15.0'),
+];
+
 function scanRecord(id: string, target: string, status: Scan['status'], started: string, finished: string | null, scanners: ScannerName[]): Scan {
-  const own = DEMO_FINDINGS.filter((f) => f.scan_id === id);
+  const own = ALL_FINDINGS.filter((f) => f.scan_id === id);
   return {
     id,
     asset_id: assetId(target),
@@ -279,9 +342,11 @@ function scanRecord(id: string, target: string, status: Scan['status'], started:
 }
 
 export const DEMO_SCANS: Scan[] = [
-  // SC-0142 runs against web-01 and api-02: one record per target, as the backend stores them.
-  scanRecord('SC-0142', 'web-01', 'running', minutesAgo(8), null, ['nmap', 'nikto', 'nuclei', 'zap']),
-  scanRecord('SC-0143', 'api-02', 'running', minutesAgo(8), null, ['nmap', 'nikto', 'nuclei', 'zap']),
+  // Two running scans (one record per target, as the backend stores them) and two queued.
+  { ...scanRecord('SC-0142', 'web-01', 'running', minutesAgo(7.8), null, ['nmap', 'nikto', 'nuclei', 'zap']), jobs: runningJobs('SC-0142') },
+  { ...scanRecord('SC-0141', 'api-02', 'running', minutesAgo(7.8), null, ['nmap', 'nikto', 'nuclei', 'zap']), jobs: runningJobs('SC-0141') },
+  { ...scanRecord('SC-0143', 'db-01', 'pending', minutesAgo(1.5), null, ['nmap', 'nuclei']), started_at: null, jobs: [job('SC-0143', 'nmap', 'queued', 1.5, null, null, '7.95'), job('SC-0143', 'nuclei', 'queued', 1.5, null, null, '3.3.2')] },
+  { ...scanRecord('SC-0144', 'files-02', 'pending', minutesAgo(1.2), null, ['nmap', 'nikto']), started_at: null, jobs: [job('SC-0144', 'nmap', 'queued', 1.2, null, null, '7.95'), job('SC-0144', 'nikto', 'queued', 1.2, null, null, '2.5.0')] },
   ...Object.entries(COMPLETED_SCAN_OF).map(([asset, s]) => {
     const scanners = [...new Set(DEMO_FINDINGS.filter((f) => f.scan_id === s.id).flatMap((f) => f.sources))] as ScannerName[];
     return scanRecord(s.id, asset, 'completed', hoursAgo(s.hours + 0.2), hoursAgo(s.hours), scanners);

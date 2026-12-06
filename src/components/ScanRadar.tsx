@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { SCANNER_LABEL, SEVERITY_HEX, cn } from '@/lib/format';
 import { jobPercent, jobState, SCANNER_ORDER } from '@/lib/pipeline';
 import type { Finding, ScanJob, ScannerInfo, Severity } from '@/lib/types';
+import type { EngineModel } from './ScanChamber';
 
 const SIZE = 220;
 const CENTER = SIZE / 2;
@@ -113,5 +114,89 @@ export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findi
         ))}
       </ul>
     </div>
+  );
+}
+
+/* ── the large radar scope of the approved Scanning reference (09) ───── */
+
+
+const SCOPE = 470;
+const SC = SCOPE / 2;
+const RING_R0 = 78;
+const RING_STEP = 26;
+
+/**
+ * One concentric ring per engine, innermost first: solid green = done, cyan
+ * arc = running up to the job's own reported percent, dashed = not run or
+ * unavailable. Blips are the engines' real findings (severity colours), dots
+ * on the outer band are the open ports reported, and the sweep line points at
+ * the furthest reported progress - it is a readout, not a timer.
+ */
+export function RadarScope({ engines, ports, targets }: { engines: EngineModel[]; ports: number; targets: string[] }): JSX.Element {
+  const rings = engines.map((e, i) => ({ e, r: RING_R0 + i * RING_STEP }));
+  const lead = Math.max(0, ...engines.filter((e) => e.state === 'running' && e.percent !== null).map((e) => e.percent ?? 0));
+  const outer = RING_R0 + engines.length * RING_STEP + 10;
+  const [sx, sy] = polar(SC, SC, outer, lead * 3.6);
+  return (
+    <svg viewBox={`0 0 ${SCOPE} ${SCOPE}`} className="block h-auto w-full max-w-[420px]" role="img" aria-label="Scan radar: one ring per engine, blips are findings, dots are open ports">
+      <defs>
+        <radialGradient id="scope-bg">
+          <stop offset="0" stopColor="#0f2236" />
+          <stop offset="1" stopColor="#0b1424" stopOpacity={0.2} />
+        </radialGradient>
+        <filter id="scope-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <circle cx={SC} cy={SC} r={outer + 14} fill="url(#scope-bg)" stroke="rgb(120 150 200 / 0.16)" />
+      {/* port dots on the outer band */}
+      {Array.from({ length: Math.min(ports, 90) }, (_, i) => {
+        const [x, y] = polar(SC, SC, outer + 6, (i / Math.max(1, Math.min(ports, 90))) * 300 + 20);
+        return <circle key={i} cx={x} cy={y} r={1.3} fill="#7dd3fc" opacity={0.55} />;
+      })}
+      {rings.map(({ e, r }) => {
+        const done = e.state === 'done';
+        const running = e.state === 'running';
+        const color = done ? '#2ecc8f' : '#22d3ee';
+        const end = done ? 359.9 : (e.percent ?? 0) * 3.6;
+        const blips = e.findings.slice(0, 6);
+        const [lx, ly] = polar(SC, SC, r, 0);
+        return (
+          <g key={e.scanner}>
+            <circle cx={SC} cy={SC} r={r} fill="none" stroke="rgb(120 150 200 / 0.14)" strokeWidth={done || running ? 7 : 1} strokeDasharray={done || running ? undefined : '3 5'} />
+            {(done || (running && e.percent !== null)) && (
+              <path d={arcPath(SC, SC, r, 0, Math.max(2, end))} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" filter="url(#scope-glow)" opacity={0.9} />
+            )}
+            {(done || running) && (
+              <g>
+                <rect x={lx - 2} y={ly - 7} width={e.label.length * 5.6 + 34} height={13} rx={6.5} fill="#0b1424" stroke={color} strokeOpacity={0.6} />
+                <text x={lx + 4} y={ly + 3} fontSize={8.5} fill="#e6edf7">
+                  {e.label} {e.percent ?? 0}%
+                </text>
+              </g>
+            )}
+            {blips.map((f, k) => {
+              const [bx, by] = polar(SC, SC, r, ((k + 1) / (blips.length + 1)) * Math.max(30, end) + 4);
+              return <circle key={f.id} cx={bx} cy={by} r={4} fill={SEVERITY_HEX[f.severity]} stroke="#060912" strokeWidth={1} filter="url(#scope-glow)" />;
+            })}
+          </g>
+        );
+      })}
+      {lead > 0 && <line x1={SC} y1={SC} x2={sx} y2={sy} stroke="#7dd3fc" strokeOpacity={0.7} strokeWidth={1.2} />}
+      <circle cx={SC} cy={SC} r={36} fill="none" stroke="#e6c040" strokeOpacity={0.4} strokeDasharray="2 4" />
+      <circle cx={SC} cy={SC} r={18} fill="#0b1424" stroke="#22d3ee" strokeWidth={1.4} />
+      <text x={SC} y={SC + 3} textAnchor="middle" fontSize={8.5} fontWeight={600} fill="#e6edf7">
+        SCAN
+      </text>
+      {targets.slice(0, 2).map((t, i) => (
+        <text key={t} x={i === 0 ? 60 : SCOPE - 60} y={14} textAnchor="middle" className="font-mono" fontSize={9.5} fill="#9aa7bb">
+          {t}
+        </text>
+      ))}
+    </svg>
   );
 }

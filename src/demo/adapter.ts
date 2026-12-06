@@ -2,7 +2,7 @@ import { ApiError } from '@/lib/api';
 import type { HttpMethod } from '@/lib/bridge';
 import type { ActivityEvent, Asset, Finding, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
 import { MOCK_RECON_RANGES, MOCK_RECON_SWEEPS, MOCK_RECON_VIEWS } from './mock/recon';
-import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_SCANS } from './reference';
+import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_RUNNING_FINDINGS, DEMO_SCANS } from './reference';
 
 /* ────────────────────────────────────────────────────────────────────
  * Demo transport: the bundled sample workspace, reshaped into exactly what
@@ -16,7 +16,7 @@ import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_SCANS } from './ref
 
 // The demo workspace the approved UI references were drawn from (src/demo/reference.ts).
 const assets: Asset[] = DEMO_ASSETS;
-const findings: Finding[] = DEMO_FINDINGS;
+const findings: Finding[] = [...DEMO_FINDINGS, ...DEMO_RUNNING_FINDINGS];
 const remediations: Remediation[] = DEMO_REMEDIATIONS;
 
 /** A scan's jobs, synthesized only for the sample workspace: one per scanner
@@ -55,7 +55,7 @@ function jobsFor(scanId: string, status: ScanStatus, scanners: ScannerName[], ow
   });
 }
 
-const scans: Scan[] = DEMO_SCANS.map((s) => ({ ...s, jobs: jobsFor(s.id, s.status, s.scanners, findings.filter((f) => f.scan_id === s.id)) }));
+const scans: Scan[] = DEMO_SCANS.map((s) => (s.jobs?.length ? s : { ...s, jobs: jobsFor(s.id, s.status, s.scanners, findings.filter((f) => f.scan_id === s.id)) }));
 
 const activity: ActivityEvent[] = scans
   .flatMap((s): ActivityEvent[] => {

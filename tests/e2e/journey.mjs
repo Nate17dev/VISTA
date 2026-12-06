@@ -329,7 +329,7 @@ await step('dashboard: real figures after the scan', async () => {
 await step('routes: every section renders, legacy links redirect', async () => {
   const routes = [
     ['#/dashboard', 'Command Center'],
-    ['#/scans', 'Scan Center'],
+    ['#/scans', 'Scanning'],
     ['#/assets', 'Assets'],
     ['#/attack-surface', 'Attack Surface'],
     ['#/vulnerabilities', 'Vulnerabilities'],

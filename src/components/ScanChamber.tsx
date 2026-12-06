@@ -12,7 +12,8 @@ import type { Finding, Scan, ScanJob, ScannerInfo, ScannerName, Severity } from 
 export type EngineState = 'done' | 'running' | 'queued' | 'failed' | 'cancelled' | 'not_run' | 'unavailable';
 
 export interface EngineModel {
-  scanner: ScannerName;
+  /** A scan engine, or one of the file-scanning tools VISTA reports on (YARA, ClamAV). */
+  scanner: ScannerName | 'yara' | 'clamav';
   label: string;
   job: ScanJob | null;
   state: EngineState;
@@ -20,6 +21,8 @@ export interface EngineModel {
   percent: number | null;
   findings: Finding[];
   version: string | null;
+  /** Replaces the status line, e.g. "not installed" from the tool's own health check. */
+  note?: string;
 }
 
 export function engineModels(scan: Scan | null, findings: Finding[], scanners?: ScannerInfo[]): EngineModel[] {
@@ -49,6 +52,7 @@ export const ENGINE_TONE: Record<EngineState, string> = {
 };
 
 export function engineStatusText(e: EngineModel): string {
+  if (e.note) return e.note;
   if (e.state === 'unavailable') return 'unavailable';
   if (e.state === 'not_run') return 'not run';
   if (e.state === 'queued') return 'queued';
@@ -206,7 +210,7 @@ export function ScanChamber({
         const worst = worstSeverity(t.findings);
         const color = worst ? SEVERITY_HEX[worst] : '#22d3ee';
         const x = 1150 + k * 60;
-        const y = 120 + k * 120;
+        const y = 90 + k * 150;
         const focused = t.scan.id === focusId;
         const crit = t.findings.filter((f) => f.severity === 'critical').length;
         const high = t.findings.filter((f) => f.severity === 'high').length;

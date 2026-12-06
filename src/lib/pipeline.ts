@@ -147,3 +147,66 @@ export function scanPercent(scan: Scan): number | null {
   }
   return Math.round(sum / jobs.length);
 }
+
+/* ── the nine-step strip of the approved Scanning reference ───────────── */
+
+export interface Step {
+  id: 'recon' | 'scan' | 'normalize' | 'analysis' | 'cvss' | 'prioritize' | 'remediate' | 'verify' | 'report';
+  label: string;
+  detail: string;
+  state: StageState;
+}
+
+/**
+ * Recon → Scan → Normalize → AI analysis → CVSS → Prioritize → Remediate →
+ * Verify → Report, for one or more scans of the same run. Each state comes
+ * from job records and what has happened to the scans' findings; a step that
+ * has no record yet is 'waiting'. Report stays waiting: reports are generated
+ * on demand and are not tied to a scan record.
+ */
+export function pipelineSteps(scans: Scan[], findings: Finding[] | undefined, remediations: Remediation[] | undefined): Step[] {
+  const jobs = scans.flatMap((s) => s.jobs ?? []);
+  const nmap = jobs.filter((j) => j.scanner === 'nmap');
+  const engines = jobs.filter((j) => j.scanner !== 'nmap');
+  const finished = scans.length > 0 && scans.every((s) => !['pending', 'running'].includes(s.status));
+  const ids = new Set(scans.map((s) => s.id));
+  const own = (findings ?? []).filter((f) => ids.has(f.scan_id));
+  const total = own.length;
+
+  const combine = (list: ScanJob[]): StageState => {
+    if (!list.length) return 'skipped';
+    const states = list.map((j) => jobState(j.status));
+    if (states.some((s) => s === 'active')) return 'active';
+    if (states.every((s) => s === 'done')) return 'done';
+    if (states.every((s) => s === 'waiting')) return 'waiting';
+    if (states.some((s) => s === 'failed')) return 'failed';
+    return 'partial';
+  };
+  const running = new Set(engines.filter((j) => jobState(j.status) === 'active').map((j) => j.scanner)).size;
+  const engineCount = new Set(engines.map((j) => j.scanner)).size;
+
+  const after = (state: StageState, detail: string): { state: StageState; detail: string } => (finished ? { state, detail } : { state: 'waiting', detail: 'After the scan' });
+  const scored = own.filter((f) => f.cvss_score !== null || f.ai_cvss_score !== null).length;
+  const analysed = own.filter((f) => f.has_ai_analysis).length;
+  const fIds = new Set(own.map((f) => f.id));
+  const plans = (remediations ?? []).filter((r) => fIds.has(r.finding_id) && r.status !== 'rejected');
+  const retested = own.filter((f) => ['FIXED', 'STILL_DETECTED', 'VERIFY_FAILED'].includes(f.verify_status));
+
+  return [
+    { id: 'recon', label: 'Recon', detail: nmap.length ? jobDetail(nmap[0]) : 'nmap not selected', state: combine(nmap) },
+    { id: 'scan', label: 'Scan', detail: engines.length ? `${running} of ${engineCount} engines running` : 'No engines selected', state: combine(engines) },
+    { id: 'normalize', label: 'Normalize', ...after('done', `${total} findings`) },
+    { id: 'analysis', label: 'AI analysis', ...after(total === 0 ? 'skipped' : analysed === total ? 'done' : analysed ? 'partial' : 'waiting', `${analysed} of ${total} analysed`) },
+    { id: 'cvss', label: 'CVSS', ...after(total === 0 ? 'skipped' : scored === total ? 'done' : 'partial', `${scored} of ${total} scored`) },
+    { id: 'prioritize', label: 'Prioritize', ...after(total === 0 ? 'skipped' : 'done', `${total} ranked`) },
+    { id: 'remediate', label: 'Remediate', state: plans.length ? 'partial' : 'waiting', detail: plans.length ? `${plans.length} plans` : 'No plans yet' },
+    { id: 'verify', label: 'Verify', state: retested.length ? 'partial' : 'waiting', detail: retested.length ? `${retested.length} re-tested` : 'No re-tests yet' },
+    { id: 'report', label: 'Report', state: 'waiting', detail: 'Generated on demand' },
+  ];
+}
+
+/** 1-based index of the first step that is not finished; the "Stage N of 9" readout. */
+export function currentStep(steps: Step[]): number {
+  const i = steps.findIndex((s) => s.state !== 'done' && s.state !== 'skipped');
+  return i === -1 ? steps.length : i + 1;
+}

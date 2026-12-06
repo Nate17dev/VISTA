@@ -26,6 +26,7 @@ import {
   Detail,
   EmptyState,
   ErrorState,
+  HeaderChip,
   JobStatusBadge,
   PageHeader,
   ScannerBadge,
@@ -38,36 +39,58 @@ import {
   VerifyBadge,
 } from '@/ui';
 import { LaunchScan } from './scans/LaunchScan';
+import { ScanningCenter } from './scans/ScanningView';
 
 export function ScansPage(): JSX.Element {
   const { scanId } = useParams();
   const [params, setParams] = useSearchParams();
   const launching = params.get('new') === '1';
-  const setLaunching = (on: boolean): void => setParams(on ? { new: '1' } : {}, { replace: true });
+  const view = params.get('view');
+  const set = (patch: Record<string, string | null>): void => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+  const setLaunching = (on: boolean): void => set({ new: on ? '1' : null, asset: on ? params.get('asset') : null });
 
   return (
     <>
-      {scanId ? <ScanDetail scanId={scanId} /> : <ScanCenter onLaunch={() => setLaunching(true)} />}
+      {scanId ? (
+        <ScanDetail scanId={scanId} />
+      ) : view === 'history' ? (
+        <ScanCenter onLaunch={() => setLaunching(true)} onBack={() => set({ view: null })} />
+      ) : (
+        <ScanningCenter view={view === 'radar' ? 'radar' : 'chamber'} onView={(v) => set({ view: v === 'chamber' ? null : v })} onHistory={() => set({ view: 'history' })} onLaunch={() => setLaunching(true)} />
+      )}
       <LaunchScan open={launching} onClose={() => setLaunching(false)} assetId={params.get('asset') ?? undefined} />
     </>
   );
 }
 
 // ── list ─────────────────────────────────────────────────────────────
-function ScanCenter({ onLaunch }: { onLaunch: () => void }): JSX.Element {
+/** Scan history: every scan, newest first, with the live ones on top. */
+function ScanCenter({ onLaunch, onBack }: { onLaunch: () => void; onBack: () => void }): JSX.Element {
   const scans = useScans();
   const active = useMemo(() => (scans.data ?? []).filter(isActiveScan), [scans.data]);
   return (
     <>
       <PageHeader
-        eyebrow="02 · Automated scanning"
-        title="Scan Center"
-        description="Launch scans against authorized assets and watch every scanner report in."
-        icon={<Radar className="h-5 w-5" />}
+        title="Scanning"
+        description="Scan history · every scan VISTA has run, with the live ones first"
         actions={
           <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={onLaunch}>
-            New scan
+            Launch scan
           </Button>
+        }
+        aside={
+          <>
+            <HeaderChip onClick={onBack}>Running {active.filter((s) => s.status === 'running').length}</HeaderChip>
+            <HeaderChip onClick={onBack}>Queued {active.filter((s) => s.status === 'pending').length}</HeaderChip>
+            <HeaderChip active>History</HeaderChip>
+          </>
         }
       />
       <div className="space-y-5">

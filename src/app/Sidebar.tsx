@@ -5,7 +5,7 @@ import { ChevronDown, LogOut, X } from 'lucide-react';
 import { cn, timeAgo } from '@/lib/format';
 import { IconButton, VistaMark } from '@/ui';
 import { useMediaQuery } from './useMediaQuery';
-import { isActiveScan, useAiConfig, useAssets, useCurrentFindings, useRemediations, useScans } from './data';
+import { useAiConfig, useAssets, useCurrentFindings, useRemediations, useScans } from './data';
 import { NAV, type BadgeKey } from './nav';
 import { useSession } from './session';
 
@@ -20,7 +20,7 @@ function useBadges(): Record<BadgeKey, number> {
   return useMemo(
     () => ({
       assets: assets?.length ?? 0,
-      runningScans: scans?.filter(isActiveScan).length ?? 0,
+      runningScans: scans?.filter((s) => s.status === 'running').length ?? 0,
       openFindings: findings?.filter((f) => f.verify_status !== 'FIXED').length ?? 0,
       remediations: remediations?.filter((r) => r.status !== 'rejected' && r.outcome !== 'verified').length ?? 0,
     }),
