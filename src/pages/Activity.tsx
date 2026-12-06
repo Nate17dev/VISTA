@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import { Activity as ActivityIcon, Download, Search } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
-import { CausalityGraph } from '@/components/CausalityGraph';
+import { buildChains, CausalityGraph } from '@/components/CausalityGraph';
 import { HudFrame } from '@/components/HudFrame';
 import { useActivity } from '@/app/data';
 import type { ActivityEvent, EventKind } from '@/lib/types';
@@ -47,11 +47,12 @@ function exportCsv(events: ActivityEvent[]): void {
 }
 
 export function ActivityPage(): JSX.Element {
-  const navigate = useNavigate();
   const [kind, setKind] = useState<EventKind | 'all'>('all');
   const [level, setLevel] = useState<'all' | 'warning' | 'error'>('all');
   const [query, setQuery] = useState('');
   const activity = useActivity(1000, kind === 'all' ? undefined : kind);
+  const chains = useMemo(() => buildChains(activity.data ?? []), [activity.data]);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
   const events = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -98,7 +99,7 @@ export function ActivityPage(): JSX.Element {
 
       {!activity.loading && !activity.error && (activity.data?.length ?? 0) > 0 && (
         <HudFrame className="mt-5 overflow-hidden">
-          <CausalityGraph events={activity.data ?? []} onOpen={navigate} />
+          <CausalityGraph events={activity.data ?? []} chains={chains.chains} byEvent={chains.byEvent} selectedId={selectedEventId} onSelect={setSelectedEventId} />
         </HudFrame>
       )}
 

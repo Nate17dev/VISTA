@@ -89,7 +89,7 @@ function AiProvider(): JSX.Element {
   // a fetch error), since those are exactly the states it needs to show.
   const orbit = (
     <HudFrame designation="Service orbit" className="p-5">
-      <ServiceOrbit scanners={scanners.data?.scanners ?? []} backendState={backend.state} aiConfig={config.data ?? null} dataMode={mode} />
+      <ServiceOrbit scanners={scanners.data?.scanners ?? []} ops={null} backendState={backend.state} databaseOk={null} desktop={bridge() !== null} aiConfig={config.data ?? null} aiTestOk={null} dataMode={mode} />
     </HudFrame>
   );
 

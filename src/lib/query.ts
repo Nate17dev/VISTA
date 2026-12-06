@@ -59,6 +59,8 @@ export interface QueryResult<T> {
   loading: boolean;
   /** True during any request, including background refreshes. */
   fetching: boolean;
+  /** When the data or error last arrived (ms since epoch); 0 before the first response. */
+  updatedAt: number;
   refresh: () => Promise<void>;
 }
 
@@ -107,6 +109,8 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>, optio
     error: snapshot.data === undefined ? snapshot.error : null,
     loading: key !== null && snapshot.data === undefined && !snapshot.error,
     fetching: snapshot.loading,
+    /** When the data or error last arrived (ms since epoch), 0 before the first response. */
+    updatedAt: snapshot.updatedAt,
     refresh,
   };
 }

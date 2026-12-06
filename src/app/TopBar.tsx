@@ -1,98 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Bell, CheckCircle2, Info, Menu, Radar, Search, Sparkles } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, Info, Menu, Search } from 'lucide-react';
 import { eventLink } from '@/components/ActivityTimeline';
-import { StatusIndicator } from '@/components/StatusIndicator';
 import { cn, timeAgo } from '@/lib/format';
 import type { ActivityEvent } from '@/lib/types';
 import { IconButton } from '@/ui';
-import { isActiveScan, useActivity, useScans } from './data';
-import { navItemFor } from './nav';
-import { useSession } from './session';
+import { useActivity } from './data';
+import { navGroupFor, navItemFor } from './nav';
 
 export function TopBar({
   onOpenPalette,
-  onToggleAssistant,
   onOpenNav,
+  slotRef,
 }: {
   onOpenPalette: () => void;
-  onToggleAssistant: () => void;
   onOpenNav: () => void;
+  /** Receives the element where the current page's actions render. */
+  slotRef: (el: HTMLDivElement | null) => void;
 }): JSX.Element {
   const { pathname } = useLocation();
-  const { prefs } = useSession();
   const item = navItemFor(pathname);
+  const group = navGroupFor(pathname);
 
   return (
-    <header className="relative z-topbar flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/60 px-3 backdrop-blur-xl sm:px-5">
+    <header className="relative z-topbar flex h-[60px] shrink-0 items-center gap-3 px-3 sm:px-5">
       <IconButton label="Open navigation" onClick={onOpenNav} className="lg:hidden">
         <Menu className="h-4 w-4" />
       </IconButton>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-semibold text-ink">{item?.label ?? 'VISTA'}</p>
-        {item && <p className="hidden truncate text-2xs text-ink-faint sm:block">{item.description}</p>}
-      </div>
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-[11.5px]">
+        {group && <span className="text-ink-muted">{group.label} / </span>}
+        <span className="text-ink">{item?.label ?? 'VISTA'}</span>
+      </nav>
 
       <button
         onClick={onOpenPalette}
         aria-label="Search (Ctrl+K)"
-        className="hidden h-8 w-60 items-center gap-2 rounded-lg border border-line-strong bg-panel/70 px-2.5 text-xs text-ink-faint transition-colors hover:border-accent/30 hover:text-ink-muted md:flex"
+        className="mr-[1px] hidden h-[30px] w-[316px] items-center gap-[8px] rounded-[6px] border border-line-strong bg-panel/60 pl-[11px] pr-[9px] text-[11px] text-ink-faint transition-colors hover:border-accent/30 hover:text-ink-muted md:flex"
       >
-        <Search className="h-3.5 w-3.5" />
-        <span className="flex-1 truncate whitespace-nowrap text-left">Search findings, scans, assets…</span>
-        <kbd className="rounded border border-line-strong bg-raised px-1.5 font-mono text-2xs">Ctrl K</kbd>
+        <Search className="h-[12px] w-[12px]" />
+        <span className="flex-1 truncate whitespace-nowrap text-left">Search assets, CVEs, scans, reports...</span>
+        <kbd className="rounded-[3px] border border-line-strong bg-raised px-[5px] font-sans text-[9.5px] leading-[14px]">Ctrl K</kbd>
       </button>
       <IconButton label="Search (Ctrl+K)" onClick={onOpenPalette} className="md:hidden">
         <Search className="h-4 w-4" />
       </IconButton>
 
-      <RunningScans />
-      <BackendPill />
       <Notifications />
-      {prefs.assistant && (
-        <IconButton label="AI analyst (Ctrl+J)" onClick={onToggleAssistant}>
-          <Sparkles className="h-4 w-4 text-ai" />
-        </IconButton>
-      )}
+      <div ref={slotRef} className="flex items-center gap-3" />
     </header>
-  );
-}
-
-function RunningScans(): JSX.Element | null {
-  const navigate = useNavigate();
-  const running = useScans().data?.filter(isActiveScan) ?? [];
-  if (running.length === 0) return null;
-  const first = running[0];
-  const job = first.jobs?.find((j) => j.status === 'running' || j.status === 'initializing');
-  return (
-    <button
-      onClick={() => navigate(running.length === 1 ? `/scans/${first.id}` : '/scans')}
-      className="relative hidden h-8 items-center gap-2 overflow-hidden rounded-lg border border-accent/30 bg-accent/10 px-2.5 text-xs font-medium text-accent-soft lg:flex"
-    >
-      <span className="absolute inset-y-0 left-0 w-1/3 animate-scanline bg-gradient-to-r from-transparent via-accent/20 to-transparent" aria-hidden />
-      <Radar className="relative h-3.5 w-3.5" />
-      <span className="relative max-w-[220px] truncate">
-        {running.length === 1 ? `Scanning ${first.target}${job ? ` · ${job.scanner}` : ''}` : `${running.length} scans running`}
-      </span>
-    </button>
-  );
-}
-
-function BackendPill(): JSX.Element {
-  const { backend, mode } = useSession();
-  const view =
-    mode === 'demo'
-      ? { tone: 'warn' as const, text: 'Sample data', live: false }
-      : mode === 'offline'
-        ? { tone: 'bad' as const, text: 'Offline', live: false }
-        : backend.state === 'ready'
-          ? { tone: 'ok' as const, text: 'Online', live: false }
-          : { tone: 'accent' as const, text: 'Starting', live: true };
-  return (
-    <div className="hidden h-8 items-center rounded-lg border border-line-strong bg-panel/70 px-2.5 sm:flex" title={backend.detail ?? `Backend ${view.text.toLowerCase()}`}>
-      <StatusIndicator tone={view.tone} label={view.text} live={view.live} />
-    </div>
   );
 }
 
@@ -154,13 +110,15 @@ function Notifications(): JSX.Element {
 
   return (
     <div ref={ref} className="relative">
-      <IconButton label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onClick={toggle} active={open} aria-expanded={open}>
-        <Bell className="h-4 w-4" />
-        {unread > 0 && (
-          <span className="absolute right-1 top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-canvas">
-            {unread > 9 ? '9+' : unread}
-          </span>
-        )}
+      <IconButton
+        label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        onClick={toggle}
+        active={open}
+        aria-expanded={open}
+        className="relative h-[30px] w-[30px] rounded-[6px] border border-line-strong bg-panel/60"
+      >
+        <Bell className="h-[13px] w-[13px]" />
+        {unread > 0 && <span className="absolute right-[7px] top-[6px] h-[5px] w-[5px] rounded-full bg-sev-critical" aria-hidden />}
       </IconButton>
       <AnimatePresence>
         {open && (

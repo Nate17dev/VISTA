@@ -16,22 +16,28 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
 
 /** Hex values for charts (must match tailwind.config.cjs sev.*). */
 export const SEVERITY_HEX: Record<Severity, string> = {
-  critical: '#ff4d6a',
-  high: '#f5a524',
-  medium: '#e6cf4a',
-  low: '#5ea2ff',
+  critical: '#f0506e',
+  high: '#f08a3c',
+  medium: '#e6c040',
+  low: '#3d8bfd',
   info: '#8a94a6',
   unclassified: '#a99f8c',
 };
 
-export const ACCENT_HEX = '#f0682a';
-export const AI_HEX = '#9d8cf0';
+export const ACCENT_HEX = '#22d3ee';
+export const AI_HEX = '#8b7bff';
 
 export const SCANNER_LABEL: Record<ScannerName, string> = {
   nmap: 'nmap',
   nuclei: 'Nuclei',
   nikto: 'Nikto',
   zap: 'OWASP ZAP',
+};
+
+/** 0 = most severe; follows SEVERITIES. */
+export const severityRank = (s: Severity): number => {
+  const i = SEVERITIES.indexOf(s);
+  return i === -1 ? SEVERITIES.length : i;
 };
 
 export const emptyCounts = (): Record<Severity, number> => ({ critical: 0, high: 0, medium: 0, low: 0, info: 0, unclassified: 0 });

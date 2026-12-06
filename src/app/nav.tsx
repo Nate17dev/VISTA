@@ -1,6 +1,6 @@
-import { Activity, BrainCircuit, Bug, Cpu, FileSearch, FileText, Gauge, Grid3x3, Network, Radar, Server, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, Cpu, Database, FileSearch, FileText, Gauge, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
 
-export type BadgeKey = 'runningScans' | 'p1' | 'awaitingApproval';
+export type BadgeKey = 'assets' | 'runningScans' | 'openFindings' | 'remediations';
 
 export interface NavItem {
   to: string;
@@ -12,53 +12,79 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string;
+  /** The pipeline step number shown beside the group label. */
+  step?: string;
   items: NavItem[];
 }
 
-/** Grouped by the pipeline: scan → understand → prioritize → remediate → verify. */
+/** Grouped by the pipeline: discover → scan → analyze → remediate → report. */
 export const NAV: NavGroup[] = [
   {
-    label: 'Command',
+    label: 'Overview',
     items: [{ to: '/dashboard', label: 'Dashboard', icon: Gauge, description: 'Security posture and pipeline status' }],
   },
   {
-    label: 'Scan',
+    label: 'Discover',
+    step: '01',
     items: [
-      { to: '/scans', label: 'Scans', icon: Radar, description: 'Launch scans and watch them run', badge: 'runningScans' },
-      { to: '/recon', label: 'Reconnaissance', icon: Grid3x3, description: 'Sweep authorized ranges for live hosts' },
-      { to: '/assets', label: 'Assets', icon: Server, description: 'Authorized targets' },
-      { to: '/attack-surface', label: 'Attack Surface', icon: Network, description: 'Hosts, ports, services and exposure paths' },
+      { to: '/recon', label: 'Reconnaissance', icon: ScatterChart, description: 'Sweep authorized ranges for live hosts' },
+      { to: '/assets', label: 'Assets', icon: Database, description: 'Authorized targets', badge: 'assets' },
+      { to: '/attack-surface', label: 'Attack Surface', icon: Share2, description: 'Hosts, ports, services and exposure paths' },
     ],
   },
   {
-    label: 'Understand',
+    label: 'Scan',
+    step: '02',
+    items: [{ to: '/scans', label: 'Scanning', icon: Activity, description: 'Launch scans and watch them run', badge: 'runningScans' }],
+  },
+  {
+    label: 'Analyze',
+    step: '03',
     items: [
-      { to: '/vulnerabilities', label: 'Vulnerabilities', icon: Bug, description: 'Every finding, ranked by priority', badge: 'p1' },
-      { to: '/analyst', label: 'AI Analyst', icon: BrainCircuit, description: 'NVIDIA NIM analysis and briefings' },
-      { to: '/pdf-scanner', label: 'PDF Scanner', icon: FileSearch, description: 'Static analysis of untrusted PDF files' },
+      { to: '/vulnerabilities', label: 'Vulnerabilities', icon: Lock, description: 'Every finding, ranked by priority', badge: 'openFindings' },
+      { to: '/analyst', label: 'AI Analysis', icon: Orbit, description: 'NVIDIA NIM analysis and briefings' },
     ],
   },
   {
     label: 'Remediate',
-    items: [{ to: '/remediation', label: 'Remediation', icon: Wrench, description: 'Plans, approvals and verification', badge: 'awaitingApproval' }],
+    step: '04',
+    items: [{ to: '/remediation', label: 'Remediation', icon: Wrench, description: 'Plans, approvals and verification', badge: 'remediations' }],
   },
   {
-    label: 'Evidence',
+    label: 'Report',
+    step: '05',
     items: [
       { to: '/reports', label: 'Reports', icon: FileText, description: 'PDF, JSON and CSV reports' },
-      { to: '/activity', label: 'Activity', icon: Activity, description: 'Audit timeline' },
+      { to: '/activity', label: 'Activity', icon: Clock, description: 'Audit timeline' },
     ],
   },
   {
     label: 'System',
     items: [
-      { to: '/tools', label: 'Tools', icon: Cpu, description: 'Scanner engines and diagnostics' },
       { to: '/settings', label: 'Settings', icon: SlidersHorizontal, description: 'AI provider, scanners, security' },
     ],
   },
 ];
 
-export const NAV_ITEMS: NavItem[] = NAV.flatMap((g) => g.items);
+/**
+ * Pages that keep their routes but are not in the sidebar (the approved
+ * references don't show them). They are reachable from the command palette
+ * (Ctrl K) and from Settings → Scanners. `group` places them in the breadcrumb.
+ */
+export const EXTRA_NAV: (NavItem & { group: string })[] = [
+  { to: '/pdf-scanner', label: 'PDF Scanner', icon: FileSearch, description: 'Static analysis of untrusted PDF files', group: 'Analyze' },
+  { to: '/tools', label: 'Tools', icon: Cpu, description: 'Scanner engines and diagnostics', group: 'System' },
+];
 
-export const navItemFor = (pathname: string): NavItem | undefined =>
-  NAV_ITEMS.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
+/** Every page: the sidebar's and the extra ones, for search and breadcrumbs. */
+export const NAV_ITEMS: NavItem[] = [...NAV.flatMap((g) => g.items), ...EXTRA_NAV];
+
+const at = (pathname: string, i: NavItem): boolean => pathname === i.to || pathname.startsWith(`${i.to}/`);
+
+export const navItemFor = (pathname: string): NavItem | undefined => NAV_ITEMS.find((i) => at(pathname, i));
+
+export const navGroupFor = (pathname: string): NavGroup | undefined => {
+  const extra = EXTRA_NAV.find((i) => at(pathname, i));
+  if (extra) return NAV.find((g) => g.label === extra.group);
+  return NAV.find((g) => g.items.some((i) => at(pathname, i)));
+};

@@ -16,10 +16,10 @@
   body {
     @apply bg-canvas font-sans text-[13.5px] text-ink antialiased;
     font-feature-settings: 'ss01', 'cv11';
-    /* A warm vignette from the top right, a cool counterweight below. */
+    /* A faint cool glow from the top: the screens read as deep navy, not flat black. */
     background-image:
-      radial-gradient(1100px 560px at 88% -12%, rgb(240 104 42 / 0.07), transparent 62%),
-      radial-gradient(900px 520px at -12% 112%, rgb(157 140 240 / 0.035), transparent 60%);
+      radial-gradient(1200px 600px at 70% -20%, rgb(47 116 245 / 0.06), transparent 62%),
+      radial-gradient(900px 520px at -12% 112%, rgb(34 211 238 / 0.03), transparent 60%);
     background-attachment: fixed;
   }
 
@@ -45,7 +45,7 @@
   }
 
   ::selection {
-    background: rgb(240 104 42 / 0.32);
+    background: rgb(34 211 238 / 0.32);
   }
 
   :focus-visible {
@@ -61,8 +61,35 @@
 @layer components {
   /* Glass panel: translucent fill, hairline border, a lit top edge. */
   .card {
-    @apply rounded-xl border border-line bg-panel/75 shadow-card backdrop-blur-md;
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 120px);
+    @apply rounded-[10px] border border-line-panel bg-panel/90 shadow-card backdrop-blur-md;
+    background-image: linear-gradient(180deg, rgb(148 180 230 / 0.025), transparent 120px);
+  }
+
+  /* Panel title: an uppercase micro-label, then one muted line explaining the encoding. */
+  .panel-title {
+    @apply text-[9.5px] font-medium uppercase leading-[13px] tracking-[0.14em] text-ink-muted;
+  }
+
+  .panel-sub {
+    @apply text-[11px] leading-[15px] text-ink-muted;
+  }
+
+  /* Table header cells: uppercase micro-labels. */
+  .th {
+    @apply text-[9px] font-medium uppercase tracking-[0.12em] text-ink-faint;
+  }
+
+  /* The faint starfield behind the reference's hero visualizations. */
+  .starfield {
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, rgb(148 180 230 / 0.35), transparent 60%),
+      radial-gradient(1px 1px at 68% 12%, rgb(148 180 230 / 0.25), transparent 60%),
+      radial-gradient(1px 1px at 84% 62%, rgb(148 180 230 / 0.3), transparent 60%),
+      radial-gradient(1px 1px at 32% 78%, rgb(148 180 230 / 0.25), transparent 60%),
+      radial-gradient(1px 1px at 52% 44%, rgb(148 180 230 / 0.2), transparent 60%),
+      radial-gradient(1px 1px at 92% 88%, rgb(148 180 230 / 0.25), transparent 60%),
+      radial-gradient(1px 1px at 6% 66%, rgb(148 180 230 / 0.3), transparent 60%);
+    background-size: 420px 300px;
   }
 
   .label {
@@ -95,7 +122,7 @@
     width: 220%;
     height: 220%;
     margin: -110% 0 0 -110%;
-    background: conic-gradient(from 0deg, transparent 0deg, rgb(240 104 42 / 0.1) 16deg, transparent 54deg, transparent 360deg);
+    background: conic-gradient(from 0deg, transparent 0deg, rgb(34 211 238 / 0.1) 16deg, transparent 54deg, transparent 360deg);
     animation: radar-sweep-spin 7s linear infinite;
     pointer-events: none;
   }

@@ -1,10 +1,10 @@
 import { Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { UNSAFE_LocationContext as LocationContext, useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
-import { Database, PlugZap } from 'lucide-react';
+import { PlugZap } from 'lucide-react';
 import { invalidate } from '@/lib/query';
 import type { Finding, Scan } from '@/lib/types';
-import { Button, ErrorBoundary, SkeletonRows, useToast } from '@/ui';
+import { Button, ErrorBoundary, SkeletonRows, TopBarSlotContext, useToast } from '@/ui';
 import { Assistant } from './Assistant';
 import { CommandPalette } from './CommandPalette';
 import { isActiveScan, useFindings, useScans } from './data';
@@ -33,6 +33,7 @@ export function Shell(): JSX.Element {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const section = pathname.split('/')[1] ?? '';
   const closeNav = useCallback(() => setNavOpen(false), []);
 
@@ -64,13 +65,14 @@ export function Shell(): JSX.Element {
       </a>
       <Sidebar mobileOpen={navOpen} onMobileClose={closeNav} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onOpenPalette={() => setPaletteOpen(true)} onToggleAssistant={() => setAssistantOpen((o) => !o)} onOpenNav={() => setNavOpen(true)} />
+        <TopBar onOpenPalette={() => setPaletteOpen(true)} onOpenNav={() => setNavOpen(true)} slotRef={setSlot} />
         <ModeBanner />
+        <TopBarSlotContext.Provider value={slot}>
         <main className="relative min-h-0 flex-1 overflow-y-auto outline-none" id="main" tabIndex={-1}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={section}
-              className="mx-auto w-full max-w-[1480px] px-4 pb-28 pt-5 sm:px-6 sm:pt-6 lg:px-8"
+              className="mx-auto w-full max-w-[1760px] px-4 pb-[15px] pt-0 sm:px-5"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -84,6 +86,7 @@ export function Shell(): JSX.Element {
             </motion.div>
           </AnimatePresence>
         </main>
+        </TopBarSlotContext.Provider>
       </div>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       {prefs.assistant && <Assistant open={assistantOpen} onOpenChange={setAssistantOpen} />}
@@ -91,21 +94,14 @@ export function Shell(): JSX.Element {
   );
 }
 
-/** Offline and sample-data states are always visible, never implied. */
+/**
+ * The offline state is always visible, never implied. The demo workspace is
+ * labelled by the amber workspace selector in the sidebar and by the
+ * "illustrative demo workspace · not live data" line on every visualization,
+ * as the approved references draw it - not by a banner.
+ */
 function ModeBanner(): JSX.Element | null {
-  const { mode, backend, openDemo, closeDemo } = useSession();
-  if (mode === 'demo') {
-    return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/20 bg-warn/[0.06] px-5 py-2 text-xs text-warn" role="status">
-        <Database className="h-3.5 w-3.5 shrink-0" />
-        <span className="font-mono uppercase tracking-[0.14em]">Sample workspace</span>
-        <span className="min-w-0 flex-1 text-ink-muted">Every figure here is sample data. Scanning, verification, reports and AI need the backend.</span>
-        <Button size="sm" variant="ghost" onClick={closeDemo}>
-          Leave sample workspace
-        </Button>
-      </div>
-    );
-  }
+  const { mode, backend, openDemo } = useSession();
   if (mode === 'offline') {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-bad/20 bg-bad/[0.05] px-5 py-2 text-xs" role="alert">
@@ -115,7 +111,7 @@ function ModeBanner(): JSX.Element | null {
           {backend.detail ?? 'The VISTA backend is not running.'} No data is shown.
         </span>
         <Button size="sm" variant="ghost" onClick={openDemo}>
-          Open sample workspace
+          Open demo workspace
         </Button>
       </div>
     );

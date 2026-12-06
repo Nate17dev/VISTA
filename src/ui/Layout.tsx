@@ -3,38 +3,57 @@ import { motion } from 'framer-motion';
 import { Check, Copy } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { Skeleton } from './Feedback';
+import { TopBarActions } from './TopBarSlot';
 
+/**
+ * Page title and one-line subtitle. `actions` render in the top bar beside
+ * search (as in the reference design); `aside` holds the small chips on the
+ * right of the title row.
+ */
 export function PageHeader({
   title,
   description,
-  icon,
   actions,
-  eyebrow,
+  aside,
 }: {
   title: ReactNode;
   description?: ReactNode;
+  /** Kept for callers; the reference design shows no icon tile or eyebrow. */
   icon?: ReactNode;
   actions?: ReactNode;
-  /** A short mono label above the title, e.g. the pipeline stage. */
   eyebrow?: ReactNode;
+  aside?: ReactNode;
 }): JSX.Element {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-4">
-        {icon && (
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-accent">
-            <span className="absolute inset-0 rounded-xl shadow-glow opacity-60" aria-hidden />
-            {icon}
-          </div>
-        )}
-        <div className="min-w-0">
-          {eyebrow && <p className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-accent/80">{eyebrow}</p>}
-          <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
-          {description && <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">{description}</p>}
-        </div>
+    <header className="mb-[12px] flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="font-display text-[20px] font-semibold leading-[20px] tracking-[-0.005em] text-ink">{title}</h1>
+        {description && <p className="mt-[4px] text-[11px] leading-[16px] text-ink-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {aside && <div className="mb-[1px] flex flex-wrap items-center gap-[6px]">{aside}</div>}
+      {actions && (
+        <TopBarActions>
+          <div className="flex items-center gap-2">{actions}</div>
+        </TopBarActions>
+      )}
     </header>
+  );
+}
+
+/** A small outlined chip beside a page title: `active` is the cyan selected state. */
+export function HeaderChip({ active, children, onClick, title }: { active?: boolean; children: ReactNode; onClick?: () => void; title?: string }): JSX.Element {
+  const className = cn(
+    'inline-flex h-[21px] items-center gap-1.5 rounded-[4px] border px-[8px] text-[10.5px] transition-colors',
+    active ? 'border-accent/60 bg-accent/[0.08] text-accent' : 'border-line-strong bg-panel/60 text-ink-muted hover:text-ink',
+  );
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-pressed={active} className={className} title={title}>
+      {children}
+    </button>
+  ) : (
+    <span className={className} title={title}>
+      {children}
+    </span>
   );
 }
 

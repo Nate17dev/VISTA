@@ -6,17 +6,16 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ai';
 type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
-  primary:
-    'bg-accent text-canvas font-semibold hover:bg-accent-soft shadow-[0_0_0_1px_rgb(255_255_255/0.08)_inset,0_8px_24px_-10px_rgb(240_104_42/0.7)]',
-  secondary: 'border border-line-strong bg-raised text-ink hover:border-accent/40 hover:bg-elevated',
+  primary: 'bg-primary text-white hover:bg-primary-soft shadow-glow-primary',
+  secondary: 'border border-line-strong bg-panel/60 text-ink hover:border-accent/40 hover:bg-raised',
   ghost: 'text-ink-muted hover:bg-raised hover:text-ink',
   danger: 'border border-bad/40 bg-bad/10 text-bad hover:bg-bad/20',
   ai: 'border border-ai/40 bg-ai/10 text-ai-soft hover:bg-ai/20 hover:shadow-glow-ai',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 gap-1.5 px-3 text-xs',
-  md: 'h-9 gap-2 px-4 text-[13px]',
+  sm: 'h-[26px] gap-1.5 px-2.5 text-[11px]',
+  md: 'h-[30px] gap-1.5 px-3 text-[12px]',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-medium transition-all duration-150',
+        'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-[6px] font-medium transition-all duration-150',
         'active:translate-y-px active:scale-[0.985] disabled:pointer-events-none disabled:opacity-45',
         VARIANTS[variant],
         SIZES[size],

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Plus, Radar, Search, Server, ShieldCheck, ShieldOff } from 'lucide-react';
-import { AssetSkyline } from '@/components/AssetSkyline';
+import { AssetCity } from '@/components/AssetCity';
+import { useAssetModels } from '@/components/AssetSkyline';
 import { HudFrame } from '@/components/HudFrame';
 import { SeverityStrip } from '@/components/SeverityStrip';
 import { StatusIndicator } from '@/components/StatusIndicator';
@@ -38,6 +39,7 @@ export function AssetsPage(): JSX.Element {
   const [query, setQuery] = useState('');
   const [env, setEnv] = useState<Environment | 'all'>('all');
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const models = useAssetModels(assets.data, findings.data, scans.data);
 
   const lastScan = useMemo(() => {
     const map = new Map<string, Scan>();
@@ -77,7 +79,7 @@ export function AssetsPage(): JSX.Element {
 
       {!assets.loading && !assets.error && (assets.data?.length ?? 0) > 0 && (
         <HudFrame designation="Skyline" className="mt-5 overflow-hidden p-5">
-          <AssetSkyline assets={assets.data ?? []} findings={findings.data ?? []} selectedId={selectedAssetId} onSelect={setSelectedAssetId} />
+          <AssetCity models={models} selectedId={selectedAssetId} onSelect={setSelectedAssetId} />
         </HudFrame>
       )}
 
@@ -334,7 +336,7 @@ function RegisterAsset({ open, onClose }: { open: boolean; onClose: () => void }
           )}
         </Field>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
-          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-[#f0682a]" />
+          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
           <span className="text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">I have written authorization to test this host.</span> The reference and approver are stored with every scan of it.
           </span>

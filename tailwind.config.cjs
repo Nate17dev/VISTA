@@ -5,45 +5,53 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Surfaces, darkest to lightest: a warm-neutral charcoal family.
-        canvas: '#09090a',
-        panel: '#101012',
-        raised: '#16161a',
-        elevated: '#1d1d22',
+        // Surfaces, darkest to lightest: a deep navy family.
+        // Values from design/VISTA_UI_SPEC.md §0 (panel language).
+        canvas: '#060912',
+        sidebar: '#070c15',
+        panel: '#0b1424',
+        raised: '#111826',
+        elevated: '#172032',
         line: {
-          DEFAULT: 'rgb(255 255 255 / 0.07)',
-          strong: 'rgb(255 255 255 / 0.12)',
+          DEFAULT: 'rgb(120 150 200 / 0.10)',
+          panel: 'rgb(120 150 200 / 0.14)',
+          strong: 'rgb(120 150 200 / 0.18)',
         },
         ink: {
-          DEFAULT: '#ededef',
-          muted: '#a8a8b2',
+          DEFAULT: '#e6edf7',
+          muted: '#9aa7bb',
           // 4.6:1 on canvas - still readable at 11px.
-          faint: '#7d7d88',
+          faint: '#6b7a90',
         },
-        // The one accent: security orange. Interactive chrome and live state.
+        // The HUD accent: cyan. Active navigation, highlights and live state.
         accent: {
-          DEFAULT: '#f0682a',
-          soft: '#ff9361',
-          deep: '#a8441a',
+          DEFAULT: '#22d3ee',
+          soft: '#67e8f9',
+          deep: '#0e7490',
+        },
+        // Primary actions: blue.
+        primary: {
+          DEFAULT: '#2f6fed',
+          soft: '#4a85f5',
         },
         // AI-generated content carries its own hue so it is never mistaken
         // for scanner evidence. Functional, not decorative.
         ai: {
-          DEFAULT: '#9d8cf0',
-          soft: '#c4b9f8',
+          DEFAULT: '#8b7bff',
+          soft: '#b4a8fb',
         },
-        // Severity: conventional order, tuned so "high" is amber, not the accent.
+        // Severity: conventional order.
         sev: {
-          critical: '#ff4d6a',
-          high: '#f5a524',
-          medium: '#e6cf4a',
-          low: '#5ea2ff',
-          info: '#8a94a6',
-          unclassified: '#a99f8c',
+          critical: '#f0506e',
+          high: '#f08a3c',
+          medium: '#e6c040',
+          low: '#3d8bfd',
+          info: '#7d8aa0',
+          unclassified: '#9aa0ac',
         },
-        ok: '#3ecf8e',
-        warn: '#f5c451',
-        bad: '#ff5c5c',
+        ok: '#2ecc8f',
+        warn: '#f5b942',
+        bad: '#f0506e',
       },
       fontFamily: {
         sans: ['"Geist Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', 'system-ui', 'sans-serif'],
@@ -60,9 +68,10 @@ module.exports = {
         // Shadows tinted with the canvas hue; one light source from above.
         card: '0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -24px rgb(0 0 0 / 0.9)',
         pop: '0 28px 70px -28px rgb(0 0 0 / 0.95), 0 0 0 1px rgb(255 255 255 / 0.1)',
-        glow: '0 0 0 1px rgb(240 104 42 / 0.35), 0 0 26px -8px rgb(240 104 42 / 0.5)',
-        'glow-ai': '0 0 0 1px rgb(157 140 240 / 0.35), 0 0 24px -8px rgb(157 140 240 / 0.45)',
-        'inset-accent': 'inset 2px 0 0 0 #f0682a',
+        glow: '0 0 0 1px rgb(34 211 238 / 0.35), 0 0 26px -8px rgb(34 211 238 / 0.5)',
+        'glow-ai': '0 0 0 1px rgb(139 124 246 / 0.35), 0 0 24px -8px rgb(139 124 246 / 0.45)',
+        'glow-primary': '0 0 0 1px rgb(255 255 255 / 0.08) inset, 0 6px 20px -8px rgb(47 111 237 / 0.8)',
+        'inset-accent': 'inset 2px 0 0 0 #22d3ee',
       },
       zIndex: {
         sidebar: '30',

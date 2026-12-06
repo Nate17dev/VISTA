@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, CircleDashed, Grid3x3, Loader2, MinusCircle, Plus, Radar, ShieldCheck, Square, XCircle } from 'lucide-react';
-import { AddressSpaceMap } from '@/components/AddressSpaceMap';
-import { HudFrame } from '@/components/HudFrame';
+import { AddressSpaceMap, type BlockScope } from '@/components/AddressSpaceMap';
 import { useAssets, useReconRange, useReconRanges } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
@@ -10,7 +9,7 @@ import { cn, plural, timeAgo } from '@/lib/format';
 import { invalidate } from '@/lib/query';
 import { assetFor, isDbPort, isWebPort, layoutBlocks, serviceSummary, type Block } from '@/lib/recon';
 import type { Asset, Environment, ReconHost, ReconRange, ReconSweep, SweepStage } from '@/lib/types';
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Segmented, Select, SkeletonRows, Toggle, useToast } from '@/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, HeaderChip, Input, Modal, PageHeader, Segmented, Select, SkeletonRows, Toggle, useToast } from '@/ui';
 
 const STAGE_LABEL: Record<SweepStage['name'], { title: string; flag: string }> = {
   discovery: { title: 'Host discovery', flag: 'nmap -sn' },
@@ -19,9 +18,30 @@ const STAGE_LABEL: Record<SweepStage['name'], { title: string; flag: string }> =
   os: { title: 'OS fingerprint', flag: 'nmap -O' },
 };
 
-type HostFilter = 'all' | 'web' | 'database' | 'unregistered';
+type HostFilter = 'all' | 'web' | 'database' | 'unverified';
+
+const isAuthorized = (h: ReconHost, assets: Asset[] | undefined): boolean => Boolean(assetFor(h, assets)?.authorized);
+
+function exportHosts(hosts: ReconHost[], assets: Asset[] | undefined, cidr: string): void {
+  const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    ['address', 'hostname', 'os_guess', 'open_ports', 'services', 'status', 'seen_at'].join(','),
+    ...hosts.map((h) =>
+      [h.address, h.hostname, h.os_name, h.ports.map((p) => `${p.port}/${p.protocol}`).join(' '), serviceSummary(h), isAuthorized(h, assets) ? 'authorized' : 'unverified', h.seen_at]
+        .map(esc)
+        .join(','),
+    ),
+  ];
+  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `vista-hosts-${cidr.replace(/[/.]/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function ReconPage(): JSX.Element {
+  const { mode } = useSession();
   const ranges = useReconRanges();
   const assets = useAssets();
   const [rangeId, setRangeId] = useState<string | null>(null);
@@ -49,42 +69,63 @@ export function ReconPage(): JSX.Element {
     setSelectedBlock(busiest?.cidr ?? null);
   }, [layout, selectedBlock]);
 
+  const scopeOf = (b: Block): BlockScope | null => (b.hosts.length ? (b.hosts.every((h) => isAuthorized(h, assets.data)) ? 'authorized' : 'unverified') : null);
   const block = layout?.blocks.find((b) => b.cidr === selectedBlock) ?? null;
   const hosts = view.data?.hosts ?? [];
   const services = new Set(hosts.flatMap((h) => h.ports.map((p) => p.service).filter(Boolean))).size;
   const openPorts = hosts.reduce((n, h) => n + h.ports.length, 0);
-  const unregistered = hosts.filter((h) => !assetFor(h, assets.data)?.authorized);
+  const unverified = hosts.filter((h) => !isAuthorized(h, assets.data));
   const shown = hosts.filter((h) =>
-    filter === 'all' ? true : filter === 'web' ? h.ports.some(isWebPort) : filter === 'database' ? h.ports.some(isDbPort) : !assetFor(h, assets.data)?.authorized,
+    filter === 'all' ? true : filter === 'web' ? h.ports.some(isWebPort) : filter === 'database' ? h.ports.some(isDbPort) : !isAuthorized(h, assets.data),
   );
+  const sweepStart = layout && latest ? layout.blocks.find((b) => latest.cidr.startsWith(b.cidr.split('/')[0]))?.index ?? null : null;
+
+  const startSweep = (cidr: string): void => {
+    if (!range) return setAdding(true);
+    if (range.authorized) setSweeping({ range, cidr });
+    else setAuthorizing(range);
+  };
+
+  const subtitle = latest
+    ? `Host & service discovery · ${latest.cidr} ${latest.status === 'running' || latest.status === 'queued' ? 'sweep running' : `${latest.status.replace('_', ' ')} ${timeAgo(latest.finished_at ?? latest.started_at)}`}${mode === 'demo' ? ' · illustrative demo workspace' : ''}`
+    : 'Host & service discovery across an authorized address range · every block and host comes from a real nmap sweep';
 
   return (
     <>
       <PageHeader
-        eyebrow="01 · Discover · reconnaissance"
         title="Reconnaissance"
-        description={
-          latest
-            ? `Host and service discovery · last sweep of ${latest.cidr} ${latest.status === 'running' || latest.status === 'queued' ? 'is running' : `${latest.status} ${timeAgo(latest.finished_at ?? latest.started_at)}`}`
-            : 'Host and service discovery across an authorized address range. Every block and host shown comes from a real nmap sweep.'
-        }
-        icon={<Grid3x3 className="h-5 w-5" />}
+        description={subtitle}
         actions={
           <>
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>
-              Add range
+            <Button disabled={!hosts.length} onClick={() => range && exportHosts(shown, assets.data, range.cidr)}>
+              Export hosts
             </Button>
-            {range && (
-              <Button
-                variant="primary"
-                icon={<Radar className="h-4 w-4" />}
-                disabled={Boolean(active)}
-                onClick={() => (range.authorized ? setSweeping({ range, cidr: range.cidr }) : setAuthorizing(range))}
-              >
-                {range.authorized ? 'Sweep range' : 'Authorize range'}
-              </Button>
-            )}
+            <Button variant="primary" disabled={Boolean(active)} onClick={() => startSweep(range?.cidr ?? '')}>
+              New reconnaissance
+            </Button>
           </>
+        }
+        aside={
+          ranges.data?.length ? (
+            <>
+              <HeaderChip active>{plural(ranges.data.length, 'range')}</HeaderChip>
+              {ranges.data.map((r) => (
+                <HeaderChip
+                  key={r.id}
+                  active={false}
+                  onClick={() => {
+                    setRangeId(r.id);
+                    setSelectedBlock(null);
+                  }}
+                  title={r.label}
+                >
+                  <span className={cn('font-mono', r.id === rangeId ? 'text-ink' : '')}>{r.cidr}</span>
+                  {!r.authorized && <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-label="not authorized" />}
+                </HeaderChip>
+              ))}
+              <HeaderChip onClick={() => setAdding(true)}>+ add range</HeaderChip>
+            </>
+          ) : undefined
         }
       />
 
@@ -111,29 +152,8 @@ export function ReconPage(): JSX.Element {
         </Card>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Address ranges">
-            {ranges.data.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => {
-                  setRangeId(r.id);
-                  setSelectedBlock(null);
-                }}
-                aria-pressed={r.id === rangeId}
-                className={cn(
-                  'flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors',
-                  r.id === rangeId ? 'border-accent/50 bg-accent/10 text-ink' : 'border-line-strong text-ink-muted hover:text-ink',
-                )}
-              >
-                {r.cidr}
-                <span className={cn('h-1.5 w-1.5 rounded-full', r.authorized ? (r.policy.allowed ? 'bg-ok' : 'bg-warn') : 'bg-ink-faint')} aria-hidden />
-                <span className="font-sans text-2xs text-ink-faint">{r.label !== r.cidr ? r.label : ''}</span>
-              </button>
-            ))}
-          </div>
-
           {range && !range.authorized && (
-            <Notice tone="warn">
+            <Notice>
               {range.cidr} is not authorized. Record the written permission to test it before it can be swept.{' '}
               <button className="underline underline-offset-2" onClick={() => setAuthorizing(range)}>
                 Authorize
@@ -141,7 +161,7 @@ export function ReconPage(): JSX.Element {
             </Notice>
           )}
           {range && range.authorized && !range.policy.allowed && (
-            <Notice tone="warn">
+            <Notice>
               {range.policy.reason}{' '}
               <Link className="underline underline-offset-2" to="/settings/security">
                 Settings → Security
@@ -149,14 +169,14 @@ export function ReconPage(): JSX.Element {
             </Notice>
           )}
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <HudFrame designation="Address-space map" className="min-w-0 overflow-hidden">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
-                <div>
-                  <p className="font-mono text-2xs uppercase tracking-[0.14em] text-ink-faint">Address space · {range?.cidr}</p>
-                  <p className="mt-1 text-2xs text-ink-faint">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <section className="card starfield relative min-w-0 overflow-hidden" aria-label="Address-space map">
+              <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-ink-muted">Address-space map · {range?.cidr}</p>
+                  <p className="mt-1.5 text-xs text-ink-faint">
                     {layout
-                      ? `${(layout.blockPrefix === 32 ? plural(layout.blocks.length, 'address', 'addresses') : plural(layout.blocks.length, `/${layout.blockPrefix} block`))} on a Hilbert curve · neighbours stay neighbours · height = open ports`
+                      ? `${layout.blocks.length > 1 ? `blocks 0–${layout.blocks.length - 1} of ${layout.blocks.length} ` : ''}${layout.blockPrefix === 32 ? 'addresses' : `/${layout.blockPrefix}s`} on a Hilbert curve · neighbours stay neighbours · height = open ports`
                       : '—'}
                   </p>
                 </div>
@@ -164,57 +184,49 @@ export function ReconPage(): JSX.Element {
                   <Tile value={hosts.length} label="hosts up" />
                   <Tile value={openPorts} label="open ports" />
                   <Tile value={services} label="services" />
-                  <Tile value={unregistered.length} label="not an authorized asset" tone={unregistered.length ? 'warn' : undefined} />
+                  <Tile value={unverified.length} label="need auth" tone="warn" />
                 </div>
               </div>
               {view.loading && !view.data ? (
-                <SkeletonRows rows={8} />
+                <SkeletonRows rows={8} className="p-5" />
               ) : view.error && !view.data ? (
                 <ErrorState error={view.error} onRetry={view.refresh} />
               ) : layout ? (
-                <div className="px-4 py-2">
-                  <AddressSpaceMap blocks={layout.blocks} side={layout.side} selected={selectedBlock} onSelect={setSelectedBlock} />
+                <div className="relative px-4 pb-2">
+                  <AddressSpaceMap blocks={layout.blocks} side={layout.side} selected={selectedBlock} onSelect={setSelectedBlock} scopeOf={scopeOf} sweepStart={sweepStart} />
+                  {layout.blocks.length > 1 && <MiniMap blocks={layout.blocks} side={layout.side} cidr={range?.cidr ?? ''} selected={selectedBlock} scopeOf={scopeOf} onSelect={setSelectedBlock} />}
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line px-5 py-2.5 text-2xs text-ink-faint">
-                <Legend className="bg-accent" label="Hosts answered" />
-                <Legend className="bg-[#2a2a31]" label="Swept · no host answered" />
-                <Legend className="bg-[#141418] ring-1 ring-line-strong" label="Not swept yet" />
-                <span className="ml-auto">{view.data?.swept.length ? `${plural(view.data.swept.length, 'sweep')} with completed discovery` : 'no completed sweep yet'}</span>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 pb-4 text-xs text-ink-muted">
+                <Legend className="bg-accent" label="Authorized range" />
+                <Legend className="bg-sev-medium" label="Outside scope · needs authorization" />
+                <Legend className="bg-ink-faint/60" label="Probed · no host answered" />
+                {mode === 'demo' && <span className="ml-auto font-mono text-[11px] text-ink-faint/70">illustrative topology · not live data</span>}
               </div>
-            </HudFrame>
+            </section>
 
-            <BlockPanel
-              block={block}
-              range={range}
-              assets={assets.data}
-              disabled={Boolean(active)}
-              onSweep={(cidr) => range && (range.authorized ? setSweeping({ range, cidr }) : setAuthorizing(range))}
-            />
+            <BlockPanel block={block} range={range} assets={assets.data} scope={block ? scopeOf(block) : null} disabled={Boolean(active)} onSweep={startSweep} onAuthorize={() => setAdding(true)} />
           </div>
 
           <StageTracker sweep={latest} onCancel={active ? () => void cancelSweep(active) : undefined} />
 
-          <HudFrame className="mt-5 overflow-hidden">
-            <CardHeader
-              title="Discovered hosts"
-              subtitle="Each address as the most recent sweep of its block saw it. Hosts are observations, not assets: register one on Assets to scan it for vulnerabilities."
-              actions={
-                <Segmented
-                  label="Filter hosts"
-                  value={filter}
-                  onChange={setFilter}
-                  options={[
-                    { value: 'all', label: `All ${hosts.length}` },
-                    { value: 'web', label: 'Web' },
-                    { value: 'database', label: 'Database' },
-                    { value: 'unregistered', label: `Not an asset ${unregistered.length}` },
-                  ]}
-                />
-              }
-            />
+          <section className="card mt-4 overflow-hidden" aria-label="Discovered hosts">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
+              <h2 className="text-[14px] font-semibold text-ink">Discovered hosts</h2>
+              <Segmented
+                label="Filter hosts"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: `All ${hosts.length}` },
+                  { value: 'web', label: 'Web' },
+                  { value: 'database', label: 'Database' },
+                  { value: 'unverified', label: `Unverified ${unverified.length}` },
+                ]}
+              />
+            </div>
             <HostTable hosts={shown} assets={assets.data} loading={view.loading && !view.data} onPick={(h) => setSelectedBlock(layout?.blocks.find((b) => b.hosts.includes(h))?.cidr ?? null)} />
-          </HudFrame>
+          </section>
         </>
       )}
 
@@ -233,80 +245,125 @@ async function cancelSweep(sweep: ReconSweep): Promise<void> {
   }
 }
 
-function Notice({ tone, children }: { tone: 'warn'; children: React.ReactNode }): JSX.Element {
-  return <p className={cn('mb-4 rounded-lg border px-3.5 py-2.5 text-xs', tone === 'warn' && 'border-warn/30 bg-warn/[0.06] text-warn')}>{children}</p>;
+function Notice({ children }: { children: React.ReactNode }): JSX.Element {
+  return <p className="mb-4 rounded-lg border border-warn/30 bg-warn/[0.06] px-3.5 py-2.5 text-xs text-warn">{children}</p>;
 }
 
 function Tile({ value, label, tone }: { value: number; label: string; tone?: 'warn' }): JSX.Element {
   return (
-    <div className="min-w-[72px] rounded-lg border border-line-strong bg-canvas/50 px-3 py-1.5">
-      <p className={cn('font-display text-lg font-semibold tabular', tone === 'warn' ? 'text-warn' : 'text-ink')}>{value}</p>
-      <p className="text-[10px] leading-tight text-ink-faint">{label}</p>
+    <div className={cn('min-w-[78px] rounded-lg border bg-canvas/60 px-3 py-2', tone === 'warn' && value > 0 ? 'border-sev-medium/40' : 'border-line-strong')}>
+      <p className={cn('font-display text-[22px] font-semibold leading-none tabular', tone === 'warn' && value > 0 ? 'text-sev-medium' : 'text-ink')}>{value}</p>
+      <p className="mt-1.5 text-[11px] leading-tight text-ink-faint">{label}</p>
     </div>
   );
 }
 
 function Legend({ className, label }: { className: string; label: string }): JSX.Element {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className={cn('h-2 w-2 rounded-sm', className)} aria-hidden />
+    <span className="flex items-center gap-2">
+      <span className={cn('h-1.5 w-1.5 rounded-full', className)} aria-hidden />
       {label}
     </span>
   );
 }
 
-function AssetBadge({ host, assets }: { host: ReconHost; assets: Asset[] | undefined }): JSX.Element {
-  const asset = assetFor(host, assets);
-  if (asset?.authorized) return <Badge tone="ok">Authorized asset</Badge>;
-  if (asset) return <Badge tone="warn">Asset · not authorized</Badge>;
-  return <Badge tone="neutral">Not an asset</Badge>;
+/** The whole range at a glance: one cell per block, in the same Hilbert layout. */
+function MiniMap({
+  blocks,
+  side,
+  cidr,
+  selected,
+  scopeOf,
+  onSelect,
+}: {
+  blocks: Block[];
+  side: number;
+  cidr: string;
+  selected: string | null;
+  scopeOf: (b: Block) => BlockScope | null;
+  onSelect: (cidr: string) => void;
+}): JSX.Element {
+  const cell = side > 8 ? 10 : 18;
+  return (
+    <div className="absolute bottom-3 right-6 hidden rounded-lg border border-line-strong bg-canvas/85 p-2.5 backdrop-blur md:block">
+      <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-ink-faint">Whole {cidr}</p>
+      <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${side}, ${cell}px)` }}>
+        {Array.from({ length: side * side }, (_, i) => {
+          const x = i % side;
+          const y = Math.floor(i / side);
+          const b = blocks.find((bl) => bl.x === x && bl.y === y);
+          const scope = b ? scopeOf(b) : null;
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={!b}
+              onClick={() => b && onSelect(b.cidr)}
+              aria-label={b ? `${b.cidr}, ${b.hosts.length} hosts` : 'outside the range'}
+              style={{ width: cell, height: cell }}
+              className={cn(
+                'rounded-[1px]',
+                !b ? 'bg-transparent' : scope === 'authorized' ? 'bg-accent' : scope === 'unverified' ? 'bg-sev-medium' : b.probed ? 'bg-[#16243a]' : 'bg-[#0f1828]',
+                b?.cidr === selected && 'outline outline-1 outline-offset-1 outline-dashed outline-white/80',
+              )}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function BlockPanel({
   block,
   range,
   assets,
+  scope,
   disabled,
   onSweep,
+  onAuthorize,
 }: {
   block: Block | null;
   range: ReconRange | null;
   assets: Asset[] | undefined;
+  scope: BlockScope | null;
   disabled: boolean;
   onSweep: (cidr: string) => void;
+  onAuthorize: () => void;
 }): JSX.Element {
   return (
-    <HudFrame designation="Selected block" className="flex min-h-[360px] flex-col overflow-hidden">
+    <section className="card flex min-h-[420px] flex-col overflow-hidden border-accent/25" aria-label="Selected block">
       {!block ? (
         <p className="p-5 text-xs text-ink-faint">Select a block on the map.</p>
       ) : (
         <>
-          <div className="border-b border-line px-5 py-4">
+          <div className="px-5 pb-3 pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-mono text-[17px] font-semibold text-ink">{block.cidr}</h2>
-              {range && <Badge tone={range.authorized ? 'ok' : 'neutral'}>{range.authorized ? 'in authorized range' : 'range not authorized'}</Badge>}
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">Selected block</p>
+              {scope && <span className="rounded-md bg-raised px-2 py-0.5 text-[11px] text-ink-muted">{scope}</span>}
+              {!scope && range && <span className="rounded-md bg-raised px-2 py-0.5 text-[11px] text-ink-muted">{range.authorized ? 'authorized' : 'not authorized'}</span>}
             </div>
-            <p className="mt-1 text-2xs text-ink-faint">
+            <h2 className="mt-2 font-mono text-[22px] font-semibold text-ink">{block.cidr}</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-faint">
               Block #{block.index} on the curve · {plural(block.hosts.length, 'host')} · {plural(block.openPorts, 'open port')}
+              {range && range.label !== range.cidr ? ` · ${range.label}` : ''}
               {block.probed ? '' : ' · not swept yet'}
             </p>
           </div>
-          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
             {block.hosts.length === 0 ? (
               <li className="px-2 py-3 text-xs text-ink-faint">{block.probed ? 'Swept: no host in this block answered.' : 'No sweep has covered this block yet.'}</li>
             ) : (
               block.hosts.map((h) => {
-                const authorized = assetFor(h, assets)?.authorized;
+                const ok = isAuthorized(h, assets);
                 return (
-                  <li key={h.address} className={cn('rounded-lg border border-line bg-canvas/40 p-3', authorized ? 'border-l-2 border-l-ok/60' : 'border-l-2 border-l-warn/60')}>
+                  <li key={h.address} className={cn('rounded-lg border border-line bg-canvas/50 py-2.5 pl-3 pr-3 border-l-2', ok ? 'border-l-accent' : 'border-l-sev-medium')}>
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-mono text-xs font-semibold text-ink">{h.address}</p>
-                        <p className="truncate text-2xs text-ink-muted">{h.hostname ?? '—'}</p>
-                      </div>
-                      <AssetBadge host={h} assets={assets} />
+                      <p className="font-mono text-[13px] font-semibold text-ink">{h.address}</p>
+                      <span className={cn('text-[11px]', ok ? 'text-accent' : 'text-sev-medium')}>{ok ? 'authorized' : 'unverified'}</span>
                     </div>
-                    <p className="mt-1.5 truncate font-mono text-[10.5px] text-ink-faint">
+                    <p className="truncate text-xs text-ink-muted">{h.hostname ?? '—'}</p>
+                    <p className="mt-1 truncate font-mono text-[11px] text-ink-faint">
                       {h.ports.length ? h.ports.map((p) => p.port).join(', ') : 'no open ports in the scanned set'}
                       {h.ports.length ? ` · ${serviceSummary(h)}` : ''}
                     </p>
@@ -315,66 +372,59 @@ function BlockPanel({
               })
             )}
           </ul>
-          <div className="flex gap-2 border-t border-line p-3">
-            <Button variant="primary" className="flex-1 justify-center" disabled={disabled || !range} onClick={() => onSweep(block.cidr)}>
-              Sweep block
+          <div className="grid grid-cols-2 gap-2 p-4 pt-2">
+            <Button variant="primary" className="justify-center" disabled={disabled || !range} onClick={() => onSweep(block.cidr)}>
+              Scan block
             </Button>
-            <Link to="/assets" className="flex-1">
-              <Button className="w-full justify-center">Register an asset</Button>
-            </Link>
+            <Button className="justify-center" onClick={onAuthorize}>
+              Authorize new
+            </Button>
           </div>
         </>
       )}
-    </HudFrame>
+    </section>
   );
 }
 
 function StageIcon({ state }: { state: SweepStage['state'] }): JSX.Element {
-  if (state === 'completed') return <CheckCircle2 className="h-5 w-5 text-ok" />;
-  if (state === 'running') return <Loader2 className="h-5 w-5 animate-spin text-accent" />;
-  if (state === 'failed') return <XCircle className="h-5 w-5 text-bad" />;
-  if (state === 'skipped' || state === 'cancelled') return <MinusCircle className="h-5 w-5 text-ink-faint" />;
-  return <CircleDashed className="h-5 w-5 text-ink-faint" />;
+  if (state === 'completed') return <CheckCircle2 className="h-6 w-6 text-ok" strokeWidth={1.5} />;
+  if (state === 'running') return <Loader2 className="h-6 w-6 animate-spin text-accent" strokeWidth={1.5} />;
+  if (state === 'failed') return <XCircle className="h-6 w-6 text-bad" strokeWidth={1.5} />;
+  if (state === 'skipped' || state === 'cancelled') return <MinusCircle className="h-6 w-6 text-ink-faint" strokeWidth={1.5} />;
+  return <CircleDashed className="h-6 w-6 text-ink-faint" strokeWidth={1.5} />;
 }
 
 function StageTracker({ sweep, onCancel }: { sweep: ReconSweep | null; onCancel?: () => void }): JSX.Element {
   if (!sweep) {
-    return (
-      <Card className="mt-5 px-5 py-4 text-xs text-ink-faint">No sweep has run on this range yet. A sweep runs host discovery, a port scan, service detection and - if you ask for it - OS fingerprinting.</Card>
-    );
+    return <Card className="mt-4 px-5 py-4 text-xs text-ink-faint">No sweep has run on this range yet. A sweep runs host discovery, a port scan, service detection and - if you ask for it - OS fingerprinting.</Card>;
   }
   return (
-    <Card className="mt-5 px-5 py-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-faint">
-        <span className="font-mono">
-          sweep of {sweep.cidr} · {sweep.status.replace('_', ' ')} · top {sweep.options.top_ports} ports{sweep.requested_by ? ` · by ${sweep.requested_by}` : ''}
-          {sweep.scanner_version ? ` · nmap ${sweep.scanner_version}` : ''}
-        </span>
-        <span className="flex items-center gap-3">
-          {sweep.duration_seconds !== null && <span className="font-mono">{formatDuration(sweep.duration_seconds)}</span>}
-          {onCancel && (
-            <Button size="sm" icon={<Square className="h-3 w-3" />} onClick={onCancel}>
-              Cancel sweep
-            </Button>
-          )}
-        </span>
+    <Card className="mt-4 px-5 py-3.5">
+      <div className="flex items-center gap-3">
+        <ol className="flex min-w-0 flex-1 items-center">
+          {sweep.stages.map((s, i) => (
+            <li key={s.name} className={cn('flex min-w-0 items-center', i < sweep.stages.length - 1 && 'flex-1')}>
+              <div className="flex shrink-0 items-center gap-2.5" title={s.detail ?? undefined}>
+                <StageIcon state={s.state} />
+                <div className="leading-tight">
+                  <p className="whitespace-nowrap text-[13px] font-semibold text-ink">
+                    {STAGE_LABEL[s.name].title}
+                    {s.state === 'running' && s.percent !== null && <span className="ml-1.5 font-mono text-[11px] text-accent">{s.percent}%</span>}
+                  </p>
+                  <p className="font-mono text-[11px] text-ink-faint">{STAGE_LABEL[s.name].flag}</p>
+                </div>
+              </div>
+              {i < sweep.stages.length - 1 && <span className={cn('mx-5 h-px flex-1', s.state === 'completed' ? 'bg-ok/45' : 'bg-line-strong')} aria-hidden />}
+            </li>
+          ))}
+        </ol>
+        {sweep.duration_seconds !== null && <span className="shrink-0 font-mono text-xs text-ink-faint">{formatDuration(sweep.duration_seconds)}</span>}
+        {onCancel && (
+          <Button size="sm" icon={<Square className="h-3 w-3" />} onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
-      <ol className="grid gap-3 md:grid-cols-4">
-        {sweep.stages.map((s, i) => (
-          <li key={s.name} className="flex min-w-0 items-start gap-2.5">
-            <StageIcon state={s.state} />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium text-ink">
-                {STAGE_LABEL[s.name].title}
-                {s.state === 'running' && s.percent !== null && <span className="ml-1.5 font-mono text-2xs text-accent-soft">{s.percent}%</span>}
-              </p>
-              <p className="font-mono text-2xs text-ink-faint">{STAGE_LABEL[s.name].flag}</p>
-              {s.detail && <p className={cn('mt-0.5 text-2xs leading-snug', s.state === 'failed' ? 'text-bad' : 'text-ink-muted')}>{s.detail}</p>}
-            </div>
-            {i < sweep.stages.length - 1 && <span className={cn('mt-2.5 hidden h-px w-6 shrink-0 md:block', s.state === 'completed' ? 'bg-ok/50' : 'bg-line-strong')} aria-hidden />}
-          </li>
-        ))}
-      </ol>
       {sweep.error && <p className="mt-3 rounded-lg border border-bad/25 bg-bad/[0.06] px-3 py-2 text-2xs text-bad">{sweep.error}</p>}
     </Card>
   );
@@ -390,30 +440,33 @@ function HostTable({ hosts, assets, loading, onPick }: { hosts: ReconHost[]; ass
   if (!hosts.length) return <p className="px-5 py-6 text-xs text-ink-faint">No hosts to show. Hosts appear here once a sweep's host discovery finds them.</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-xs">
+      <table className="w-full min-w-[760px] text-left text-[13px]">
         <thead>
-          <tr className="border-b border-line text-2xs uppercase tracking-wider text-ink-faint">
-            <th className="px-5 py-2 font-semibold">Address</th>
-            <th className="px-3 py-2 font-semibold">Hostname</th>
-            <th className="px-3 py-2 font-semibold">OS guess</th>
-            <th className="px-3 py-2 font-semibold">Open ports</th>
-            <th className="px-3 py-2 font-semibold">Services</th>
-            <th className="px-5 py-2 text-right font-semibold">Status</th>
+          <tr className="text-[11px] uppercase tracking-[0.12em] text-ink-faint">
+            <th className="px-5 py-2.5 font-medium">Address</th>
+            <th className="px-3 py-2.5 font-medium">Hostname</th>
+            <th className="px-3 py-2.5 font-medium">OS guess</th>
+            <th className="px-3 py-2.5 font-medium">Open ports</th>
+            <th className="px-3 py-2.5 font-medium">Services</th>
+            <th className="px-5 py-2.5 text-right font-medium">Status</th>
           </tr>
         </thead>
         <tbody>
-          {hosts.map((h) => (
-            <tr key={h.address} onClick={() => onPick(h)} className="cursor-pointer border-b border-line transition-colors hover:bg-raised/50">
-              <td className="px-5 py-2.5 font-mono text-ink">{h.address}</td>
-              <td className="px-3 py-2.5 text-ink-muted">{h.hostname ?? '—'}</td>
-              <td className="px-3 py-2.5 text-ink-muted">{h.os_name ? `${h.os_name}${h.os_accuracy ? ` (${h.os_accuracy}%)` : ''}` : '—'}</td>
-              <td className="px-3 py-2.5 font-mono text-ink-faint">{h.ports.length ? h.ports.map((p) => p.port).join(', ') : '—'}</td>
-              <td className="max-w-[260px] truncate px-3 py-2.5 text-ink-muted">{serviceSummary(h)}</td>
-              <td className="px-5 py-2.5 text-right">
-                <AssetBadge host={h} assets={assets} />
-              </td>
-            </tr>
-          ))}
+          {hosts.map((h) => {
+            const ok = isAuthorized(h, assets);
+            return (
+              <tr key={h.address} onClick={() => onPick(h)} className="cursor-pointer border-t border-line transition-colors hover:bg-raised/50">
+                <td className="px-5 py-3 font-mono text-ink">{h.address}</td>
+                <td className="px-3 py-3 text-ink-muted">{h.hostname ?? '—'}</td>
+                <td className="px-3 py-3 text-ink-muted">{h.os_name ? `${h.os_name}${h.os_accuracy ? ` (${h.os_accuracy}%)` : ''}` : '—'}</td>
+                <td className="px-3 py-3 font-mono text-ink-faint">{h.ports.length ? h.ports.map((p) => p.port).join(', ') : '—'}</td>
+                <td className="max-w-[300px] truncate px-3 py-3 text-ink-muted">{serviceSummary(h)}</td>
+                <td className="px-5 py-3 text-right">
+                  <Badge tone={ok ? 'ok' : 'warn'}>{ok ? 'Authorized' : 'Unverified'}</Badge>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -517,7 +570,7 @@ function AddRangeDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
           )}
         </Field>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
-          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-[#f0682a]" />
+          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
           <span className="text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">I have written authorization to test every address in this range.</span> A sweep sends traffic to all of them.
           </span>
@@ -650,7 +703,7 @@ function SweepDialog({ range, cidr, onClose }: { range: ReconRange; cidr: string
           description="nmap -O needs administrator rights and Npcap. Without them the stage is recorded as skipped, with nmap's reason."
         />
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-[#f0682a]" />
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
           <span className="text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">I have permission to send traffic to every address in {cidr}.</span> nmap runs host discovery, then a TCP connect port scan and
             version detection of the hosts that answer.
