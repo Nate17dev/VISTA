@@ -56,8 +56,8 @@ Flask backend (backend/app, 127.0.0.1 only)
 |---|---|---|---|
 | `/dashboard` | Command Center | scans, findings, assets, remediations, summary, tools, AI config, activity | — |
 | `/scans`, `/scans/:id` | Scan Center | scans (+jobs), scanners, assets, scan findings, activity | start, cancel scan, cancel job |
-| `/assets` | Assets | assets, scans, findings | register, authorize, revoke |
-| `/vulnerabilities`, `/vulnerabilities/:id` | Vulnerabilities + priority queue | findings, finding (evidence) | re-test |
+| `/assets?view=galaxy\|city\|table\|risk` | Assets | assets, scans, current findings (`components/AssetSkyline.tsx` model) | register, authorize, revoke |
+| `/vulnerabilities?view=wheel\|terrain\|table\|asset\|queue`, `/vulnerabilities/:id` (drawer) | Vulnerabilities | current findings, all findings, remediations (status), finding (evidence) | re-test |
 | `/analyst`, `/analyst/:id` | AI Analyst | findings, analysis, AI config | analyze, analyst briefings (chat) |
 | `/remediation`, `/remediation/:id` | Remediation | findings, remediations, activity | propose, modify, approve, reject, applied, re-test, export |
 | `/attack-surface` | Attack Surface | assets, scans, findings | — |
@@ -67,13 +67,27 @@ Flask backend (backend/app, 127.0.0.1 only)
 | `/settings/:section` | Settings | AI config, scanner settings, security settings | save each |
 
 Legacy routes (`/overview`, `/scanner`, `/history`, `/analysis`, `/prioritization`) redirect.
+`/pdf-scanner` and `/tools` are no longer in the sidebar (the approved references omit them); they keep their
+routes and are reached from the command palette (Ctrl K) and Settings → Scanners.
+
+### Reference views (design/references, design/VISTA_UI_SPEC.md)
+
+| View | Data | Fields shown as "—" / not drawn because the backend lacks them |
+|---|---|---|
+| Vulnerabilities · Priority wheel (03) | `rank()` from `lib/priority.ts`; exposure from `lib/exposure.ts`; status = verify state, else a remediation plan exists | internet-facing flag, asset tier, blast radius |
+| Vulnerabilities · Terrain (04) | x = `exposureScore`, y = CVSS, size = priority; "Has exploit" = CISA KEV match | EPSS (shown "—"), asset value |
+| Assets · Galaxy (05) | groups from `roleOf` (host name, then ports); size = environment; colour = worst open finding; dashed = not scanned in 14 d | owner, business criticality, OS, dependencies |
+| Assets · City (06) | subnet from the address scanners reported; height/colour = risk (top priority × 10); beacon = exposure signal | OS, owner, zone names, unregistered-host count |
 
 ## Data modes
 
 - **live** — inside the desktop app with the backend running.
 - **offline** — the backend is not reachable. Every screen says so; no figures are shown.
-- **demo** — only when the operator explicitly opens the bundled sample workspace from the
-  offline screen. A banner stays visible, writes are refused, and AI is reported unavailable.
+- **demo** — only when the operator explicitly opens the demo workspace from the offline screen.
+  Data: `src/demo/reference.ts` (36 assets, 23 open findings 2/4/6/11, SC-0142 running on web-01 and
+  api-02, 12 sample remediation plans - not AI output). The sidebar selector reads "Demo workspace" in
+  amber and every visualization carries "illustrative demo workspace · not live data". Writes are
+  refused and AI is reported unavailable.
 
 ## Scanner integration status (this machine, verified end to end)
 

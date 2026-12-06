@@ -4,8 +4,9 @@ import { band, type AssetModel } from './AssetSkyline';
 
 const CW = 58; // screen width of one grid cell
 const CH = CW / 2;
-const MAX_H = 150;
+const MAX_H = 110;
 const PLATE_GAP = 1.2; // grid cells between subnet plates
+const SPREAD = 1.7; // grid cells per tower on a plate, so plates read as ground, not a block
 
 const iso = (gx: number, gy: number, z = 0): [number, number] => [(gx - gy) * (CW / 2), (gx + gy) * (CH / 2) - z];
 const pts = (list: [number, number][]): string => list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
@@ -36,7 +37,18 @@ interface Plate {
  * beacon marks an asset with the exposure signal. Positions within a plate
  * carry no meaning beyond grouping.
  */
-export function AssetCity({ models, selectedId, onSelect }: { models: AssetModel[]; selectedId: string | null; onSelect: (id: string) => void }): JSX.Element {
+export function AssetCity({
+  models,
+  selectedId,
+  onSelect,
+  fit,
+}: {
+  models: AssetModel[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  /** Fill the parent box (scaled to fit) instead of sizing by width. */
+  fit?: boolean;
+}): JSX.Element {
   const { towers, plates, box } = useMemo(() => {
     const groups = new Map<string, AssetModel[]>();
     for (const m of models) groups.set(m.subnet, [...(groups.get(m.subnet) ?? []), m]);
@@ -58,10 +70,10 @@ export function AssetCity({ models, selectedId, onSelect }: { models: AssetModel
       const y0 = rowY;
       items
         .sort((a, b) => b.risk - a.risk)
-        .forEach((m, j) => placedTowers.push({ m, gx: x0 + (j % k) + 0.5, gy: y0 + Math.floor(j / k) + 0.5, h: 14 + (m.risk / 100) * MAX_H }));
-      placedPlates.push({ label, x0: x0 - 0.25, y0: y0 - 0.25, x1: x0 + k + 0.25, y1: y0 + Math.ceil(items.length / k) + 0.25 });
-      colX += k + PLATE_GAP;
-      rowH = Math.max(rowH, Math.ceil(items.length / k));
+        .forEach((m, j) => placedTowers.push({ m, gx: x0 + ((j % k) + 0.5) * SPREAD, gy: y0 + (Math.floor(j / k) + 0.5) * SPREAD, h: 14 + (m.risk / 100) * MAX_H }));
+      placedPlates.push({ label, x0: x0 - 0.35, y0: y0 - 0.35, x1: x0 + k * SPREAD + 0.35, y1: y0 + Math.ceil(items.length / k) * SPREAD + 0.35 });
+      colX += k * SPREAD + PLATE_GAP;
+      rowH = Math.max(rowH, Math.ceil(items.length / k) * SPREAD);
     });
     const corners = placedPlates.flatMap((p) => [iso(p.x0, p.y0), iso(p.x1, p.y0), iso(p.x1, p.y1), iso(p.x0, p.y1)]);
     const tops = placedTowers.map((t) => iso(t.gx, t.gy, t.h + 40));
@@ -80,7 +92,7 @@ export function AssetCity({ models, selectedId, onSelect }: { models: AssetModel
   const selected = towers.find((t) => t.m.asset.id === selectedId);
 
   return (
-    <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} className="mx-auto block h-auto w-full" style={{ maxHeight: 520, maxWidth: box.w * 1.6 }} role="img" aria-label="Assets as towers grouped by subnet; height is risk">
+    <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} className={fit ? 'block h-full w-full' : 'mx-auto block h-auto w-full'} style={fit ? undefined : { maxHeight: 520, maxWidth: box.w * 1.6 }} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Assets as towers grouped by subnet; height is risk">
       <defs>
         <filter id="city-beacon" x="-200%" y="-200%" width="500%" height="500%">
           <feGaussianBlur stdDeviation="3.5" />
@@ -110,7 +122,7 @@ export function AssetCity({ models, selectedId, onSelect }: { models: AssetModel
 
       {towers.map(({ m, gx, gy, h }) => {
         const { color } = band(m.risk);
-        const r = 0.3;
+        const r = 0.42;
         const base = [iso(gx - r, gy - r), iso(gx + r, gy - r), iso(gx + r, gy + r), iso(gx - r, gy + r)];
         const top = base.map(([x, y]) => [x, y - h] as [number, number]);
         const active = m.asset.id === selectedId;

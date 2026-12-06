@@ -271,7 +271,7 @@ await step('settings: lab target for the loopback test server', async () => {
 
 await step('assets: register and authorize 127.0.0.1', async () => {
   await go('#/assets');
-  await page.getByRole('button', { name: 'Register asset' }).first().click();
+  await page.getByRole('button', { name: /^(Add|Register) asset$/ }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Host', { exact: true }).fill('127.0.0.1');
   await dialog.getByLabel('Display name (optional)').fill('E2E local test server');

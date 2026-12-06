@@ -85,11 +85,19 @@ export function roleOf(asset: Asset, findings: Finding[]): Role {
   const name = `${asset.host} ${asset.name}`.toLowerCase();
   const ports = new Set(findings.map((f) => f.port).filter((p): p is number => p !== null));
   const has = (...list: number[]): boolean => list.some((p) => ports.has(p));
-  if (/\b(db|sql|mysql|postgres|mongo|redis)|db-/.test(name) || has(3306, 5432, 1433, 1521, 27017, 6379)) return 'database';
-  if (/files?|nas|smb|share/.test(name) || has(139, 445, 2049, 21)) return 'file';
-  if (/mail|smtp|imap/.test(name) || has(25, 143, 587, 993)) return 'mail';
-  if (/web|api|www|portal|app/.test(name) || has(80, 443, 8080, 8443)) return 'web';
-  if (/switch|router|gw|gateway|jump|bastion|vpn|edge|core/.test(name) || has(23, 161)) return 'network';
+  // The host name is the operator's own label, so it wins; open ports are the fallback.
+  if (/\b(db|sql|mysql|postgres|mongo|redis|cache|mq|queue|kafka|search|elastic)|db-/.test(name)) return 'database';
+  if (/files?|nas|smb|share|backup|git|ci-|build/.test(name)) return 'file';
+  if (/mail|smtp|imap/.test(name)) return 'mail';
+  if (/web|api|www|portal|app|cdn/.test(name)) return 'web';
+  if (/switch|router|rtr|sw-|fw-|firewall|gw|gateway|jump|bastion|vpn|edge|core/.test(name)) return 'network';
+  if (/\b(ws|pc|desk|laptop|wks)-?\d/.test(name)) return 'endpoint';
+  if (/print|cam|iot|tv|phone/.test(name)) return 'unknown';
+  if (has(3306, 5432, 1433, 1521, 27017, 6379)) return 'database';
+  if (has(139, 445, 2049, 21)) return 'file';
+  if (has(25, 143, 587, 993)) return 'mail';
+  if (has(80, 443, 8080, 8443)) return 'web';
+  if (has(23, 161)) return 'network';
   if (findings.length === 0 && ports.size === 0) return 'unknown';
   return 'endpoint';
 }
@@ -121,6 +129,7 @@ export function useAssetModels(assets: Asset[] | undefined, findings: Finding[] 
             exposed: Boolean(prev?.exposed) || exposureScore(f) >= 6,
           });
         }
+        const address = IPV4.test(asset.host) ? asset.host : (theirs.find((f) => f.ip)?.ip ?? null);
         const cvss = theirs.reduce((m, f) => Math.max(m, f.cvss_score ?? f.ai_cvss_score ?? 0), 0);
         const oldest = theirs.reduce((m, f) => Math.max(m, daysSince(f.detected_at) ?? 0), 0);
         return {
@@ -130,9 +139,10 @@ export function useAssetModels(assets: Asset[] | undefined, findings: Finding[] 
           worst,
           risk,
           exposed: exposure >= 6,
-          subnet: subnetOf(asset.host),
+          // A host name has no subnet of its own: use the address scanners reported, when there is one.
+          subnet: IPV4.test(asset.host) ? subnetOf(asset.host) : address ? subnetOf(address) : subnetOf(asset.host),
           role: roleOf(asset, theirs),
-          address: IPV4.test(asset.host) ? asset.host : (theirs.find((f) => f.ip)?.ip ?? null),
+          address,
           services: [...services.values()].sort((a, b) => a.port - b.port),
           scans: own,
           lastScan,

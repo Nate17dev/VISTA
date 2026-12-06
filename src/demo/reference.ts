@@ -54,7 +54,7 @@ const ASSET_SEEDS: AssetSeed[] = [
   { name: 'mq-01', ip: '10.0.8.40', role: 'Databases', environment: 'production' },
   { name: 'search-01', ip: '10.0.8.41', role: 'Databases', environment: 'staging' },
   // endpoints
-  ...[101, 102, 103, 104, 105, 106, 107].map((n): AssetSeed => ({ name: `ws-${n}`, ip: `10.0.10.${n}`, role: 'Endpoints', environment: 'lab' })),
+  ...[101, 102, 103, 104, 105, 106, 107].map((n): AssetSeed => ({ name: `ws-${n}`, ip: `10.0.10.${n}`, role: 'Endpoints', environment: 'lab', })),
   // unknown
   { name: 'print-01', ip: '10.0.4.77', role: 'Unknown', environment: 'lab', authorized: false },
   { name: 'cam-01', ip: '10.0.10.50', role: 'Unknown', environment: 'lab', authorized: false },
@@ -191,7 +191,7 @@ const FINDING_SEEDS: FindingSeed[] = [
   { title: 'Password autocomplete on', severity: 'low', cvss: 2.4, vector: V('AV:P/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N'), asset: 'portal-01', port: 443, scanner: 'zap', cwe: 'CWE-522', path: '/login', service: 'https', evidence: '<input type="password" name="pw"> (autocomplete not disabled)', description: 'The login form allows browsers to store the password.' },
   { title: 'Outdated jQuery 1.12', severity: 'low', cvss: 3.4, vector: V('AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:N/A:N'), asset: 'portal-01', port: 443, scanner: 'nuclei', cwe: 'CWE-1104', path: '/static/js/jquery.min.js', service: 'https', evidence: '/*! jQuery v1.12.4 */', description: 'The portal ships jQuery 1.12.4, which has published advisories.' },
   { title: 'SSH CBC-mode ciphers', severity: 'low', cvss: 2.6, vector: V('AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N'), asset: 'jump-01', port: 22, scanner: 'nmap', cwe: 'CWE-327', service: 'ssh', evidence: '|   encryption_algorithms:\n|_    aes128-cbc', description: 'The jump host offers CBC-mode SSH ciphers.' },
-  { title: 'Printer default web page', severity: 'low', cvss: 3.1, vector: V('AV:A/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N'), asset: 'print-01', port: 80, scanner: 'nikto', cwe: 'CWE-1188', path: '/', service: 'http', evidence: '+ /: Default printer administration page found.', description: 'The printer serves its default administration page.' },
+  { title: 'NTP mode 6 queries allowed', severity: 'low', cvss: 3.1, vector: V('AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N'), asset: 'rtr-edge', port: 123, scanner: 'nmap', cwe: 'CWE-200', service: 'ntp', evidence: '123/udp open ntp\n| ntp-info:\n|_  version: ntpd 4.2.8p15', description: 'The router answers NTP mode 6 (control) queries, disclosing its configuration.' },
   { title: 'HSTS header missing', severity: 'low', cvss: 3.1, vector: V('AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N'), asset: 'web-02', port: 443, scanner: 'zap', cwe: 'CWE-319', path: '/', service: 'https', evidence: 'GET / → 200 OK (no Strict-Transport-Security)', description: 'Responses carry no Strict-Transport-Security header.' },
 ];
 
@@ -286,6 +286,10 @@ export const DEMO_SCANS: Scan[] = [
     const scanners = [...new Set(DEMO_FINDINGS.filter((f) => f.scan_id === s.id).flatMap((f) => f.sources))] as ScannerName[];
     return scanRecord(s.id, asset, 'completed', hoursAgo(s.hours + 0.2), hoursAgo(s.hours), scanners);
   }),
+  // Clean scans for the rest of the authorized estate; the three unauthorized devices were never scanned.
+  ...ASSET_SEEDS.filter((a) => !COMPLETED_SCAN_OF[a.name] && (a.authorized ?? true)).map((a, i) =>
+    scanRecord(`SC-0${100 + i}`, a.name, 'completed', daysAgo(1 + (i % 3) + 0.01), daysAgo(1 + (i % 3)), ['nmap']),
+  ),
 ];
 
 /* ── remediation plans (12) ───────────────────────────────────────── */
