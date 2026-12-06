@@ -1,48 +1,36 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownWideNarrow, Bug, Download, Search, SlidersHorizontal, X } from 'lucide-react';
-import { HudFrame } from '@/components/HudFrame';
-import { PriorityWheel } from '@/components/PriorityWheel';
+import { Bug } from 'lucide-react';
+import { DemoNote } from '@/components/DemoNote';
+import { PriorityWheel, type WheelStatus } from '@/components/PriorityWheel';
 import { VulnerabilityDetails } from '@/components/VulnerabilityDetails';
-import { VulnerabilityTerrain } from '@/components/VulnerabilityTerrain';
-import { useCurrentFindings, useFindings } from '@/app/data';
-import { facetCounts, matches, sortRows, STATE_LABEL, toRows, type FindingFilter, type FindingState, type SortKey } from '@/lib/findings';
-import { cn, SCANNER_LABEL, SEVERITIES, SEVERITY_LABEL, timeAgo } from '@/lib/format';
-import type { Finding, ScannerName, Severity } from '@/lib/types';
-import { Badge, Button, CvssChip, Drawer, EmptyState, ErrorState, PageHeader, ScannerBadge, Segmented, Select, SeverityDot, SkeletonRows, Tabs, TierBadge, VerifyBadge, VirtualList } from '@/ui';
+import { useCurrentFindings, useFindings, useRemediations } from '@/app/data';
+import { cn, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
+import { rank, type Ranked } from '@/lib/priority';
+import type { Remediation, Severity } from '@/lib/types';
+import { Button, Drawer, EmptyState, ErrorState, HeaderChip, PageHeader, SkeletonRows } from '@/ui';
+import { AssetView } from './vulnerabilities/AssetView';
+import { FindingPanel } from './vulnerabilities/FindingPanel';
 import { PriorityView } from './vulnerabilities/PriorityView';
+import { exportCsv, RegisterView } from './vulnerabilities/RegisterView';
+import { exposureLabel } from './vulnerabilities/shared';
+import { findingStatus, StatusPill, type FindingStatus } from './vulnerabilities/status';
+import { TerrainView } from './vulnerabilities/TerrainView';
 
-type VizMode = 'wheel' | 'terrain' | 'off';
+/* Vulnerabilities: two approved views (design/references 03 and 04) plus the
+ * register table and a per-asset grouping. The view lives in ?view=. */
 
-const STATES: FindingState[] = ['open', 'verifying', 'still_detected', 'verify_failed', 'fixed'];
-const SORTS: { value: SortKey; label: string }[] = [
-  { value: 'priority', label: 'Priority' },
-  { value: 'severity', label: 'Severity' },
-  { value: 'cvss', label: 'CVSS' },
-  { value: 'detected', label: 'Detected' },
-  { value: 'title', label: 'Name' },
-  { value: 'target', label: 'Asset' },
-];
+export type VulnView = 'wheel' | 'terrain' | 'table' | 'asset' | 'queue';
 
-const set = <T extends string>(raw: string | null): Set<T> => new Set((raw ?? '').split(',').filter(Boolean) as T[]);
+const SEV_CHIPS: Severity[] = ['critical', 'high', 'medium', 'low'];
 
-function exportCsv(findings: Finding[]): void {
-  const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['title', 'severity', 'cvss', 'cvss_source', 'target', 'port', 'service', 'scanner', 'cve', 'cwe', 'status', 'detected_at', 'id'];
-  const lines = [
-    head.join(','),
-    ...findings.map((f) =>
-      [f.title, f.severity, f.cvss_score ?? f.ai_cvss_score, f.cvss_score !== null ? 'scanner' : f.ai_cvss_score !== null ? 'ai' : '', f.target, f.port, f.service, f.scanner, f.cve_ids.join(' '), f.cwe_ids.join(' '), f.verify_status, f.detected_at, f.id]
-        .map(esc)
-        .join(','),
-    ),
-  ];
-  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `vista-vulnerabilities-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+function viewOf(params: URLSearchParams): VulnView {
+  const v = params.get('view');
+  if (v === 'terrain' || v === 'table' || v === 'asset' || v === 'queue') return v;
+  // Older links: ?viz=terrain and ?view=priority.
+  if (params.get('viz') === 'terrain') return 'terrain';
+  if (v === 'priority') return 'queue';
+  return 'wheel';
 }
 
 export function VulnerabilitiesPage(): JSX.Element {
@@ -51,256 +39,158 @@ export function VulnerabilitiesPage(): JSX.Element {
   const [params, setParams] = useSearchParams();
   const current = useCurrentFindings();
   const all = useFindings();
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const remediations = useRemediations();
+  const view = viewOf(params);
+  const severity = SEV_CHIPS.find((s) => s === params.get('severity')) ?? null;
 
-  const view = params.get('view') === 'priority' ? 'priority' : 'register';
-  const viz: VizMode = params.get('viz') === 'terrain' ? 'terrain' : params.get('viz') === 'off' ? 'off' : 'wheel';
-  const scope = params.get('scope') === 'all' ? 'all' : 'current';
-  const sort = (SORTS.some((s) => s.value === params.get('sort')) ? params.get('sort') : 'priority') as SortKey;
-  const dir = params.get('dir') === 'asc' ? 'asc' : 'desc';
-  const filter: FindingFilter = {
-    query: params.get('q') ?? '',
-    severities: set<Severity>(params.get('severity')),
-    scanners: set<ScannerName>(params.get('scanner')),
-    targets: set<string>(params.get('target')),
-    states: set<FindingState>(params.get('status')),
-  };
+  const open = useMemo(() => (current.data ?? []).filter((f) => f.verify_status !== 'FIXED'), [current.data]);
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const f of open) c[f.severity] = (c[f.severity] ?? 0) + 1;
+    return c;
+  }, [open]);
+  const shown = useMemo(() => (severity ? open.filter((f) => f.severity === severity) : open), [open, severity]);
+  const ranked = useMemo(() => rank(shown), [shown]);
+  const plans = useMemo(() => new Map((remediations.data ?? []).map((r) => [r.finding_id, r])), [remediations.data]);
 
-  const update = (patch: Record<string, string | null>): void => {
+  // In-page selection is ?selected=; the /vulnerabilities/:id route opens the full finding drawer
+  // (deep links from other pages, and Re-test, rely on it).
+  const selectedId = params.get('selected') ?? findingId ?? null;
+  const selectedIndex = Math.max(0, selectedId ? ranked.findIndex((r) => r.finding.id === selectedId) : 0);
+  const selected: Ranked | undefined = ranked[selectedIndex];
+  const detailFinding = findingId ? (all.data ?? []).find((f) => f.id === findingId) ?? open.find((f) => f.id === findingId) : undefined;
+
+  const setParam = (patch: Record<string, string | null>, pathname?: string): void => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
-      if (v === null || v === '') next.delete(k);
+      if (v === null) next.delete(k);
       else next.set(k, v);
     }
-    setParams(next, { replace: true });
+    next.delete('viz');
+    if (pathname) navigate({ pathname, search: next.toString() }, { replace: true });
+    else setParams(next, { replace: true });
   };
-  const toggle = (key: string, value: string): void => {
-    const s = set<string>(params.get(key));
-    if (s.has(value)) s.delete(value);
-    else s.add(value);
-    update({ [key]: [...s].join(',') || null });
-  };
+  const select = (id: string): void => setParam({ selected: id }, findingId ? '/vulnerabilities' : undefined);
+  const openDetails = (id: string): void => setParam({ selected: id }, `/vulnerabilities/${id}`);
+  const setView = (v: VulnView): void => setParam({ view: v === 'wheel' ? null : v });
 
-  const source = scope === 'all' ? all : current;
-  const base = source.data;
-  const facets = useMemo(() => facetCounts(base ?? []), [base]);
-  // `filter`, `sort` and `dir` are all derived from the search params.
-  const query = params.toString();
-  const rows = useMemo(() => sortRows(toRows((base ?? []).filter((f) => matches(f, filter))), sort, dir), [base, query]);
+  const header = (
+    <PageHeader
+      title="Vulnerabilities"
+      description={
+        view === 'terrain'
+          ? `${open.length} findings · each bubble is a finding: x = reachability, y = CVSS, size = priority · top-right is fix-first`
+          : `${open.length} open findings ranked by VISTA priority · CVSS from scanner evidence · environment and exposure raise the rank`
+      }
+      actions={
+        view === 'terrain' ? (
+          <>
+            <Button onClick={() => setView('table')}>Filters</Button>
+            <Button disabled={!open.length} onClick={() => exportCsv(open)}>
+              Export
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button disabled={!open.length} onClick={() => exportCsv(shown)}>
+              Export
+            </Button>
+            <Button variant="primary" disabled={!selected} onClick={() => selected && navigate(`/remediation/${selected.finding.id}`)}>
+              Plan remediation
+            </Button>
+          </>
+        )
+      }
+      aside={
+        view === 'terrain' ? (
+          <ViewChips view={view} onChange={setView} />
+        ) : (
+          <>
+            <HeaderChip active={!severity} onClick={() => setParam({ severity: null })}>
+              All {open.length}
+            </HeaderChip>
+            {SEV_CHIPS.map((s) => (
+              <HeaderChip key={s} active={severity === s} onClick={() => setParam({ severity: severity === s ? null : s })}>
+                {SEVERITY_LABEL[s]} {counts[s] ?? 0}
+              </HeaderChip>
+            ))}
+          </>
+        )
+      }
+    />
+  );
 
-  const selected = findingId ? (all.data ?? []).find((f) => f.id === findingId) ?? (current.data ?? []).find((f) => f.id === findingId) : undefined;
-  const filtered = filter.query || filter.severities.size || filter.scanners.size || filter.targets.size || filter.states.size;
-  const closeDetail = (): void => navigate({ pathname: '/vulnerabilities', search: params.toString() });
+  let body: JSX.Element;
+  if (current.error && !current.data) body = <div className="card"><ErrorState error={current.error} onRetry={current.refresh} /></div>;
+  else if (view === 'table') body = <RegisterView findingId={findingId ?? null} />;
+  else if (view === 'queue') body = <PriorityView findings={current.data} loading={current.loading} error={current.error} onRetry={current.refresh} />;
+  else if (view === 'asset') body = <AssetView ranked={ranked} plans={plans} loading={current.loading} onSelect={(id) => (select(id), setView('wheel'))} />;
+  else if (view === 'terrain')
+    body = <TerrainView findings={open} ranked={ranked} plans={plans} loading={current.loading} selectedId={selected?.finding.id ?? null} onSelect={select} onDetails={openDetails} />;
+  else
+    body = (
+      <>
+        <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
+          <section className="card relative flex h-[498px] flex-col overflow-hidden px-[15px] pb-[11px] pt-[11px]" aria-label="Priority wheel">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="panel-title">Priority wheel</h2>
+                <p className="panel-sub mt-[3px]">Clockwise from the top = highest priority first · spoke length = CVSS</p>
+              </div>
+              <ViewChips view={view} onChange={setView} compact />
+            </div>
+            {current.loading ? (
+              <SkeletonRows rows={8} />
+            ) : ranked.length === 0 ? (
+              <EmptyState icon={<Bug className="h-5 w-5" />} title={open.length ? 'No findings at this severity' : 'No open findings'} body={open.length ? 'Choose All to see every open finding.' : 'Findings from every scanner appear here once a scan completes.'} />
+            ) : (
+              <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_322px] gap-2">
+                <div className="relative">
+                  <div className="absolute left-[calc(50%-220px)] top-[-21px]">
+                    <PriorityWheel findings={shown} selectedId={selected?.finding.id ?? null} onSelect={select} statusOf={(f) => wheelStatus(findingStatus(f, plans))} />
+                  </div>
+                </div>
+                <div className="relative -mr-[6px] flex flex-col pt-[13px]">
+                  <h3 className="panel-title text-[9px]">Top of the queue</h3>
+                  <ol className="mt-[9px]">
+                    {ranked.slice(0, 8).map((r, i) => (
+                      <QueueRow key={r.finding.id} r={r} i={i} active={r.finding.id === selected?.finding.id} onSelect={select} />
+                    ))}
+                  </ol>
+                  <button onClick={() => setView('queue')} className="mt-auto pb-[18px] text-left text-[9px] text-ink-faint hover:text-ink-muted" title="Show how priority is scored, factor by factor">
+                    rank = CVSS + environment + sensitive port + scanner agreement →
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="relative mt-auto flex items-center gap-[14px] pl-[1px] text-[10px] text-ink-muted">
+              {SEV_CHIPS.map((s) => (
+                <span key={s} className="flex items-center gap-[6px]">
+                  <span className="h-[5px] w-[5px] rounded-full" style={{ background: SEVERITY_HEX[s] }} aria-hidden />
+                  {SEVERITY_LABEL[s]}
+                </span>
+              ))}
+              <span className="ml-[9px] truncate text-ink-faint">outer dots = exposure signal (filled) · arc = status (violet planned, red verify failed)</span>
+              <DemoNote className="ml-auto" />
+            </div>
+          </section>
+          {selected ? (
+            <FindingPanel ranked={selected} index={selectedIndex} total={ranked.length} onDetails={() => selected && openDetails(selected.finding.id)} />
+          ) : (
+            <aside className="card p-4 text-[11px] text-ink-faint">{current.loading ? <SkeletonRows rows={6} /> : 'Select a finding to see why it ranks where it does.'}</aside>
+          )}
+        </div>
+        <FindingsTable ranked={ranked} plans={plans} selectedId={selected?.finding.id ?? null} onSelect={select} loading={current.loading} />
+      </>
+    );
 
   return (
     <>
-      <PageHeader
-        eyebrow="03 · Finding normalization · CVSS prioritization"
-        title="Vulnerabilities"
-        description="Every finding from every scanner in one shape, ranked by how urgently it should be fixed."
-        icon={<Bug className="h-5 w-5" />}
-        actions={
-          <Button icon={<Download className="h-4 w-4" />} disabled={!rows.length} onClick={() => exportCsv(rows.map((r) => r.finding))}>
-            Export CSV
-          </Button>
-        }
-      />
-
-      <Tabs
-        label="Vulnerability views"
-        value={view}
-        onChange={(v) => update({ view: v === 'register' ? null : v })}
-        tabs={[
-          { value: 'register', label: 'Register', count: base?.length },
-          { value: 'priority', label: 'Priority queue' },
-        ]}
-      />
-
-      <div className="mt-5">
-        {view === 'priority' ? (
-          <PriorityView findings={current.data} loading={current.loading} error={current.error} onRetry={current.refresh} />
-        ) : (
-          <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
-            {/* facets: always shown on wide screens, behind a toggle on narrow ones */}
-            <Button
-              className="lg:hidden"
-              icon={<SlidersHorizontal className="h-4 w-4" />}
-              onClick={() => setFiltersOpen((o) => !o)}
-              aria-expanded={filtersOpen}
-              aria-controls="vuln-filters"
-            >
-              Filters{filtered ? ' · active' : ''}
-            </Button>
-            <aside id="vuln-filters" className={cn('space-y-4', !filtersOpen && 'hidden lg:block')} aria-label="Filters">
-              <Segmented
-                label="Scope"
-                value={scope}
-                onChange={(v) => update({ scope: v === 'current' ? null : v })}
-                options={[
-                  { value: 'current', label: 'Current' },
-                  { value: 'all', label: 'All scans' },
-                ]}
-              />
-              <p className="-mt-2 text-2xs leading-relaxed text-ink-faint">{scope === 'current' ? "Each target's latest scan." : 'Every scan, including repeats.'}</p>
-              <Facet title="Severity">
-                {SEVERITIES.filter((s) => facets.severities.get(s)).map((s) => (
-                  <FacetOption key={s} active={filter.severities.has(s)} onClick={() => toggle('severity', s)} count={facets.severities.get(s) ?? 0}>
-                    <SeverityDot severity={s} /> {SEVERITY_LABEL[s]}
-                  </FacetOption>
-                ))}
-              </Facet>
-              <Facet title="Status">
-                {STATES.filter((s) => facets.states.get(s)).map((s) => (
-                  <FacetOption key={s} active={filter.states.has(s)} onClick={() => toggle('status', s)} count={facets.states.get(s) ?? 0}>
-                    {STATE_LABEL[s]}
-                  </FacetOption>
-                ))}
-              </Facet>
-              <Facet title="Scanner">
-                {[...facets.scanners.entries()].map(([s, n]) => (
-                  <FacetOption key={s} active={filter.scanners.has(s as ScannerName)} onClick={() => toggle('scanner', s)} count={n}>
-                    {SCANNER_LABEL[s as ScannerName] ?? s}
-                  </FacetOption>
-                ))}
-              </Facet>
-              <Facet title="Asset">
-                {[...facets.targets.entries()]
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 12)
-                  .map(([t, n]) => (
-                    <FacetOption key={t} active={filter.targets.has(t)} onClick={() => toggle('target', t)} count={n}>
-                      <span className="truncate font-mono">{t}</span>
-                    </FacetOption>
-                  ))}
-              </Facet>
-            </aside>
-
-            {/* register */}
-            <HudFrame className="min-w-0 overflow-hidden">
-              <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-                <label className="flex h-8 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-line-strong bg-canvas/60 px-2.5 focus-within:border-accent/50">
-                  <Search className="h-3.5 w-3.5 text-ink-faint" />
-                  <input
-                    value={filter.query}
-                    onChange={(e) => update({ q: e.target.value || null })}
-                    placeholder="Search name, CVE, CWE, host, port, template…"
-                    aria-label="Search findings"
-                    className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-ink-faint"
-                  />
-                </label>
-                <span className="flex items-center gap-1.5">
-                  <ArrowDownWideNarrow className="h-3.5 w-3.5 text-ink-faint" aria-hidden />
-                  <Select aria-label="Sort by" value={sort} onChange={(e) => update({ sort: e.target.value === 'priority' ? null : e.target.value })} className="h-8 w-[120px] text-xs">
-                    {SORTS.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </Select>
-                  <Button size="sm" variant="ghost" onClick={() => update({ dir: dir === 'desc' ? 'asc' : null })} aria-label={`Sort ${dir === 'desc' ? 'ascending' : 'descending'}`}>
-                    {dir === 'desc' ? '↓' : '↑'}
-                  </Button>
-                </span>
-                {filtered ? (
-                  <Button size="sm" variant="ghost" icon={<X className="h-3.5 w-3.5" />} onClick={() => update({ q: null, severity: null, scanner: null, target: null, status: null })}>
-                    Clear
-                  </Button>
-                ) : null}
-                <Segmented
-                  label="Visualization"
-                  value={viz}
-                  onChange={(v) => update({ viz: v === 'wheel' ? null : v })}
-                  options={[
-                    { value: 'wheel', label: 'Priority wheel' },
-                    { value: 'terrain', label: 'Terrain' },
-                    { value: 'off', label: 'List only' },
-                  ]}
-                />
-              </div>
-              {viz !== 'off' && rows.length > 0 && (
-                <div className="border-b border-line px-4 py-4">
-                  {viz === 'wheel' ? (
-                    <PriorityWheel findings={rows.map((r) => r.finding)} selectedId={findingId ?? null} onSelect={(id) => navigate({ pathname: `/vulnerabilities/${id}`, search: params.toString() })} />
-                  ) : (
-                    <VulnerabilityTerrain findings={rows.map((r) => r.finding)} selectedId={findingId ?? null} onSelect={(id) => navigate({ pathname: `/vulnerabilities/${id}`, search: params.toString() })} />
-                  )}
-                </div>
-              )}
-              <div className="hidden grid-cols-[44px_minmax(0,1fr)_110px_64px_56px_80px] items-center gap-3 border-b border-line px-4 py-2 text-2xs font-semibold uppercase tracking-wider text-ink-faint md:grid" aria-hidden>
-                <span>Tier</span>
-                <span>Finding</span>
-                <span>Status</span>
-                <span className="text-right">CVSS</span>
-                <span className="text-right">Prio</span>
-                <span className="text-right">Detected</span>
-              </div>
-              {source.loading ? (
-                <SkeletonRows rows={10} />
-              ) : source.error && !base ? (
-                <ErrorState error={source.error} onRetry={source.refresh} />
-              ) : rows.length === 0 ? (
-                <EmptyState icon={<Bug className="h-5 w-5" />} title={base?.length ? 'No findings match' : 'Awaiting scan'} body={base?.length ? 'Clear a filter to see more.' : 'Findings from every scanner appear here once a scan completes.'} />
-              ) : (
-                <VirtualList
-                  label="Findings"
-                  items={rows}
-                  rowHeight={60}
-                  height="calc(100vh - 360px)"
-                  getKey={(r) => r.finding.id}
-                  render={({ finding: f, priority: p }) => (
-                    <button
-                      onClick={() => navigate({ pathname: `/vulnerabilities/${f.id}`, search: params.toString() })}
-                      className={cn(
-                        'grid h-full w-full grid-cols-[44px_minmax(0,1fr)_64px] items-center gap-3 border-b border-line px-4 text-left transition-colors hover:bg-raised/50 md:grid-cols-[44px_minmax(0,1fr)_110px_64px_56px_80px]',
-                        f.id === findingId && 'bg-accent/[0.07] shadow-inset-accent',
-                      )}
-                    >
-                      <TierBadge tier={p.tier} />
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-2">
-                          <SeverityDot severity={f.severity} />
-                          <span className="truncate text-[13px] font-medium text-ink">{f.title}</span>
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-2 truncate font-mono text-[11px] text-ink-faint">
-                          <span className="truncate">
-                            {f.target}
-                            {f.port ? `:${f.port}` : ''}
-                          </span>
-                          {f.scanner && <ScannerBadge scanner={f.scanner} />}
-                          {f.cve_ids[0] && <span>{f.cve_ids[0]}</span>}
-                          {!f.cve_ids[0] && f.cwe_ids[0] && <span>{f.cwe_ids[0]}</span>}
-                          {f.kev_matches.length > 0 && (
-                            <Badge tone="bad" title="On CISA's Known Exploited Vulnerabilities catalog">
-                              KEV
-                            </Badge>
-                          )}
-                        </span>
-                      </span>
-                      <span className="hidden md:block">
-                        <VerifyBadge status={f.verify_status} />
-                      </span>
-                      <span className="text-right">
-                        <CvssChip score={f.cvss_score} source={f.cvss_source} aiScore={f.ai_cvss_score} />
-                      </span>
-                      <span className="hidden text-right font-mono text-xs text-ink tabular md:block">{p.score.toFixed(1)}</span>
-                      <span className="hidden text-right text-2xs text-ink-faint md:block">{timeAgo(f.detected_at)}</span>
-                    </button>
-                  )}
-                />
-              )}
-              {base && (
-                <p className="border-t border-line px-4 py-2 text-2xs text-ink-faint">
-                  {rows.length} of {base.length} findings · {facets.states.get('open') ?? 0} {STATE_LABEL.open.toLowerCase()}
-                </p>
-              )}
-            </HudFrame>
-          </div>
-        )}
-      </div>
-
-      <Drawer open={Boolean(findingId)} onClose={closeDetail} title={selected ? selected.title : 'Finding'}>
-        {selected ? (
-          <VulnerabilityDetails finding={selected} history={all.data} />
+      {header}
+      {body}
+      <Drawer open={Boolean(findingId)} onClose={() => setParam({}, '/vulnerabilities')} title={detailFinding?.title ?? 'Finding'}>
+        {detailFinding ? (
+          <VulnerabilityDetails finding={detailFinding} history={all.data} />
         ) : all.loading ? (
           <SkeletonRows rows={8} />
         ) : (
@@ -311,32 +201,101 @@ export function VulnerabilitiesPage(): JSX.Element {
   );
 }
 
-function Facet({ title, children }: { title: string; children: React.ReactNode }): JSX.Element | null {
-  const items = Array.isArray(children) ? children.filter(Boolean) : children;
-  if (Array.isArray(items) && items.length === 0) return null;
+const wheelStatus = (s: FindingStatus): WheelStatus => (s === 'planned' ? 'planned' : s === 'verify failed' || s === 'still detected' ? 'verify_failed' : s === 'open' ? 'open' : 'other');
+
+const VIEW_LABEL: { value: VulnView; label: string }[] = [
+  { value: 'terrain', label: 'Terrain' },
+  { value: 'table', label: 'Table' },
+  { value: 'asset', label: 'By asset' },
+];
+
+/** The view switch. On the wheel it sits in the panel header; elsewhere beside the page title. */
+function ViewChips({ view, onChange, compact }: { view: VulnView; onChange: (v: VulnView) => void; compact?: boolean }): JSX.Element {
+  const items = compact ? [{ value: 'wheel' as VulnView, label: 'Wheel' }, ...VIEW_LABEL] : view === 'terrain' ? VIEW_LABEL : [{ value: 'wheel' as VulnView, label: 'Wheel' }, ...VIEW_LABEL];
   return (
-    <section>
-      <h3 className="label mb-1.5">{title}</h3>
-      <ul className="space-y-0.5">{children}</ul>
-    </section>
+    <div className="flex gap-[6px]" role="group" aria-label="Vulnerability views">
+      {items.map((v) => (
+        <HeaderChip key={v.value} active={view === v.value} onClick={() => onChange(v.value)}>
+          {v.label}
+        </HeaderChip>
+      ))}
+    </div>
   );
 }
 
-function FacetOption({ active, onClick, count, children }: { active: boolean; onClick: () => void; count: number; children: React.ReactNode }): JSX.Element {
+function QueueRow({ r, i, active, onSelect }: { r: Ranked; i: number; active: boolean; onSelect: (id: string) => void }): JSX.Element {
+  const f = r.finding;
+  const cvss = f.cvss_score ?? f.ai_cvss_score ?? r.priority.base;
+  const color = SEVERITY_HEX[f.severity];
   return (
     <li>
-      <button
-        onClick={onClick}
-        aria-pressed={active}
-        className={cn(
-          'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs transition-colors',
-          active ? 'bg-accent/[0.1] text-ink shadow-inset-accent' : 'text-ink-muted hover:bg-raised/70 hover:text-ink',
-        )}
-      >
-        <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-        <span className="font-mono text-2xs text-ink-faint tabular">{count}</span>
+      <button onClick={() => onSelect(f.id)} className={cn('grid h-[36.6px] w-full grid-cols-[25px_minmax(0,1fr)_100px_32px] items-center gap-x-0 text-left', active && 'text-ink')}>
+        <span className="font-mono text-[9px] text-ink-faint">#{i + 1}</span>
+        <span className="min-w-0 pr-2">
+          <span className={cn('block truncate text-[10.5px] font-medium leading-[13px]', active ? 'text-accent' : 'text-ink')}>{f.title}</span>
+          <span className="block truncate text-[9px] leading-[12px] text-ink-muted">
+            {f.target ?? '—'} · {exposureLabel(f)}
+          </span>
+        </span>
+        <span className="h-[5px] overflow-hidden rounded-full bg-elevated">
+          <span className="block h-full rounded-full" style={{ width: `${cvss * 10}%`, background: color }} />
+        </span>
+        <span className="text-right font-mono text-[10px] font-semibold" style={{ color }}>
+          {cvss.toFixed(1)}
+        </span>
       </button>
     </li>
   );
 }
 
+function FindingsTable({ ranked, plans, selectedId, onSelect, loading }: { ranked: Ranked[]; plans: Map<string, Remediation>; selectedId: string | null; onSelect: (id: string) => void; loading: boolean }): JSX.Element {
+  return (
+    <section className="card mt-[13px] overflow-hidden" aria-label="Ranked findings">
+      <div className="grid grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line px-[15px] pb-[7px] pt-[10px]" aria-hidden>
+        <span className="th">Rank</span>
+        <span className="th">Finding</span>
+        <span className="th">Asset</span>
+        <span className="th">CVSS</span>
+        <span className="th">Exposure</span>
+        <span className="th text-right">Status</span>
+      </div>
+      {loading ? (
+        <SkeletonRows rows={6} />
+      ) : ranked.length === 0 ? (
+        <EmptyState title="No open findings" />
+      ) : (
+        <ol className="max-h-[282px] overflow-y-auto">
+          {ranked.map((r, i) => {
+            const f = r.finding;
+            const cvss = f.cvss_score ?? f.ai_cvss_score;
+            return (
+              <li key={f.id}>
+                <button
+                  onClick={() => onSelect(f.id)}
+                  className={cn(
+                    'grid h-[28.4px] w-full grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line/70 px-[15px] text-left text-[11px] transition-colors hover:bg-raised/40',
+                    f.id === selectedId && 'bg-accent/[0.05]',
+                  )}
+                >
+                  <span className="font-mono text-[10px] text-ink-faint">#{i + 1}</span>
+                  <span className="flex min-w-0 items-center gap-[6px]">
+                    <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: SEVERITY_HEX[f.severity] }} aria-hidden />
+                    <span className="truncate text-ink">{f.title}</span>
+                  </span>
+                  <span className="truncate font-mono text-[10.5px] text-ink">{f.target ?? '—'}</span>
+                  <span className="font-mono text-[10.5px]" style={{ color: SEVERITY_HEX[f.severity] }} title={cvss === null ? 'No CVSS from the scanner' : undefined}>
+                    {cvss === null ? '—' : cvss.toFixed(1)}
+                  </span>
+                  <span className="truncate text-ink-muted">{exposureLabel(f)}</span>
+                  <span className="text-right">
+                    <StatusPill status={findingStatus(f, plans)} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
