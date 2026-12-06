@@ -88,7 +88,7 @@ export function Shell(): JSX.Element {
         </main>
         </TopBarSlotContext.Provider>
       </div>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onOpenAssistant={prefs.assistant ? () => setAssistantOpen(true) : undefined} />
       {prefs.assistant && <Assistant open={assistantOpen} onOpenChange={setAssistantOpen} />}
     </div>
   );

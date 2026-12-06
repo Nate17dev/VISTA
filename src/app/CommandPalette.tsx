@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CornerDownLeft, Radar, Search, Server, ShieldAlert } from 'lucide-react';
+import { Bot, CornerDownLeft, Radar, Search, Server, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/format';
 import type { Severity } from '@/lib/types';
 import { SeverityDot } from '@/ui';
@@ -14,9 +14,11 @@ interface Result {
   hint: string;
   to: string;
   icon: JSX.Element;
+  /** Runs instead of navigating. */
+  run?: () => void;
 }
 
-export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }): JSX.Element {
+export function CommandPalette({ open, onClose, onOpenAssistant }: { open: boolean; onClose: () => void; onOpenAssistant?: () => void }): JSX.Element {
   const navigate = useNavigate();
   const findings = useCurrentFindings().data ?? [];
   const scans = useScans().data ?? [];
@@ -40,7 +42,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       const Icon = i.icon;
       return { id: i.to, label: i.label, hint: 'Page', to: i.to, icon: <Icon className="h-4 w-4 text-ink-faint" /> };
     });
-    if (!q) return pages;
+    const commands: Result[] =
+      onOpenAssistant && match('Open VISTA assistant', 'AI analyst chat')
+        ? [{ id: 'cmd-assistant', label: 'Open VISTA assistant', hint: 'Ctrl J', to: '', icon: <Bot className="h-4 w-4 text-ai-soft" />, run: onOpenAssistant }]
+        : [];
+    if (!q) return [...pages, ...commands];
     const found: Result[] = findings
       .filter((f) => match(f.title, f.target, f.port?.toString(), ...f.cve_ids, ...f.cwe_ids))
       .slice(0, 8)
@@ -59,15 +65,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       .filter((a) => match(a.host, a.name))
       .slice(0, 5)
       .map((a) => ({ id: a.id, label: a.host, hint: `asset · ${a.environment}`, to: `/vulnerabilities?target=${encodeURIComponent(a.host)}`, icon: <Server className="h-4 w-4 text-ink-faint" /> }));
-    return [...pages, ...hosts, ...found, ...scanned];
-  }, [query, findings, scans, assets]);
+    return [...pages, ...commands, ...hosts, ...found, ...scanned];
+  }, [query, findings, scans, assets, onOpenAssistant]);
 
   useEffect(() => setIndex(0), [query]);
 
   const choose = (r: Result | undefined): void => {
     if (!r) return;
     onClose();
-    navigate(r.to);
+    if (r.run) r.run();
+    else navigate(r.to);
   };
 
   return (

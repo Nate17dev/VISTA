@@ -81,7 +81,7 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
         {open && (
           <motion.section
             aria-label="AI analyst"
-            className="fixed bottom-24 right-3 z-dock flex h-[560px] max-h-[calc(100vh-140px)] w-[min(400px,calc(100vw-24px))] sm:right-6 flex-col overflow-hidden rounded-2xl border border-ai/25 bg-panel/95 shadow-pop backdrop-blur-md"
+            className="fixed bottom-6 right-3 z-dock flex h-[560px] max-h-[calc(100vh-80px)] w-[min(400px,calc(100vw-24px))] sm:right-6 flex-col overflow-hidden rounded-2xl border border-ai/25 bg-panel/95 shadow-pop backdrop-blur-md"
             initial={{ opacity: 0, y: 16, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
@@ -205,16 +205,7 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
         )}
       </AnimatePresence>
 
-      <motion.button
-        onClick={() => onOpenChange(!open)}
-        aria-label={open ? 'Close VISTA assistant' : 'Open VISTA assistant'}
-        aria-expanded={open}
-        className="fixed bottom-6 right-3 z-dock sm:right-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-ai/30 bg-panel/90 shadow-glow-ai backdrop-blur"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-      >
-        <RobotFace size={36} thinking={pending} />
-      </motion.button>
+      {/* No floating launcher: the approved references draw none. Open with Ctrl+J or from the command palette. */}
     </>
   );
 }
