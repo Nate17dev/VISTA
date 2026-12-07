@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, LogOut, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { useAiConfig, useDatabase, useScanners, useSecuritySettings } from '@/app/data';
 import { useSession } from '@/app/session';
-import { DemoNote } from '@/components/DemoNote';
 import { ServiceOrbit } from '@/components/ServiceOrbit';
 import { api, errorMessage, paths } from '@/lib/api';
 import { bridge, type AppInfo } from '@/lib/bridge';
@@ -205,7 +204,7 @@ function AiSection({
       <section className="card relative flex h-[580px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Service orbit">
         <h2 className="panel-title">Service orbit</h2>
         <p className="panel-sub mt-[3px]">Rings = trust distance · node colour = last check result</p>
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div className="min-h-0 flex-1 pt-[6px]">
           <ServiceOrbit
             scanners={scanners}
             ops={ops.data?.tools ?? null}
@@ -216,9 +215,6 @@ function AiSection({
             aiTestOk={test ? test.ok : null}
             dataMode={mode}
           />
-        </div>
-        <div className="flex justify-end">
-          <DemoNote />
         </div>
       </section>
 

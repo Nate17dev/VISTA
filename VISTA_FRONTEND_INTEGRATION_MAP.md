@@ -55,13 +55,13 @@ Flask backend (backend/app, 127.0.0.1 only)
 | Route | Page | Reads | Writes |
 |---|---|---|---|
 | `/dashboard` | Command Center | scans, findings, assets, remediations, summary, tools, AI config, activity | — |
-| `/scans`, `/scans/:id` | Scan Center | scans (+jobs), scanners, assets, scan findings, activity | start, cancel scan, cancel job |
+| `/scans?view=chamber\|radar\|history`, `/scans/:id` | Scanning | scans (+jobs), scanners, assets, scan findings, activity | start, cancel scan, cancel job |
 | `/assets?view=galaxy\|city\|table\|risk` | Assets | assets, scans, current findings (`components/AssetSkyline.tsx` model) | register, authorize, revoke |
 | `/vulnerabilities?view=wheel\|terrain\|table\|asset\|queue`, `/vulnerabilities/:id` (drawer) | Vulnerabilities | current findings, all findings, remediations (status), finding (evidence) | re-test |
-| `/analyst`, `/analyst/:id` | AI Analyst | findings, analysis, AI config | analyze, analyst briefings (chat) |
+| `/analyst/:id?view=scenario\|stack`, `?tab=briefings` | AI Analysis | findings, analysis, AI config | analyze, analyst briefings (chat) |
 | `/remediation`, `/remediation/:id` | Remediation | findings, remediations, activity | propose, modify, approve, reject, applied, re-test, export |
 | `/attack-surface` | Attack Surface | assets, scans, findings | — |
-| `/reports` | Reports | scans, scan findings, remediations, activity | generate, save |
+| `/reports?scan=&view=flat` | Reports | scans, scan findings, remediations, activity | generate, save |
 | `/activity` | Activity | activity | CSV export (local) |
 | `/tools` | Tools | scanners, tools health, database, logs | diagnostics, template update |
 | `/settings/:section` | Settings | AI config, scanner settings, security settings | save each |
@@ -78,6 +78,12 @@ routes and are reached from the command palette (Ctrl K) and Settings → Scanne
 | Vulnerabilities · Terrain (04) | x = `exposureScore`, y = CVSS, size = priority; "Has exploit" = CISA KEV match | EPSS (shown "—"), asset value |
 | Assets · Galaxy (05) | groups from `roleOf` (host name, then ports); size = environment; colour = worst open finding; dashed = not scanned in 14 d | owner, business criticality, OS, dependencies |
 | Assets · City (06) | subnet from the address scanners reported; height/colour = risk (top priority × 10); beacon = exposure signal | OS, owner, zone names, unregistered-host count |
+| Reconnaissance (07) | recon range view + sweeps; Hilbert layout zoomed to 64 blocks; a block is in scope when any host is an authorized asset (`lib/recon.ts` `assetFor`, short names match) | zone names |
+| Scanning · Chamber (08) / Radar (09) | running scans' jobs (`jobPercent`), findings by job, ops status for YARA/ClamAV, nine steps from `pipelineSteps()`; log = job start/finish + finding detection times | streamed log lines, pause |
+| AI Analysis · Attack scenario (10) / Reasoning stack (11) | the stored analysis record: observed = `evidence_facts`, inferred = scenario sentences; C/I/A from the CVSS vector | per-claim citations, "speculative" label, Queued/Sent timestamps, blast radius |
+| Activity (12) | audit log; arcs/FOLLOWS = previous event on the same ref_type+ref_id | cross-record `caused_by` |
+| Reports · Deck (01) / Flat preview (02) | scan, its findings, analyses, plans; history = audit log `report` events | report ids, HTML, SARIF, schedules, audience, redaction |
+| Settings (13/14) | AI config, scanner registry, ops status, database check, lab targets | masked key value, second provider, redacted-evidence mode, auto-verify |
 
 ## Data modes
 

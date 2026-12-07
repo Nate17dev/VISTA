@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { DemoNote } from './DemoNote';
 import type { BackendState } from '@/lib/bridge';
 import type { AIConfig, OpsToolStatus, ScannerInfo } from '@/lib/types';
 
@@ -49,7 +50,7 @@ function scannerNode(id: string, label: string, s: ScannerInfo | undefined): Orb
 function opsNode(id: string, label: string, t: OpsToolStatus | undefined): OrbitNode {
   const [x, y] = POS[id];
   if (!t) return { id, label, sub: 'not checked', state: 'unavailable', x, y };
-  if (t.signatures?.stale) return { id, label, sub: `DB ${t.signatures.age_days ?? '?'} d old`, state: 'attention', x, y };
+  if (t.signatures?.stale) return { id, label, sub: t.signatures.age_days === null ? 'signature DB stale' : `DB ${t.signatures.age_days} d old`, state: 'attention', x, y };
   if (t.state === 'ready') return { id, label, sub: t.version ? `${t.version} · ready` : 'ready', state: 'ready', x, y };
   if (t.state === 'degraded' || t.state === 'configuration_required' || t.state === 'not_tested') return { id, label, sub: t.state.replace(/_/g, ' '), state: 'attention', x, y };
   return { id, label, sub: t.state === 'not_installed' ? 'unavailable' : t.state.replace(/_/g, ' '), state: 'unavailable', x, y };
@@ -124,8 +125,9 @@ export function ServiceOrbit({
   const NIM: [number, number] = [918, 216];
 
   return (
-    <div className="relative h-full">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="VISTA service trust map">
+    <div className="flex h-full w-full flex-col">
+      {/* Fills the panel's free space and scales to fit, so it is never shrink-wrapped to nothing. */}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="block min-h-0 w-full flex-1" role="img" aria-label="VISTA service trust map">
         <defs>
           <radialGradient id="orbit-core-glow">
             <stop offset="0%" stopColor={CYAN} stopOpacity="0.22" />
@@ -217,12 +219,12 @@ export function ServiceOrbit({
           </text>
         </g>
       </svg>
-      <div className="absolute bottom-0 left-0 right-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+      <div className="flex flex-wrap items-center gap-x-[14px] gap-y-1 pt-[6px] text-[10px] text-ink-muted">
         <Legend color={OK} label="Ready" />
         <Legend color={WARN} label="Needs attention" />
         <Legend color={IDLE} label="Unavailable" />
         <Legend color={AI} label="External AI" />
-        {dataMode === 'demo' && <span className="ml-auto font-mono text-[11px] text-ink-faint">sample workspace · not live data</span>}
+        <DemoNote className="ml-auto" />
       </div>
     </div>
   );
@@ -231,7 +233,7 @@ export function ServiceOrbit({
 function Legend({ color, label }: { color: string; label: string }): JSX.Element {
   return (
     <span className="flex items-center gap-1.5">
-      <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden />
+      <span className="h-[5px] w-[5px] rounded-full" style={{ background: color }} aria-hidden />
       {label}
     </span>
   );
