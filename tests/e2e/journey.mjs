@@ -333,7 +333,7 @@ await step('routes: every section renders, legacy links redirect', async () => {
     ['#/assets', 'Assets'],
     ['#/attack-surface', 'Attack Surface'],
     ['#/vulnerabilities', 'Vulnerabilities'],
-    ['#/analyst', 'AI Security Analyst'],
+    ['#/analyst', 'AI Analysis'],
     ['#/remediation', 'Remediation'],
     ['#/reports', 'Reports'],
     ['#/activity', 'Activity'],
@@ -446,7 +446,7 @@ await step('AI analysis (local stub) and AI-proposed CVSS', async () => {
   if (!ctoId) throw new Error(`no X-Content-Type-Options finding (got: ${findings.map((f) => f.title).join('; ')})`);
   await go(`#/analyst/${ctoId}`);
   await page.getByRole('button', { name: 'Analyze with NIM' }).click();
-  await page.getByText('What the scanner data shows').waitFor({ timeout: 60_000 });
+  await page.getByText('Evidence referenced').waitFor({ timeout: 60_000 });
   await page.getByText(STUB_MODEL).first().waitFor({ timeout: 5_000 });
   await shot('analyst-analysis');
   await audit('analyst-analysis');
