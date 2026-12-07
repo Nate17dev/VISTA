@@ -1,119 +1,63 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BrainCircuit, CheckCircle2, Info, KeyRound, LogOut, Server, ShieldHalf, SlidersHorizontal, Zap } from 'lucide-react';
-import { useAiConfig, useScanners } from '@/app/data';
+import { CheckCircle2, LogOut, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
+import { useAiConfig, useDatabase, useScanners, useSecuritySettings } from '@/app/data';
 import { useSession } from '@/app/session';
-import { HudFrame } from '@/components/HudFrame';
+import { DemoNote } from '@/components/DemoNote';
 import { ServiceOrbit } from '@/components/ServiceOrbit';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, paths } from '@/lib/api';
 import { bridge, type AppInfo } from '@/lib/bridge';
-import { cn } from '@/lib/format';
-import { invalidate } from '@/lib/query';
-import type { AIConfig } from '@/lib/types';
+import { cn, timeAgo } from '@/lib/format';
+import { invalidate, useQuery } from '@/lib/query';
+import type { AIConfig, ScannerInfo } from '@/lib/types';
 import { ScannerPaths, SecuritySection } from './settings/ScannerSettings';
-import { AiUnavailable, Badge, Button, Card, CardHeader, CodeBlock, Detail, ErrorState, Field, Input, PageHeader, SkeletonRows, Toggle, useToast } from '@/ui';
-import { Settings as SettingsIcon } from 'lucide-react';
+import { AiUnavailable, Button, Card, CardHeader, Detail, HeaderChip, PageHeader, SkeletonRows, Toggle, useToast } from '@/ui';
+
+/* Settings (design/references 13 / 14). The AI provider section is the
+ * reference layout: section nav, the service orbit, the AI provider form,
+ * and Scanners / Authorized targets / Safety panels. Every status is a real
+ * check result; options VISTA does not have are disabled and say so. */
+
+const NOT_YET = 'Not available yet: VISTA does not offer this option';
 
 const SECTIONS = [
-  { id: 'ai', label: 'AI provider', icon: BrainCircuit },
-  { id: 'scanners', label: 'Scanners', icon: Server },
-  { id: 'security', label: 'Security', icon: ShieldHalf },
-  { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
-  { id: 'about', label: 'About', icon: Info },
+  { id: 'ai', label: 'AI provider' },
+  { id: 'scanners', label: 'Scanners' },
+  { id: 'security', label: 'Targets & scope' },
+  { id: 'preferences', label: 'Appearance' },
+  { id: 'about', label: 'About' },
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number]['id'];
+type Form = AIConfig['settings'];
+type TestResult = { ok: true; model: string; latency_ms: number; at: string } | { ok: false; error: unknown; at: string } | null;
+
+const scannerReady = (s: ScannerInfo): boolean => s.health === 'ready';
 
 export function SettingsPage(): JSX.Element {
   const { section } = useParams();
   const current: SectionId = SECTIONS.some((s) => s.id === section) ? (section as SectionId) : 'ai';
-  return (
-    <>
-      <PageHeader eyebrow="System · configuration" title="Settings" description="AI provider, scanners, scan safety and console preferences." icon={<SettingsIcon className="h-5 w-5" />} />
-      <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
-        <nav className="card flex h-fit gap-1 overflow-x-auto p-1.5 lg:block" aria-label="Settings sections">
-          {SECTIONS.map((s) => (
-            <NavLink
-              key={s.id}
-              to={`/settings/${s.id}`}
-              className={cn(
-                'flex h-9 shrink-0 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium transition-colors',
-                current === s.id ? 'bg-accent/[0.08] text-ink shadow-inset-accent' : 'text-ink-muted hover:bg-raised/60 hover:text-ink',
-              )}
-            >
-              <s.icon className={cn('h-4 w-4', current === s.id ? 'text-accent' : 'text-ink-faint')} />
-              {s.label}
-            </NavLink>
-          ))}
-        </nav>
-        <motion.div key={current} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="min-w-0 space-y-5">
-          {current === 'ai' && <AiProvider />}
-          {current === 'scanners' && <ScannerPaths />}
-          {current === 'security' && <SecuritySection />}
-          {current === 'preferences' && <Preferences />}
-          {current === 'about' && <About />}
-        </motion.div>
-      </div>
-    </>
-  );
-}
-
-const MODEL_SUGGESTIONS = [
-  'meta/llama-3.3-70b-instruct',
-  'meta/llama-3.1-405b-instruct',
-  'nvidia/llama-3.1-nemotron-70b-instruct',
-  'mistralai/mixtral-8x22b-instruct-v0.1',
-  'qwen/qwen2.5-coder-32b-instruct',
-];
-
-type Form = AIConfig['settings'];
-
-function AiProvider(): JSX.Element {
   const toast = useToast();
-  const { operator, backend, mode } = useSession();
+  const { operator } = useSession();
   const config = useAiConfig();
   const scanners = useScanners();
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [test, setTest] = useState<TestResult>(null);
   const [testing, setTesting] = useState(false);
-  const [test, setTest] = useState<{ ok: true; model: string; latency_ms: number } | { ok: false; error: unknown } | null>(null);
+  const [rechecking, setRechecking] = useState(false);
 
   useEffect(() => {
     if (config.data) setForm(config.data.settings);
   }, [config.data]);
 
-  // The orbit is overall service health (scanners, backend, AI reachability) -
-  // it renders even when the AI config form itself can't (no key, demo mode,
-  // a fetch error), since those are exactly the states it needs to show.
-  const orbit = (
-    <HudFrame designation="Service orbit" className="p-5">
-      <ServiceOrbit scanners={scanners.data?.scanners ?? []} ops={null} backendState={backend.state} databaseOk={null} desktop={bridge() !== null} aiConfig={config.data ?? null} aiTestOk={null} dataMode={mode} />
-    </HudFrame>
-  );
-
-  if (config.loading)
-    return (
-      <>
-        {orbit}
-        <Card><SkeletonRows rows={6} /></Card>
-      </>
-    );
-  if (config.error || !config.data || !form)
-    return (
-      <>
-        {orbit}
-        <Card className="p-5">{config.error ? <AiUnavailable error={config.error} onRetry={config.refresh} /> : <ErrorState error="No configuration" />}</Card>
-      </>
-    );
-
-  const saved = config.data.settings;
-  const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== saved[k]);
-  const set = <K extends keyof Form>(key: K, value: Form[K]): void => setForm((f) => (f ? { ...f, [key]: value } : f));
-  const key = config.data.key;
+  const saved = config.data?.settings ?? null;
+  const dirty = Boolean(form && saved && (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== saved[k]));
 
   const save = async (): Promise<void> => {
+    if (!form) return;
     setSaving(true);
     setError(null);
     try {
@@ -130,105 +74,364 @@ function AiProvider(): JSX.Element {
 
   const runTest = async (): Promise<void> => {
     setTesting(true);
-    setTest(null);
     try {
       const r = await api.testAi();
-      setTest({ ok: true, model: r.model, latency_ms: r.latency_ms });
+      setTest({ ok: true, model: r.model, latency_ms: r.latency_ms, at: new Date().toISOString() });
     } catch (err) {
-      setTest({ ok: false, error: err });
+      setTest({ ok: false, error: err, at: new Date().toISOString() });
     } finally {
       setTesting(false);
     }
   };
 
+  const recheck = async (): Promise<void> => {
+    setRechecking(true);
+    try {
+      await api.scanners(true);
+      await invalidate('/api/scanners', '/api/ops/status', '/api/system/database');
+    } catch (err) {
+      toast.error('Re-check failed', errorMessage(err));
+    } finally {
+      setRechecking(false);
+    }
+  };
+
+  const checkedAt = scanners.data?.checked_at ?? null;
+  const notReady = (scanners.data?.scanners ?? []).filter((s) => !scannerReady(s)).length;
+
   return (
     <>
-      {orbit}
-      <HudFrame designation="AI provider">
-        <CardHeader title="NVIDIA NIM" subtitle="Powers AI analysis, remediation plans and the assistant" icon={<BrainCircuit className="h-4 w-4" />} actions={<Badge tone={form.enabled && key.configured ? 'ok' : 'warn'}>{form.enabled ? (key.configured ? 'Ready' : 'Needs a key') : 'Disabled'}</Badge>} />
-        <div className="p-5">
-          <div className={cn('flex items-start gap-3 rounded-xl border p-4', key.configured ? 'border-ok/25 bg-ok/[0.05]' : 'border-warn/30 bg-warn/[0.05]')}>
-            <KeyRound className={cn('mt-0.5 h-4 w-4 shrink-0', key.configured ? 'text-ok' : 'text-warn')} />
-            <div className="min-w-0 flex-1 text-xs leading-relaxed">
-              {key.configured ? (
-                <>
-                  <p className="font-semibold text-ink">API key configured</p>
-                  <p className="mt-0.5 text-ink-muted">
-                    <span className="font-mono">{key.variable}</span> from {key.source}
-                    {key.path && <span className="block break-all font-mono text-ink-faint">{key.path}</span>}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-semibold text-ink">No API key found</p>
-                  <p className="mt-0.5 text-ink-muted">Add your key to this file, then restart VISTA:</p>
-                  <p className="mt-1 break-all font-mono text-ink">{key.expected_path}</p>
-                  <div className="mt-2">
-                    <CodeBlock>NVIDIA_API_KEY=nvapi-your-key-here</CodeBlock>
-                  </div>
-                </>
-              )}
-              <p className="mt-2 text-ink-faint">For security the key is never entered or shown in the console; only the backend reads it.</p>
-            </div>
+      <PageHeader
+        title="Settings"
+        description="Providers, scanners, scope and safety · every status below is a real check result, not a label"
+        actions={
+          current === 'ai' ? (
+            <>
+              <Button disabled={!dirty || saving} onClick={() => saved && setForm(saved)}>
+                Reset section
+              </Button>
+              <Button variant="primary" disabled={!dirty} loading={saving} onClick={() => void save()}>
+                Save changes
+              </Button>
+            </>
+          ) : undefined
+        }
+        aside={
+          <>
+            <HeaderChip active={Boolean(checkedAt)}>{checkedAt ? `All checks ran ${timeAgo(checkedAt)}` : 'Checks not run yet'}</HeaderChip>
+            <HeaderChip onClick={() => void recheck()} title="Run every scanner and tool check again">
+              <RefreshCw className={cn('h-[10px] w-[10px]', rechecking && 'animate-spin')} /> Re-check
+            </HeaderChip>
+          </>
+        }
+      />
+      <div className={cn('grid gap-[13px]', current === 'ai' ? 'xl:grid-cols-[183px_minmax(0,1fr)_342px]' : 'lg:grid-cols-[183px_minmax(0,1fr)]')}>
+        <nav className="card flex h-[580px] flex-col p-[9px]" aria-label="Settings sections">
+          <ul className="space-y-[4px]">
+            {SECTIONS.map((s) => {
+              const tone = s.id === 'scanners' ? (notReady ? 'bg-warn' : 'bg-ok') : s.id === 'ai' ? (config.data?.settings.enabled && config.data.key.configured ? 'bg-ok' : 'bg-warn') : s.id === 'about' || s.id === 'preferences' ? 'bg-ink-faint' : 'bg-ok';
+              return (
+                <li key={s.id}>
+                  <NavLink
+                    to={`/settings/${s.id}`}
+                    className={cn('flex h-[31px] items-center gap-[10px] rounded-[6px] px-[12px] text-[11.5px] transition-colors', current === s.id ? 'border border-accent/30 bg-elevated/70 text-ink' : 'text-ink-muted hover:bg-raised/60 hover:text-ink')}
+                  >
+                    <span className={cn('h-[5px] w-[5px] rounded-full', tone)} aria-hidden />
+                    {s.label}
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-auto rounded-[6px] border border-dashed border-line-strong px-[10px] py-[9px] text-[9.5px] leading-[14px] text-ink-muted">
+            <p className="text-[10px] font-semibold text-ink">Secrets</p>
+            API keys are never displayed and never reach the console: only the backend reads them.
           </div>
-
-          <div className="mt-5 space-y-5">
-            <Toggle checked={form.enabled} onChange={(v) => set('enabled', v)} label="Enable AI features" description="When off, analysis, remediation plans and the assistant report AI as unavailable." />
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Model" hint="Any chat model id from build.nvidia.com">
-                {(id) => (
-                  <>
-                    <Input id={id} value={form.model} onChange={(e) => set('model', e.target.value)} list="nim-models" className="font-mono" spellCheck={false} />
-                    <datalist id="nim-models">
-                      {MODEL_SUGGESTIONS.map((m) => (
-                        <option key={m} value={m} />
-                      ))}
-                    </datalist>
-                  </>
-                )}
-              </Field>
-              <Field label="Endpoint" hint="HTTPS, or http://localhost for a self-hosted NIM">
-                {(id) => <Input id={id} value={form.base_url} onChange={(e) => set('base_url', e.target.value)} className="font-mono" spellCheck={false} />}
-              </Field>
-              <Field label="Timeout (seconds)" hint="5 – 120">
-                {(id) => <Input id={id} type="number" min={5} max={120} value={form.timeout_seconds} onChange={(e) => set('timeout_seconds', Number(e.target.value))} />}
-              </Field>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Temperature" hint="0 – 1">
-                  {(id) => <Input id={id} type="number" min={0} max={1} step={0.1} value={form.temperature} onChange={(e) => set('temperature', Number(e.target.value))} />}
-                </Field>
-                <Field label="Max tokens" hint="256 – 8192">
-                  {(id) => <Input id={id} type="number" min={256} max={8192} step={256} value={form.max_tokens} onChange={(e) => set('max_tokens', Number(e.target.value))} />}
-                </Field>
-              </div>
-            </div>
-            {error && <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad">{error}</p>}
-          </div>
+        </nav>
+        <motion.div key={current} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={cn('min-w-0', current === 'ai' ? 'contents' : 'space-y-5')}>
+          {current === 'ai' && (
+            <AiSection config={config} form={form} setForm={setForm} error={error} test={test} testing={testing} dirty={dirty} onTest={() => void runTest()} scanners={scanners.data?.scanners ?? []} />
+          )}
+          {current === 'scanners' && <ScannerPaths />}
+          {current === 'security' && <SecuritySection />}
+          {current === 'preferences' && <Preferences />}
+          {current === 'about' && <About />}
+        </motion.div>
+      </div>
+      {current === 'ai' && (
+        <div className="mt-[13px] grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_412px]">
+          <ScannersPanel scanners={scanners.data?.scanners ?? []} loading={scanners.loading} />
+          <TargetsPanel />
+          <SafetyPanel />
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
-          <Button variant="ghost" disabled={!dirty || saving} onClick={() => setForm(saved)}>
-            Discard
-          </Button>
-          <Button variant="primary" disabled={!dirty} loading={saving} onClick={() => void save()}>
-            Save changes
-          </Button>
-          <Button className="ml-auto" variant="ai" icon={<Zap className="h-4 w-4" />} loading={testing} disabled={dirty} title={dirty ? 'Save first' : undefined} onClick={() => void runTest()}>
-            Test connection
-          </Button>
-        </div>
-      </HudFrame>
-      {test &&
-        (test.ok ? (
-          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3 rounded-xl border border-ok/25 bg-ok/[0.06] p-4 text-xs">
-            <CheckCircle2 className="h-4 w-4 text-ok" />
-            <span className="text-ink">
-              Connected. <span className="font-mono">{test.model}</span> answered in {(test.latency_ms / 1000).toFixed(1)}s.
-            </span>
-          </motion.div>
-        ) : (
-          <AiUnavailable error={test.error} onRetry={() => void runTest()} />
-        ))}
+      )}
     </>
+  );
+}
+
+function AiSection({
+  config,
+  form,
+  setForm,
+  error,
+  test,
+  testing,
+  dirty,
+  onTest,
+  scanners,
+}: {
+  config: ReturnType<typeof useAiConfig>;
+  form: Form | null;
+  setForm: (f: Form) => void;
+  error: string | null;
+  test: TestResult;
+  testing: boolean;
+  dirty: boolean;
+  onTest: () => void;
+  scanners: ScannerInfo[];
+}): JSX.Element {
+  const { backend, mode } = useSession();
+  const ops = useQuery(paths.opsStatus, api.opsStatus, { poll: 60_000 });
+  const database = useDatabase();
+  const [showLast, setShowLast] = useState(false);
+  const set = <K extends keyof Form>(key: K, value: Form[K]): void => {
+    if (form) setForm({ ...form, [key]: value });
+  };
+  const key = config.data?.key;
+  const status = !config.data ? 'Unavailable' : !form?.enabled ? 'Disabled' : !key?.configured ? 'Needs a key' : test?.ok ? 'Connected' : test && !test.ok ? 'Test failed' : 'Configured';
+
+  return (
+    <>
+      <section className="card relative flex h-[580px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Service orbit">
+        <h2 className="panel-title">Service orbit</h2>
+        <p className="panel-sub mt-[3px]">Rings = trust distance · node colour = last check result</p>
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <ServiceOrbit
+            scanners={scanners}
+            ops={ops.data?.tools ?? null}
+            backendState={backend.state}
+            databaseOk={database.data ? true : database.error ? false : null}
+            desktop={bridge() !== null}
+            aiConfig={config.data ?? null}
+            aiTestOk={test ? test.ok : null}
+            dataMode={mode}
+          />
+        </div>
+        <div className="flex justify-end">
+          <DemoNote />
+        </div>
+      </section>
+
+      <aside className="card flex h-[580px] flex-col px-[15px] pb-[13px] pt-[13px]" aria-label="AI provider">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="panel-title text-ai-soft">✦ AI provider</p>
+            <h2 className="mt-[4px] text-[14px] font-semibold text-ink">NVIDIA NIM</h2>
+          </div>
+          <span className={cn('inline-flex items-center gap-[5px] rounded-[3px] border px-[6px] text-[9.5px] leading-[16px]', status === 'Connected' || status === 'Configured' ? 'border-ok/40 bg-ok/10 text-ok' : 'border-warn/40 bg-warn/10 text-warn')}>
+            <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden />
+            {status}
+          </span>
+        </div>
+        {config.loading ? (
+          <SkeletonRows rows={6} />
+        ) : config.error || !form || !key ? (
+          <div className="mt-4">
+            <AiUnavailable error={config.error ?? 'No configuration'} onRetry={config.refresh} />
+          </div>
+        ) : (
+          <>
+            <div className="mt-[10px] inline-flex w-fit rounded-[5px] border border-line-strong p-[2px] text-[10.5px]">
+              <span className="rounded-[3px] bg-elevated px-[10px] py-[2px] text-ink">NVIDIA NIM</span>
+              <span className="px-[10px] py-[2px] text-ink-faint" title={NOT_YET}>
+                Other · not configured
+              </span>
+            </div>
+            <p className="panel-title mt-[12px]">API key</p>
+            <div className="mt-[6px] flex h-[30px] items-center justify-between rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[11px]">
+              <span className={key.configured ? 'text-ink' : 'text-warn'}>{key.configured ? `${key.variable ?? 'key'} · ••••••••••••` : 'not set'}</span>
+              <span className="rounded-[3px] border border-line-strong px-[5px] text-[8.5px] text-ink-muted" title={key.configured ? `Replace it in ${key.source ?? 'the key file'} and restart VISTA` : `Add NVIDIA_API_KEY to ${key.expected_path ?? 'the key file'} and restart VISTA`}>
+                Replace
+              </span>
+            </div>
+            <p className="mt-[4px] text-[9px] text-ink-faint">{key.configured ? `Read by the backend from ${key.source ?? 'its key file'} · never sent to the UI` : `Add it to ${key.expected_path ?? 'the key file'}, then restart`}</p>
+            <div className="mt-[10px] [&_button[role=switch]]:scale-90">
+              <Toggle checked={form.enabled} onChange={(v) => set('enabled', v)} label="Enable AI features" description="When off, analysis and plans report AI as unavailable." />
+            </div>
+            <p className="panel-title mt-[10px]">Model</p>
+            <input value={form.model} onChange={(e) => set('model', e.target.value)} spellCheck={false} aria-label="Model" className="mt-[6px] h-[30px] w-full rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[11.5px] text-ink outline-none focus:border-accent/50" />
+            <p className="panel-title mt-[10px]">Base URL</p>
+            <input value={form.base_url} onChange={(e) => set('base_url', e.target.value)} spellCheck={false} aria-label="Base URL" className="mt-[6px] h-[28px] w-full rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[10px] text-ink outline-none focus:border-accent/50" />
+            <p className="panel-title mt-[10px]">Max output tokens</p>
+            <div className="mt-[6px] inline-flex w-fit rounded-[5px] border border-line-strong p-[2px] text-[10.5px]" role="radiogroup" aria-label="Max output tokens">
+              {[1024, 2048, 4096].map((n) => (
+                <button key={n} role="radio" aria-checked={form.max_tokens === n} onClick={() => set('max_tokens', n)} className={cn('rounded-[3px] px-[10px] py-[2px]', form.max_tokens === n ? 'bg-elevated text-ink' : 'text-ink-muted')}>
+                  {n / 1024}k
+                </button>
+              ))}
+            </div>
+            <div className="mt-[10px] flex items-center justify-between">
+              <p className="panel-title">Request timeout</p>
+              <span className="font-mono text-[10px] text-ink">{form.timeout_seconds} s</span>
+            </div>
+            <input type="range" min={5} max={120} value={form.timeout_seconds} onChange={(e) => set('timeout_seconds', Number(e.target.value))} aria-label="Request timeout" className="mt-[4px] w-full accent-[#8b7bff]" />
+            <div className="mt-[8px] [&_button[role=switch]]:scale-90" title={NOT_YET}>
+              <Toggle checked={false} disabled onChange={() => undefined} label="Send redacted evidence only" description={NOT_YET} />
+            </div>
+            {error && <p className="mt-2 rounded-[5px] border border-bad/30 bg-bad/10 px-2 py-1 text-[10px] text-bad">{error}</p>}
+            <div className="mt-auto grid grid-cols-2 gap-[8px] pt-2">
+              <Button variant="primary" loading={testing} disabled={dirty} title={dirty ? 'Save first' : undefined} onClick={onTest}>
+                Test connection
+              </Button>
+              <Button disabled={!test} onClick={() => setShowLast((s) => !s)}>
+                View last result
+              </Button>
+            </div>
+            <p className="mt-[8px] text-[9.5px] text-ink-faint">
+              {test ? (
+                test.ok ? (
+                  <span className="text-ink-muted">
+                    <CheckCircle2 className="mr-1 inline h-3 w-3 text-ok" />
+                    Connected. <span className="font-mono">{test.model}</span> answered in {(test.latency_ms / 1000).toFixed(1)}s · {timeAgo(test.at)}
+                  </span>
+                ) : (
+                  <span className="text-warn">Last check failed {timeAgo(test.at)}</span>
+                )
+              ) : (
+                'Not tested in this session'
+              )}
+            </p>
+            {showLast && test && !test.ok && <AiUnavailable error={test.error} onRetry={onTest} />}
+          </>
+        )}
+      </aside>
+    </>
+  );
+}
+
+const HEALTH: Record<string, { label: string; tone: string }> = {
+  ready: { label: 'Ready', tone: 'text-ok' },
+  degraded: { label: 'Degraded', tone: 'text-warn' },
+  missing: { label: 'Unavailable', tone: 'text-ink-faint' },
+  error: { label: 'Error', tone: 'text-bad' },
+  blocked: { label: 'Blocked', tone: 'text-warn' },
+};
+
+function ScannersPanel({ scanners, loading }: { scanners: ScannerInfo[]; loading: boolean }): JSX.Element {
+  const ready = scanners.filter(scannerReady).length;
+  return (
+    <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Scanners">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[11.5px] font-medium text-ink">Scanners</h2>
+        <span className="rounded-[3px] border border-line-strong px-[6px] text-[9px] leading-[16px] text-ink-muted">
+          {ready} ready · {scanners.length - ready} not ready
+        </span>
+      </div>
+      {loading ? (
+        <SkeletonRows rows={4} />
+      ) : scanners.length === 0 ? (
+        <p className="mt-3 text-[10.5px] text-ink-faint">No scanner status: the backend reports scanners once it runs.</p>
+      ) : (
+        <ul className="mt-[10px] space-y-[6px]">
+          {scanners.map((s) => {
+            const h = HEALTH[s.health] ?? HEALTH.error;
+            return (
+              <li key={s.name} className="grid grid-cols-[78px_44px_minmax(0,1fr)_80px] items-center text-[10.5px]">
+                <span className={cn('font-semibold', s.available ? 'text-ink' : 'text-ink-faint')}>{s.label}</span>
+                <span className="font-mono text-[9.5px] text-ink-muted">{s.version ?? '—'}</span>
+                <span className="truncate font-mono text-[9.5px] text-ink-muted" title={s.path ?? s.message ?? ''}>
+                  {s.path ?? s.message ?? '—'}
+                </span>
+                <span className={cn('flex items-center justify-end gap-[5px] text-[9.5px]', h.tone)}>
+                  <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden />
+                  {h.label}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The lab-target allowlist: private and loopback targets must be on it to be scanned. */
+function TargetsPanel(): JSX.Element {
+  const toast = useToast();
+  const { operator } = useSession();
+  const security = useSecuritySettings();
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const targets = security.data?.lab_targets ?? [];
+  const store = async (next: string[]): Promise<void> => {
+    setBusy(true);
+    try {
+      await api.saveSecuritySettings(next, operator ?? undefined);
+      await invalidate('/api/settings/security', '/api/activity');
+      setValue('');
+    } catch (err) {
+      toast.error('Targets not saved', errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Authorized targets">
+      <h2 className="text-[11.5px] font-medium text-ink">Authorized targets</h2>
+      {security.loading ? (
+        <SkeletonRows rows={3} />
+      ) : security.error ? (
+        <p className="mt-3 text-[10.5px] text-ink-faint">{errorMessage(security.error)}</p>
+      ) : (
+        <>
+          <ul className="mt-[10px] space-y-[6px]">
+            {targets.map((t) => (
+              <li key={t} className="flex h-[26px] items-center justify-between rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[10.5px] text-ink">
+                {t}
+                <button aria-label={`Remove ${t}`} disabled={busy} onClick={() => void store(targets.filter((x) => x !== t))} className="text-ink-faint hover:text-bad">
+                  <X className="h-3 w-3" />
+                </button>
+              </li>
+            ))}
+            {!targets.length && <li className="text-[10.5px] text-ink-faint">No lab targets yet.</li>}
+          </ul>
+          <form
+            className="mt-[8px] flex gap-[6px]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (value.trim()) void store([...targets, value.trim()]);
+            }}
+          >
+            <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Add CIDR or hostname..." aria-label="Add lab target" className="h-[28px] min-w-0 flex-1 rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] text-[10.5px] outline-none focus:border-accent/50" />
+            <Button size="sm" type="submit" disabled={!value.trim()} loading={busy}>
+              Add target
+            </Button>
+          </form>
+          <p className="mt-[8px] text-[9.5px] text-ink-faint">Private and loopback targets outside this list are refused; every asset also needs a recorded authorization.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function SafetyPanel(): JSX.Element {
+  const rows: [string, string, boolean, string][] = [
+    ['AI never applies changes', 'Remediation stays advisory', true, 'Built in: VISTA has no code path that applies a fix'],
+    ['Demo workspace isolated', 'No demo rows reach live data', true, 'Built in: the demo workspace is read-only and separate'],
+    ['Confirm before every scan', 'Authorization is confirmed first', true, 'Built in: every scan and re-test asks for confirmation'],
+    ['Auto-verify after fix', 'Re-scan to confirm closure', false, NOT_YET],
+  ];
+  return (
+    <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Safety and workspace">
+      <h2 className="text-[11.5px] font-medium text-ink">Safety &amp; workspace</h2>
+      <div className="mt-[10px] space-y-[8px] [&_button[role=switch]]:scale-90">
+        {rows.map(([label, description, checked, title]) => (
+          <div key={label} title={title}>
+            <Toggle checked={checked} disabled onChange={() => undefined} label={label} description={description} />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
