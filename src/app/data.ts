@@ -79,8 +79,11 @@ export function useReconRange(id: string | null) {
   return { view, sweeps };
 }
 
-export const useActivity = (limit = 200, kind?: EventKind) =>
-  useQuery(paths.activity(limit, kind), () => api.activity(limit, kind), { poll: 15_000 });
+export const ACTIVITY_POLL_MS = 15_000;
+
+/** The audit log. `live: false` stops polling (Activity's "Pause live"). */
+export const useActivity = (limit = 200, kind?: EventKind, live = true) =>
+  useQuery(paths.activity(limit, kind), () => api.activity(limit, kind), { poll: live ? ACTIVITY_POLL_MS : false });
 
 export const useAnalysis = (findingId: string | null) =>
   useQuery(findingId ? paths.analysis(findingId) : null, () => api.analysis(findingId as string));

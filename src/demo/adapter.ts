@@ -89,7 +89,32 @@ const activity: ActivityEvent[] = scans
       },
     ];
   })
+  .concat(demoWorkflowEvents())
   .sort((a, b) => (b.ts ?? '').localeCompare(a.ts ?? ''));
+
+/** Remediation, verification and report events, shaped exactly as the backend's audit log records them. */
+function demoWorkflowEvents(): ActivityEvent[] {
+  const out: ActivityEvent[] = [];
+  const ev = (id: string, ts: string | null, kind: ActivityEvent['kind'], action: string, message: string, ref_type: string, ref_id: string, actor: string | null, level: ActivityEvent['level'] = 'info'): void => {
+    if (ts) out.push({ id, ts, kind, action, level, message, ref_type, ref_id, actor });
+  };
+  for (const r of remediations) {
+    ev(`${r.id}-proposed`, r.created_at, 'remediation', 'proposed', `Remediation plan proposed for ${r.finding_title} (sample plan, not AI)`, 'remediation', r.id, 'Neo');
+    ev(`${r.id}-approved`, r.approved_at, 'remediation', 'approved', `Remediation for ${r.finding_title} approved`, 'remediation', r.id, r.approved_by);
+    ev(`${r.id}-applied`, r.applied_at, 'remediation', 'applied', `Remediation for ${r.finding_title} marked applied`, 'remediation', r.id, r.applied_by);
+  }
+  for (const f of findings.filter((x) => x.verify_status === 'VERIFY_FAILED')) {
+    const plan = remediations.find((r) => r.finding_id === f.id);
+    const after = plan?.applied_at ? new Date(new Date(plan.applied_at).getTime() + 20 * 60_000).toISOString() : null;
+    ev(`${f.id}-verify-start`, after, 'verification', 'started', `Re-testing ${f.title} on ${f.target}`, 'finding', f.id, 'Neo');
+    ev(`${f.id}-verify-failed`, after ? new Date(new Date(after).getTime() + 3 * 60_000).toISOString() : null, 'verification', 'verify_failed', `${f.title} on ${f.target}: re-test could not confirm the fix`, 'finding', f.id, null, 'error');
+  }
+  const reported = scans.find((s) => s.id === 'SC-0121');
+  if (reported?.finished_at) {
+    ev('report-SC-0121', new Date(new Date(reported.finished_at).getTime() + 40 * 60_000).toISOString(), 'report', 'generated', `PDF report generated for ${reported.target}`, 'scan', reported.id, null);
+  }
+  return out;
+}
 
 const notFound = (): never => {
   throw new ApiError(404, 'not found');
