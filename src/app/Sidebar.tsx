@@ -9,7 +9,7 @@ import { useAiConfig, useAssets, useCurrentFindings, useRemediations, useScans }
 import { NAV, type BadgeKey } from './nav';
 import { useSession } from './session';
 
-export const SIDEBAR_WIDE = 228;
+export const SIDEBAR_WIDE = 244;
 export const SIDEBAR_NARROW = 64;
 
 function useBadges(): Record<BadgeKey, number> {
@@ -93,9 +93,8 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
       // A floating panel: inset from the window edge, rounded, softly lit from the top.
       className={cn(
         'relative flex shrink-0 flex-col overflow-hidden bg-sidebar',
-        drawer ? 'h-full border-r border-line' : 'my-3 ml-3 h-[calc(100%-24px)] rounded-2xl border border-line-panel shadow-card',
+        drawer ? 'h-full border-r border-line' : 'card my-3 ml-3 h-[calc(100%-24px)]',
       )}
-      style={{ backgroundImage: 'linear-gradient(180deg, rgb(var(--c-accent) / 0.05), transparent 220px)' }}
       initial={false}
       animate={{ width: collapsed ? SIDEBAR_NARROW : SIDEBAR_WIDE }}
       transition={{ type: 'spring', stiffness: 380, damping: 38 }}
@@ -107,7 +106,7 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
         </motion.div>
         {!collapsed && (
           <div className="min-w-0 flex-1 leading-none">
-            <p className="font-display text-[18px] font-bold tracking-[0.22em] text-ink">VISTA</p>
+            <p className="font-display text-[18px] font-bold tracking-[0.12em] text-ink">VISTA</p>
             <p className="mt-[6px] text-[10.5px] tracking-[0.02em] text-ink-faint">Security intelligence</p>
           </div>
         )}
@@ -118,7 +117,7 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
         )}
       </div>
 
-      <div className="mx-4 h-px bg-gradient-to-r from-transparent via-line-strong to-transparent" />
+
       {!collapsed && (
         <div className="px-4 pt-4">
           <WorkspaceSwitcher />
@@ -127,16 +126,16 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
 
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4">
         {NAV.map((group, gi) => (
-          <div key={group.label} className={cn(gi > 0 && 'mt-4')}>
+          <div key={group.label} className={cn(gi > 0 && 'mt-3')}>
             {!collapsed ? (
-              <div className="mb-1.5 flex h-4 items-center justify-between px-3 text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-ink-faint">
+              <div className="mb-1.5 flex h-4 items-center justify-between px-3 text-[12px] font-medium leading-none text-ink-faint">
                 <span>{group.label}</span>
                 {group.step && <span className="font-mono text-[9.5px] tracking-normal opacity-70">{group.step}</span>}
               </div>
             ) : (
               gi > 0 && <div className="mx-auto mb-3 h-px w-7 bg-line-strong" />
             )}
-            <ul className="space-y-0.5">
+            <ul className="space-y-px">
               {group.items.map((item) => {
                 const count = item.badge ? badges[item.badge] : 0;
                 const Icon = item.icon;
@@ -149,8 +148,8 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
                       aria-label={count > 0 && item.badge ? `${item.label}, ${count} ${BADGE_LABEL[item.badge]}` : item.label}
                       className={({ isActive }) =>
                         cn(
-                          'group relative flex h-[34px] items-center gap-2.5 rounded-lg pl-1.5 pr-2 text-[13px] transition-colors duration-200',
-                          isActive ? 'font-semibold text-white' : 'text-ink-muted hover:bg-ink/[0.05] hover:text-ink',
+                          'group relative flex h-[36px] items-center gap-3 rounded-xl pl-2 pr-2.5 text-[13.5px] transition-colors duration-200',
+                          isActive ? 'font-semibold text-on-primary' : 'text-ink-muted hover:bg-ink/[0.05] hover:text-ink',
                           collapsed && 'justify-center px-0',
                         )
                       }
@@ -161,24 +160,24 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
                             // One pill glides between items as the route changes.
                             <motion.span
                               layoutId={drawer ? 'nav-active-drawer' : 'nav-active'}
-                              className="absolute inset-0 rounded-lg bg-gradient-to-r from-primary to-accent-deep shadow-[0_8px_20px_-8px_rgb(var(--c-primary)/0.8)]"
+                              className="absolute inset-0 rounded-xl bg-primary"
                               transition={{ type: 'spring', stiffness: 480, damping: 38 }}
                             />
                           )}
                           <span
                             className={cn(
                               'relative flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-md transition-colors duration-200',
-                              isActive ? 'bg-white/20 text-white' : 'text-ink-faint group-hover:text-ink',
+                              isActive ? 'text-on-primary' : 'text-ink-faint group-hover:text-ink',
                             )}
                           >
-                            <Icon className="nav-icon h-[15px] w-[15px]" strokeWidth={isActive ? 2 : 1.75} />
+                            <Icon className="nav-icon h-[18px] w-[18px]" strokeWidth={isActive ? 2.1 : 1.75} />
                           </span>
                           {!collapsed && <span className="relative flex-1 truncate">{item.label}</span>}
                           {count > 0 &&
                             (collapsed ? (
                               <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-sidebar" />
                             ) : (
-                              <span className={cn('relative min-w-[20px] rounded-full px-[7px] text-center text-[10px] font-semibold leading-[17px] tabular', isActive ? 'bg-white/20 text-white' : BADGE_TONE[item.badge!])}>
+                              <span className={cn('relative min-w-[20px] rounded-full px-[7px] text-center text-[10px] font-semibold leading-[17px] tabular', isActive ? 'bg-on-primary/10 text-on-primary' : BADGE_TONE[item.badge!])}>
                                 {item.badge === 'runningScans' && <span className="mr-1 inline-block h-[5px] w-[5px] animate-pulse rounded-full bg-accent align-middle" aria-hidden />}
                                 {item.badge === 'runningScans' ? `${count} running` : count}
                               </span>
@@ -197,7 +196,6 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
       {!collapsed ? (
         <div className="space-y-3 px-4 pb-4 pt-3">
           <AiProviderCard />
-          <ThemeSwitch />
           <OperatorCard />
         </div>
       ) : (
@@ -237,7 +235,7 @@ function WorkspaceSwitcher(): JSX.Element {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex h-[34px] w-full items-center gap-2 rounded-lg border border-line-strong bg-panel/70 pl-3 pr-2.5 text-[12.5px] text-ink transition-colors hover:border-accent/40"
+        className="flex h-[38px] w-full items-center gap-2 rounded-xl bg-raised pl-3 pr-2.5 text-[13px] text-ink transition-colors hover:bg-elevated"
       >
         <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
           {mode === 'live' && <span className={cn('absolute inset-0 animate-ping rounded-full opacity-60', view.dot)} />}
@@ -288,7 +286,7 @@ function AiProviderCard(): JSX.Element {
               : 'Unavailable';
   const checked = mode === 'live' && config.updatedAt ? ` · checked ${timeAgo(new Date(config.updatedAt).toISOString())}` : '';
   return (
-    <NavLink to="/settings" className="block rounded-lg border border-line-strong bg-gradient-to-br from-ai/[0.08] to-transparent px-3 py-2.5 transition-colors hover:border-ai/40">
+    <NavLink to="/settings" className="block rounded-xl bg-raised px-3 py-2.5 transition-colors hover:bg-elevated">
       <div className="flex items-center justify-between gap-2 text-[11.5px] leading-[15px]">
         <span className="flex items-center gap-2 text-ink-muted">
           <span className={cn('h-1.5 w-1.5 rounded-full', ready ? 'bg-ok' : 'bg-ink-faint')} aria-hidden />
@@ -315,16 +313,17 @@ function useMinuteTick(): void {
 
 function OperatorCard(): JSX.Element | null {
   const { operator, signOut } = useSession();
-  if (!operator) return null;
+  if (!operator) return <ThemeSwitch />;
   return (
     <div className="group flex items-center gap-2.5 border-t border-line pt-3">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-ai text-[12px] font-semibold uppercase text-white shadow-glow-primary" title={operator}>
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[12px] font-semibold uppercase text-on-primary" title={operator}>
         {operator.slice(0, 1)}
       </div>
       <div className="min-w-0 flex-1 leading-[15px]">
         <p className="truncate text-[12.5px] font-medium text-ink">{operator}</p>
         <p className="text-[11px] text-ink-faint">Security analyst</p>
       </div>
+      <ThemeSwitch compact />
       <IconButton label="Sign out" onClick={signOut} className="opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100">
         <LogOut className="h-3.5 w-3.5" />
       </IconButton>
@@ -354,7 +353,7 @@ export function ThemeSwitch({ compact }: { compact?: boolean }): JSX.Element {
   );
   if (compact)
     return (
-      <button onClick={toggle} aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} title="Theme" className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-ink-muted transition-colors hover:border-accent/40 hover:text-accent">
+      <button onClick={toggle} aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} title={light ? 'Switch to dark theme' : 'Switch to light theme'} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-raised text-ink-muted transition-colors hover:bg-elevated hover:text-ink">
         {icon}
       </button>
     );
@@ -364,14 +363,14 @@ export function ThemeSwitch({ compact }: { compact?: boolean }): JSX.Element {
       role="switch"
       aria-checked={light}
       aria-label="Light theme"
-      className="flex h-[34px] w-full items-center justify-between rounded-lg border border-line-strong px-3 text-[12px] text-ink-muted transition-colors hover:border-accent/40 hover:text-ink"
+      className="flex h-[38px] w-full items-center justify-between rounded-xl bg-raised px-3 text-[13px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
     >
       <span>{light ? 'Light theme' : 'Dark theme'}</span>
-      <span className={cn('relative flex h-[20px] w-[38px] items-center rounded-full p-[2px] transition-colors duration-300', light ? 'bg-warn/25' : 'bg-primary/25')}>
+      <span className={cn('relative flex h-[20px] w-[38px] items-center rounded-full p-[2px] transition-colors duration-300', light ? 'bg-primary/40' : 'bg-ink/10')}>
         <motion.span
           layout
           transition={{ type: 'spring', stiffness: 520, damping: 32 }}
-          className={cn('flex h-4 w-4 items-center justify-center rounded-full shadow-sm', light ? 'ml-auto bg-warn text-white' : 'bg-primary text-white')}
+          className={cn('flex h-4 w-4 items-center justify-center rounded-full shadow-sm', light ? 'ml-auto bg-ink text-canvas' : 'bg-primary text-on-primary')}
         >
           {icon}
         </motion.span>

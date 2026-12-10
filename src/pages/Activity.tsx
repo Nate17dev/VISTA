@@ -148,8 +148,8 @@ export function ActivityPage(): JSX.Element {
         }
       />
 
-      <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="card relative flex h-[456px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Causality arcs">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
+        <section className="card relative flex h-[456px] flex-col overflow-hidden px-5 pb-[10px] pt-[11px]" aria-label="Causality arcs">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="panel-title">Causality arcs</h2>
@@ -187,7 +187,7 @@ export function ActivityPage(): JSX.Element {
         <SelectedEvent event={selected} chain={chain} />
       </div>
 
-      <section className="card mt-[13px] flex h-[44px] items-center gap-[8px] px-[13px]" aria-label="Filters">
+      <section className="card mt-5 flex h-[44px] items-center gap-[8px] px-[13px]" aria-label="Filters">
         <label className="flex h-[26px] w-[250px] items-center gap-[6px] rounded-[5px] border border-line-strong bg-canvas/40 px-[8px]">
           <Search className="h-[11px] w-[11px] text-ink-faint" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter events, IDs, actors..." aria-label="Filter events" className="min-w-0 flex-1 bg-transparent text-[10.5px] outline-none placeholder:text-ink-faint" />
@@ -218,7 +218,7 @@ export function ActivityPage(): JSX.Element {
         </Button>
       </section>
 
-      <section className="card mt-[13px] overflow-hidden px-[15px]" aria-label="Events">
+      <section className="card mt-5 overflow-hidden px-5" aria-label="Events">
         <div className="grid grid-cols-[58px_92px_minmax(0,1fr)_116px_290px_70px] pb-[7px] pt-[11px]" aria-hidden>
           <span className="th">Time</span>
           <span className="th">Category</span>
@@ -287,7 +287,7 @@ function FilterSelect({ label, value, onChange, options }: { label: string; valu
 function SelectedEvent({ event: e, chain }: { event: ActivityEvent | null; chain: Chain | null }): JSX.Element {
   if (!e) {
     return (
-      <aside className="card flex h-[456px] flex-col px-[15px] py-[14px] text-[11px] text-ink-faint" aria-label="Selected event">
+      <aside className="card flex h-[456px] flex-col px-5 py-[14px] text-[11px] text-ink-faint" aria-label="Selected event">
         <p className="panel-title">Selected event</p>
         <p className="mt-[10px]">Select a node or a row to see the event and the chain of events on the same record.</p>
       </aside>
@@ -296,7 +296,7 @@ function SelectedEvent({ event: e, chain }: { event: ActivityEvent | null; chain
   const st = statusOf(e);
   const link = eventLink(e);
   return (
-    <aside className={cn('card flex h-[456px] flex-col px-[15px] pb-[13px] pt-[13px]', st === 'ok' ? 'border-ok/50' : st === 'failed' ? 'border-sev-critical/60' : '')} aria-label="Selected event">
+    <aside className={cn('card flex h-[456px] flex-col px-5 pb-[13px] pt-[13px]', st === 'ok' ? 'border-ok/50' : st === 'failed' ? 'border-sev-critical/60' : '')} aria-label="Selected event">
       <div className="flex items-center justify-between">
         <span className={cn('inline-flex items-center gap-[4px] rounded-[3px] border px-[6px] text-[9px] uppercase leading-[16px]', STATUS_PILL[st])}>
           {st === 'ok' ? <Check className="h-[10px] w-[10px]" /> : st === 'failed' ? <X className="h-[10px] w-[10px]" /> : null}
@@ -325,7 +325,7 @@ function SelectedEvent({ event: e, chain }: { event: ActivityEvent | null; chain
       </div>
       <div className="mt-[12px] grid grid-cols-2 gap-[8px]">
         {link ? (
-          <Link to={link} className="flex h-[30px] items-center justify-center rounded-[6px] bg-primary text-[12px] text-white shadow-glow-primary hover:bg-primary-soft">
+          <Link to={link} className="flex h-[30px] items-center justify-center rounded-[6px] bg-primary text-[12px] text-on-primary shadow-glow-primary hover:bg-primary-soft">
             Open {e.ref_type === 'recon_range' || e.ref_type === 'recon_sweep' ? 'range' : e.ref_type ?? 'record'}
           </Link>
         ) : (

@@ -130,8 +130,8 @@ export function VulnerabilitiesPage(): JSX.Element {
   else
     body = (
       <>
-        <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
-          <section className="card relative flex h-[498px] flex-col overflow-hidden px-[15px] pb-[11px] pt-[11px]" aria-label="Priority wheel">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
+          <section className="card relative flex h-[498px] flex-col overflow-hidden px-5 pb-[11px] pt-[11px]" aria-label="Priority wheel">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="panel-title">Priority wheel</h2>
@@ -250,8 +250,8 @@ function QueueRow({ r, i, active, onSelect }: { r: Ranked; i: number; active: bo
 
 function FindingsTable({ ranked, plans, selectedId, onSelect, loading }: { ranked: Ranked[]; plans: Map<string, Remediation>; selectedId: string | null; onSelect: (id: string) => void; loading: boolean }): JSX.Element {
   return (
-    <section className="card mt-[13px] overflow-hidden" aria-label="Ranked findings">
-      <div className="grid grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line px-[15px] pb-[7px] pt-[10px]" aria-hidden>
+    <section className="card mt-5 overflow-hidden" aria-label="Ranked findings">
+      <div className="grid grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line px-5 pb-[7px] pt-[10px]" aria-hidden>
         <span className="th">Rank</span>
         <span className="th">Finding</span>
         <span className="th">Asset</span>
@@ -273,7 +273,7 @@ function FindingsTable({ ranked, plans, selectedId, onSelect, loading }: { ranke
                 <button
                   onClick={() => onSelect(f.id)}
                   className={cn(
-                    'grid h-[28.4px] w-full grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line px-[15px] text-left text-[11px] transition-colors hover:bg-raised/40',
+                    'grid h-[28.4px] w-full grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line px-5 text-left text-[11px] transition-colors hover:bg-raised/40',
                     f.id === selectedId && 'bg-accent/[0.05]',
                   )}
                 >

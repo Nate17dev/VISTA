@@ -158,7 +158,7 @@ export function AssetsPage(): JSX.Element {
   else if (view === 'risk') body = <RiskTable models={byRisk} selectedId={selected?.asset.id ?? null} onSelect={select} loading={loading} />;
   else if (view === 'city')
     body = (
-      <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_358px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_358px]">
         <div className="min-w-0 space-y-[13px]">
           <CityPanel models={shown} total={models.length} selectedId={selected?.asset.id ?? null} onSelect={select} loading={loading} />
           <RiskTable models={byRisk} selectedId={selected?.asset.id ?? null} onSelect={select} loading={loading} compact />
@@ -169,8 +169,8 @@ export function AssetsPage(): JSX.Element {
   else
     body = (
       <>
-        <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
-          <section className="card relative flex h-[490px] flex-col overflow-hidden px-[15px] pb-[11px] pt-[11px]" aria-label="Asset galaxy">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
+          <section className="card relative flex h-[490px] flex-col overflow-hidden px-5 pb-[11px] pt-[11px]" aria-label="Asset galaxy">
             <div className="relative z-10 flex items-start justify-between gap-3">
               <div>
                 <h2 className="panel-title">Asset galaxy</h2>
@@ -262,7 +262,7 @@ function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX
   const history = m.scans.filter((s) => s.status === 'completed' || s.status === 'partial');
   return (
     <aside
-      className={cn('card flex min-h-0 flex-col px-[15px] pb-[13px] pt-[13px]', critical && 'border-sev-critical/70')}
+      className={cn('card flex min-h-0 flex-col px-5 pb-[13px] pt-[13px]', critical && 'border-sev-critical/70')}
       style={critical ? { boxShadow: '0 0 0 1px rgb(var(--sev-critical) / 0.25), 0 16px 40px -24px rgb(0 0 0 / 0.9)' } : undefined}
       aria-label="Selected asset"
     >
@@ -288,7 +288,7 @@ function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX
         ))}
       </div>
 
-      <p className="panel-title mt-[13px]">Open services</p>
+      <p className="panel-title mt-5">Open services</p>
       <div className="mt-[6px] flex flex-wrap gap-[5px]">
         {m.services.length ? (
           m.services.map((s) => (
@@ -301,7 +301,7 @@ function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX
         )}
       </div>
 
-      <p className="panel-title mt-[13px]">Scan history</p>
+      <p className="panel-title mt-5">Scan history</p>
       <Sparkline values={history.map((s) => s.finding_count)} />
 
       <dl className="mt-[10px] space-y-[5px] text-[10px]">
@@ -366,7 +366,7 @@ function GalaxyTable({ models, by, selectedId, onSelect, loading }: { models: As
   const rows = models.filter((m) => !q.trim() || [m.asset.host, m.asset.name, m.address, ROLE_LABEL[m.role]].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())));
   const cols = 'grid-cols-[minmax(0,1fr)_108px_117px_125px_150px_70px]';
   return (
-    <section className="card mt-[13px] overflow-hidden px-[15px]" aria-label="Assets in view">
+    <section className="card mt-5 overflow-hidden px-5" aria-label="Assets in view">
       <div className="flex items-center justify-between pt-[10px]">
         <h2 className="text-[11.5px] font-medium text-ink">Assets in view</h2>
         <label className="flex h-[22px] w-[216px] items-center gap-[6px] rounded-[5px] border border-line-strong bg-canvas/40 px-[8px]">
@@ -424,7 +424,7 @@ function CityPanel({ models, total, selectedId, onSelect, loading }: { models: A
     [String(models.filter((m) => !m.asset.authorized).length), 'not authorized', 'Registered but not authorized for scanning'],
   ];
   return (
-    <section className="card relative flex h-[490px] flex-col overflow-hidden px-[15px] pb-[11px] pt-[11px]" aria-label="Asset city">
+    <section className="card relative flex h-[490px] flex-col overflow-hidden px-5 pb-[11px] pt-[11px]" aria-label="Asset city">
       <div className="flex gap-[22px]">
         {kpis.map(([value, label, title]) => (
           <div key={label} title={title}>
@@ -458,7 +458,7 @@ function CityDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.E
   const { color } = band(m.risk);
   const linked = [...m.findings].sort((a, b) => prioritize(b).score - prioritize(a).score);
   return (
-    <aside className="card flex min-h-0 flex-col px-[15px] pb-[13px] pt-[15px]" aria-label="Selected asset">
+    <aside className="card flex min-h-0 flex-col px-5 pb-[13px] pt-[15px]" aria-label="Selected asset">
       <div className="flex items-start justify-between">
         <div>
           <p className="panel-title">Selected asset</p>
@@ -537,7 +537,7 @@ function CityDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.E
         <Button disabled={!m.asset.authorized} title={m.asset.authorized ? undefined : 'Authorize this asset before scanning'} onClick={onScan}>
           Scan asset
         </Button>
-        <Link to="/attack-surface" className="flex h-[30px] items-center justify-center rounded-[6px] bg-primary text-[12px] text-white shadow-glow-primary hover:bg-primary-soft">
+        <Link to="/attack-surface" className="flex h-[30px] items-center justify-center rounded-[6px] bg-primary text-[12px] text-on-primary shadow-glow-primary hover:bg-primary-soft">
           View on graph
         </Link>
       </div>
@@ -557,7 +557,7 @@ function Row({ label, children, title }: { label: string; children: React.ReactN
 function RiskTable({ models, selectedId, onSelect, loading, compact }: { models: AssetModel[]; selectedId: string | null; onSelect: (id: string) => void; loading: boolean; compact?: boolean }): JSX.Element {
   const cols = 'grid-cols-[137px_142px_158px_142px_minmax(0,1fr)_150px]';
   return (
-    <section className="card overflow-hidden px-[15px]" aria-label="Assets by risk">
+    <section className="card overflow-hidden px-5" aria-label="Assets by risk">
       <div className={cn('grid pb-[7px] pt-[11px]', cols)} aria-hidden>
         <span className="th">Asset</span>
         <span className="th">Address</span>

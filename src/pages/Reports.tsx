@@ -331,8 +331,8 @@ function DeckView({
 
   return (
     <>
-      <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="card starfield relative flex min-h-[498px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Report deck">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
+        <section className="card starfield relative flex min-h-[498px] flex-col overflow-hidden px-5 pb-[10px] pt-[11px]" aria-label="Report deck">
           <div className="relative z-10 flex items-start justify-between gap-3">
             <div>
               <h2 className="panel-title">Report deck · {shortId(scan.id)}</h2>
@@ -418,7 +418,7 @@ function SettingsPanel({ scan, findings, analysed, verified, actions, state, onP
   const [format, setFormat] = useState<ReportFormat>('pdf');
   const fmtState = actions.state(format);
   return (
-    <aside className="card flex min-h-[498px] flex-col px-[15px] pb-[13px] pt-[13px]" aria-label="Report settings">
+    <aside className="card flex min-h-[498px] flex-col px-5 pb-[13px] pt-[13px]" aria-label="Report settings">
       <h2 className="panel-title">Report settings</h2>
       <div className="mt-[10px] inline-flex w-fit rounded-[5px] border border-line-strong bg-canvas/40 p-[2px] text-[11px]" role="radiogroup" aria-label="Format">
         {(['pdf', 'html', 'json'] as const).map((f) => (
@@ -471,7 +471,7 @@ function SettingsPanel({ scan, findings, analysed, verified, actions, state, onP
 function HistoryTable({ history, scans, actions, onOpen }: { history: HistoryRow[]; scans: Scan[]; actions: Actions; onOpen: (scanId: string) => void }): JSX.Element {
   const cols = 'grid-cols-[100px_minmax(0,1fr)_110px_90px_150px_110px]';
   return (
-    <section className="card mt-[13px] overflow-hidden px-[15px]" aria-label="Report history">
+    <section className="card mt-5 overflow-hidden px-5" aria-label="Report history">
       <div className="flex items-center justify-between pt-[11px]">
         <h2 className="text-[11.5px] font-medium text-ink">Report history</h2>
       </div>
@@ -534,7 +534,7 @@ function FlatView({ scan, findings, plans, history, actions, onDeck, onScan }: {
   const shown = history.filter((h) => only === 'all' || h.format === 'PDF');
   const st = actions.state(format);
   return (
-    <div className="grid gap-[13px] xl:grid-cols-[283px_minmax(0,1fr)_333px]">
+    <div className="grid gap-5 xl:grid-cols-[283px_minmax(0,1fr)_333px]">
       <section className="card flex h-[845px] flex-col px-[12px] pt-[12px]" aria-label="Report history">
         <div className="flex items-center justify-between">
           <h2 className="text-[11.5px] font-medium text-ink">Report history</h2>
@@ -621,14 +621,14 @@ function FlatView({ scan, findings, plans, history, actions, onDeck, onScan }: {
         </div>
       </section>
 
-      <div className="flex h-[845px] flex-col gap-[13px]">
-        <section className="card px-[15px] pb-[10px] pt-[12px]" aria-label="Severity by asset">
+      <div className="flex h-[845px] flex-col gap-5">
+        <section className="card px-5 pb-[10px] pt-[12px]" aria-label="Severity by asset">
           <h2 className="panel-title">Severity → asset</h2>
           <div className="mt-[6px]">
             <SeverityDonut findings={findings} />
           </div>
         </section>
-        <section className="card px-[15px] pb-[13px] pt-[12px]" aria-label="Export format">
+        <section className="card px-5 pb-[13px] pt-[12px]" aria-label="Export format">
           <h2 className="panel-title">Export format</h2>
           <div className="mt-[10px] grid grid-cols-4 gap-[6px]">
             {(['pdf', 'json', 'csv', 'sarif'] as const).map((f) => (
@@ -644,7 +644,7 @@ function FlatView({ scan, findings, plans, history, actions, onDeck, onScan }: {
             ))}
           </div>
         </section>
-        <section className="card flex flex-1 flex-col px-[15px] pb-[13px] pt-[12px]" aria-label="Sections">
+        <section className="card flex flex-1 flex-col px-5 pb-[13px] pt-[12px]" aria-label="Sections">
           <h2 className="panel-title">Sections</h2>
           <div className="mt-[10px] space-y-[9px] [&_button[role=switch]]:scale-90" title={`Choosing sections · ${NOT_YET}. Every report contains all of them.`}>
             {['Executive summary', 'Severity breakdown', 'Top findings', 'Remediation status', 'Raw evidence'].map((s) => (

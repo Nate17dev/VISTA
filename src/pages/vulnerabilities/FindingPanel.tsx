@@ -19,7 +19,7 @@ export function FindingPanel({ ranked, index, total, onDetails }: { ranked: Rank
 
   return (
     <aside
-      className={cn('card flex min-h-0 flex-col px-[15px] pb-[13px] pt-[13px]', critical && 'border-sev-critical/70')}
+      className={cn('card flex min-h-0 flex-col px-5 pb-[13px] pt-[13px]', critical && 'border-sev-critical/70')}
       style={critical ? { boxShadow: '0 0 0 1px rgb(var(--sev-critical) / 0.25), 0 16px 40px -24px rgb(0 0 0 / 0.9)' } : undefined}
       aria-label="Selected finding"
     >
@@ -42,7 +42,7 @@ export function FindingPanel({ ranked, index, total, onDetails }: { ranked: Rank
         {[f.cve_ids[0] ?? f.cwe_ids[0], `${f.target ?? '—'}${f.port ? `:${f.port}` : ''}`].filter(Boolean).join(' · ')}
       </p>
 
-      <p className="panel-title mt-[13px]">CVSS v3.1 vector</p>
+      <p className="panel-title mt-5">CVSS v3.1 vector</p>
       {metrics ? (
         <div className="mt-[7px] grid grid-cols-4 gap-[5px]">
           {metrics.map((m) => (
@@ -74,7 +74,7 @@ export function FindingPanel({ ranked, index, total, onDetails }: { ranked: Rank
       <div className="mt-auto grid grid-cols-2 gap-[8px] pt-3">
         <Link
           to={`/analyst/${f.id}`}
-          className="flex h-[30px] items-center justify-center rounded-[5px] bg-primary text-[11.5px] text-white shadow-glow-primary transition-colors hover:bg-primary-soft"
+          className="flex h-[30px] items-center justify-center rounded-[5px] bg-primary text-[11.5px] text-on-primary shadow-glow-primary transition-colors hover:bg-primary-soft"
         >
           Open AI analysis
         </Link>

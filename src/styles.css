@@ -10,71 +10,79 @@
    * Light: cool paper white, ink navy, the same hues deepened for contrast. */
   :root,
   :root[data-theme='dark'] {
+    /* Charcoal, not navy: neutral greys with one lime accent. */
     color-scheme: dark;
-    --c-canvas: 6 9 17;
-    --c-sidebar: 9 13 23;
-    --c-panel: 13 19 33;
-    --c-raised: 19 27 45;
-    --c-elevated: 27 37 60;
-    --c-line: 148 168 214;
-    --c-line-solid: 52 64 88;
-    --c-ink: 236 241 250;
-    --c-ink-muted: 160 172 194;
-    --c-ink-faint: 110 122 146;
-    --c-accent: 34 211 238;
-    --c-accent-soft: 125 231 247;
-    --c-accent-deep: 14 116 144;
-    --c-primary: 79 124 255;
-    --c-primary-soft: 112 149 255;
-    --c-ai: 151 128 255;
-    --c-ai-soft: 190 176 255;
-    --sev-critical: 244 69 104;
-    --sev-high: 251 141 60;
-    --sev-medium: 242 197 61;
-    --sev-low: 75 151 255;
-    --sev-info: 135 148 170;
-    --sev-unclassified: 160 165 176;
-    --c-ok: 46 211 146;
-    --c-warn: 247 185 66;
-    --c-bad: 244 69 104;
-    --glow-a: 79 124 255;
-    --glow-b: 34 211 238;
+    --c-canvas: 13 13 15;
+    --c-sidebar: 23 23 26;
+    --c-panel: 23 23 26;
+    --c-raised: 33 33 37;
+    --c-elevated: 44 44 49;
+    --c-line: 255 255 255;
+    --c-line-solid: 58 58 64;
+    --c-ink: 244 244 245;
+    --c-ink-muted: 161 161 170;
+    --c-ink-faint: 113 113 122;
+    --c-accent: 190 242 100;
+    --c-accent-soft: 217 249 157;
+    --c-accent-deep: 101 163 13;
+    --c-primary: 190 242 100;
+    --c-primary-soft: 208 247 140;
+    --c-on-primary: 16 16 18;
+    --c-ai: 167 139 250;
+    --c-ai-soft: 196 181 253;
+    --sev-critical: 251 94 120;
+    --sev-high: 251 146 60;
+    --sev-medium: 250 204 21;
+    --sev-low: 96 165 250;
+    --sev-info: 148 163 184;
+    --sev-unclassified: 161 161 170;
+    --c-ok: 74 222 128;
+    --c-warn: 251 191 36;
+    --c-bad: 251 94 120;
+    --glow-a: 0 0 0;
+    --glow-b: 0 0 0;
     --shadow: 0 0 0;
-    --grain: 0.035;
+    --grain: 0;
+    --card-line: 0.06;
+    --card-shadow: none;
   }
 
   :root[data-theme='light'] {
+    /* Soft off-white page, plain white cards, lime fills with ink text. */
     color-scheme: light;
-    --c-canvas: 243 246 251;
+    --c-canvas: 243 244 246;
     --c-sidebar: 255 255 255;
     --c-panel: 255 255 255;
-    --c-raised: 239 243 250;
-    --c-elevated: 228 234 245;
-    --c-line: 30 45 80;
-    --c-line-solid: 203 212 228;
-    --c-ink: 14 22 40;
-    --c-ink-muted: 70 84 110;
-    --c-ink-faint: 102 115 140;
-    --c-accent: 8 145 178;
-    --c-accent-soft: 14 165 201;
-    --c-accent-deep: 21 94 117;
-    --c-primary: 37 99 235;
-    --c-primary-soft: 59 118 246;
-    --c-ai: 109 70 220;
-    --c-ai-soft: 124 89 230;
-    --sev-critical: 220 38 76;
-    --sev-high: 226 101 21;
-    --sev-medium: 190 140 8;
+    --c-raised: 246 247 249;
+    --c-elevated: 236 238 241;
+    --c-line: 15 23 42;
+    --c-line-solid: 226 228 233;
+    --c-ink: 17 17 19;
+    --c-ink-muted: 82 82 91;
+    --c-ink-faint: 120 120 130;
+    --c-accent: 77 124 15;
+    --c-accent-soft: 101 163 13;
+    --c-accent-deep: 54 83 20;
+    --c-primary: 196 240 90;
+    --c-primary-soft: 210 246 128;
+    --c-on-primary: 17 17 19;
+    --c-ai: 124 58 237;
+    --c-ai-soft: 139 92 246;
+    --sev-critical: 225 29 72;
+    --sev-high: 234 88 12;
+    --sev-medium: 202 138 4;
     --sev-low: 37 99 235;
     --sev-info: 100 116 139;
-    --sev-unclassified: 120 126 138;
-    --c-ok: 5 150 105;
-    --c-warn: 202 128 8;
-    --c-bad: 220 38 76;
-    --glow-a: 37 99 235;
-    --glow-b: 8 145 178;
-    --shadow: 30 45 80;
+    --sev-unclassified: 120 120 130;
+    --c-ok: 22 163 74;
+    --c-warn: 217 119 6;
+    --c-bad: 225 29 72;
+    --glow-a: 0 0 0;
+    --glow-b: 0 0 0;
+    --shadow: 15 23 42;
     --grain: 0;
+    --card-line: 0;
+    --card-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -14px rgb(15 23 42 / 0.12);
   }
 
   html,
@@ -87,13 +95,6 @@
     @apply bg-canvas font-sans text-[13.5px] text-ink antialiased;
     font-feature-settings: 'ss01', 'cv11';
     /* A soft two-colour glow from the corners: the screens never read as a flat sheet. */
-    /* Two soft corner glows over a faint dot texture. */
-    background-image:
-      radial-gradient(1200px 640px at 75% -18%, rgb(var(--glow-a) / 0.08), transparent 62%),
-      radial-gradient(900px 560px at -12% 112%, rgb(var(--glow-b) / 0.05), transparent 60%),
-      radial-gradient(rgb(var(--c-ink) / 0.045) 1px, transparent 1.2px);
-    background-size: auto, auto, 22px 22px;
-    background-attachment: fixed;
     transition: background-color 0.35s ease, color 0.35s ease;
   }
 
@@ -135,22 +136,19 @@
 @layer components {
   /* Panel: a soft surface with a hairline border and a lit top edge. Lifts slightly on hover. */
   .card {
-    @apply rounded-2xl border border-line-panel bg-panel/95 shadow-card;
-    background-image: linear-gradient(180deg, rgb(var(--c-ink) / 0.025), transparent 140px);
+    @apply rounded-[20px] border bg-panel;
+    border-color: rgb(var(--c-line) / var(--card-line));
+    box-shadow: var(--card-shadow);
     transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.35s ease;
   }
 
-  .card:hover {
-    @apply border-line-strong;
-  }
-
-  /* Panel title: a short bold label, then one muted line explaining the encoding. */
+  /* Panel title: plain sentence case, like a dashboard card heading. */
   .panel-title {
-    @apply font-display text-[11px] font-semibold uppercase leading-[14px] tracking-[0.1em] text-ink;
+    @apply text-[15px] font-semibold leading-[20px] tracking-[-0.01em] text-ink;
   }
 
   .panel-sub {
-    @apply mt-0.5 text-[12px] leading-[17px] text-ink-muted;
+    @apply mt-0.5 text-[12.5px] leading-[18px] text-ink-faint;
   }
 
   /* Table header cells. */
@@ -164,20 +162,12 @@
   }
 
   /* The faint starfield behind the reference's hero visualizations. */
+  /* Kept as a hook; the clean design has no starfield. */
   .starfield {
-    background-image:
-      radial-gradient(1px 1px at 12% 18%, rgb(var(--c-line) / 0.35), transparent 60%),
-      radial-gradient(1px 1px at 68% 12%, rgb(var(--c-line) / 0.25), transparent 60%),
-      radial-gradient(1px 1px at 84% 62%, rgb(var(--c-line) / 0.3), transparent 60%),
-      radial-gradient(1px 1px at 32% 78%, rgb(var(--c-line) / 0.25), transparent 60%),
-      radial-gradient(1px 1px at 52% 44%, rgb(var(--c-line) / 0.2), transparent 60%),
-      radial-gradient(1px 1px at 92% 88%, rgb(var(--c-line) / 0.25), transparent 60%),
-      radial-gradient(1px 1px at 6% 66%, rgb(var(--c-line) / 0.3), transparent 60%);
-    background-size: 420px 300px;
   }
 
   .label {
-    @apply text-2xs font-medium uppercase tracking-[0.12em] text-ink-faint;
+    @apply text-[12px] font-medium text-ink-muted;
   }
 
   .tabular {
@@ -187,8 +177,8 @@
   /* The technical grid used behind hero areas and the attack surface. */
   .tech-grid {
     background-image:
-      linear-gradient(rgb(var(--c-ink) / 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--c-ink) / 0.045) 1px, transparent 1px);
+      linear-gradient(rgb(var(--c-ink) / 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--c-ink) / 0.025) 1px, transparent 1px);
     background-size: 40px 40px;
   }
 

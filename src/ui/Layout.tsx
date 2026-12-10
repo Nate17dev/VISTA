@@ -27,7 +27,7 @@ export function PageHeader({
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-[26px] font-semibold leading-[30px] tracking-[0.005em] text-ink">{title}</h1>
+        <h1 className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-ink">{title}</h1>
         {description && <p className="mt-1.5 max-w-[80ch] text-[13px] leading-[19px] text-ink-muted">{description}</p>}
       </div>
       {aside && <div className="mb-[1px] flex flex-wrap items-center gap-[6px]">{aside}</div>}
@@ -43,8 +43,8 @@ export function PageHeader({
 /** A small outlined chip beside a page title: `active` is the cyan selected state. */
 export function HeaderChip({ active, children, onClick, title }: { active?: boolean; children: ReactNode; onClick?: () => void; title?: string }): JSX.Element {
   const className = cn(
-    'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] transition-colors duration-200',
-    active ? 'border-accent/50 bg-accent/[0.1] font-medium text-accent' : 'border-line-strong bg-panel text-ink-muted hover:border-accent/30 hover:text-ink',
+    'inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] transition-colors duration-200',
+    active ? 'border-transparent bg-ink font-medium text-canvas' : 'border-line-strong bg-panel text-ink-muted hover:text-ink',
   );
   return onClick ? (
     <button type="button" onClick={onClick} aria-pressed={active} className={className} title={title}>

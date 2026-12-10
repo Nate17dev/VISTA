@@ -233,7 +233,7 @@ export function ScanningCenter({ view, onView, onHistory, onLaunch }: { view: Sc
             <Legend />
           </section>
           <StepStrip steps={running.length ? steps : []} />
-          <div className="mt-[13px] grid gap-[13px] xl:grid-cols-[412px_minmax(0,1fr)_412px]">
+          <div className="mt-5 grid gap-5 xl:grid-cols-[412px_minmax(0,1fr)_412px]">
             <EnginesPanel engines={engines} />
             <LogPanel running={running} findings={all} className="h-[294px]" />
             <TargetsPanel running={running} queued={queued} findings={runFindings} />
@@ -269,7 +269,7 @@ export function ScanningCenter({ view, onView, onHistory, onLaunch }: { view: Sc
               </div>
             </div>
           </section>
-          <div className="mt-[13px] grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_367px]">
+          <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_367px]">
             <LogPanel running={running} findings={all} className="h-[356px]" />
             <TargetsPanel running={[]} queued={queued} findings={runFindings} title="Queue" />
           </div>
@@ -333,7 +333,7 @@ const NINE = ['Recon', 'Scan', 'Normalize', 'AI analysis', 'CVSS', 'Prioritize',
 function StepStrip({ steps }: { steps: Step[] }): JSX.Element {
   const list: Step[] = steps.length ? steps : NINE.map((label) => ({ id: 'recon', label, detail: '', state: 'waiting' }) as Step);
   return (
-    <section className="card mt-[13px] flex h-[58px] items-center px-[17px]" aria-label="Pipeline">
+    <section className="card mt-5 flex h-[58px] items-center px-[17px]" aria-label="Pipeline">
       <ol className="flex w-full items-center">
         {list.map((s, i) => {
           const active = s.state === 'active';
@@ -382,7 +382,7 @@ function engineDetail(e: EngineModel): string {
 
 function EnginesPanel({ engines }: { engines: EngineModel[] }): JSX.Element {
   return (
-    <section className="card h-[294px] px-[15px] pt-[12px]" aria-label="Engines">
+    <section className="card h-[294px] px-5 pt-[12px]" aria-label="Engines">
       <h2 className="text-[11.5px] font-medium text-ink">Engines</h2>
       <ul className="mt-[12px] space-y-[5px]">
         {engines.map((e) => {
@@ -455,7 +455,7 @@ function LogPanel({ running, findings, className }: { running: Scan[]; findings:
   // The most recent lines, oldest first, like a tailed log.
   const shown = lines.filter((l) => !only || l.scanner === only).slice(-16);
   return (
-    <section className={cn('card flex flex-col px-[15px] pt-[10px]', className)} aria-label="Live scanner log">
+    <section className={cn('card flex flex-col px-5 pt-[10px]', className)} aria-label="Live scanner log">
       <div className="flex items-center justify-between">
         <h2 className="text-[11.5px] font-medium text-ink">Live scanner log</h2>
         <div className="flex rounded-[5px] border border-line-strong bg-canvas/40 p-[2px] text-[10px]" role="group" aria-label="Filter log">
@@ -483,7 +483,7 @@ function TargetsPanel({ running, queued, findings, title = 'Targets & queue' }: 
   const counts = (['critical', 'high', 'medium'] as Severity[]).map((s) => ({ s, n: findings.filter((f) => f.severity === s).length })).filter((c) => c.n > 0);
   const total = counts.reduce((n, c) => n + c.n, 0);
   return (
-    <section className={cn('card flex flex-col px-[15px] pb-[12px] pt-[10px]', title === 'Queue' ? 'h-[356px]' : 'h-[294px]')} aria-label={title}>
+    <section className={cn('card flex flex-col px-5 pb-[12px] pt-[10px]', title === 'Queue' ? 'h-[356px]' : 'h-[294px]')} aria-label={title}>
       <h2 className={title === 'Queue' ? 'panel-title' : 'text-[11.5px] font-medium text-ink'}>{title}</h2>
       <div className="mt-[10px] space-y-[8px]">
         {running.map((s) => (

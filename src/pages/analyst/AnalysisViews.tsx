@@ -104,13 +104,13 @@ function NotClaimed({ a }: { a: Analysis }): JSX.Element | null {
 
 function Recommendation({ f, a, children }: { f: Finding; a: Analysis; children?: React.ReactNode }): JSX.Element {
   return (
-    <section className="card flex flex-col px-[15px] pb-[13px] pt-[12px]" aria-label="Recommendation">
+    <section className="card flex flex-col px-5 pb-[13px] pt-[12px]" aria-label="Recommendation">
       <h2 className="panel-title text-ai-soft">✦ Recommendation</h2>
       <p className="mt-[9px] text-[11px] leading-[17px] text-ink">
         {a.analysis.recommended_mitigation || 'The model gave no mitigation for this finding.'} <span className="text-ink-muted">VISTA will not apply the change.</span>
       </p>
       {children}
-      <Link to={`/remediation/${f.id}`} className="mt-auto flex h-[30px] items-center justify-center rounded-[6px] bg-primary text-[12px] text-white shadow-glow-primary hover:bg-primary-soft">
+      <Link to={`/remediation/${f.id}`} className="mt-auto flex h-[30px] items-center justify-center rounded-[6px] bg-primary text-[12px] text-on-primary shadow-glow-primary hover:bg-primary-soft">
         Plan remediation
       </Link>
     </section>
@@ -136,7 +136,7 @@ export function ScenarioView({ finding: f, analysis: a }: { finding: Finding; an
           )}
         </div>
       </section>
-      <div className="mt-[13px] grid gap-[13px] xl:h-[358px] xl:grid-cols-[527px_minmax(0,1fr)_405px]">
+      <div className="mt-5 grid gap-5 xl:h-[358px] xl:grid-cols-[527px_minmax(0,1fr)_405px]">
         <section className="card px-[17px] pb-[13px] pt-[12px]" aria-label="Explanation">
           <h2 className="panel-title text-ai-soft">✦ Explanation</h2>
           <p className="mt-[9px] text-[11px] leading-[19px] text-ink">{a.analysis.summary}</p>
@@ -327,7 +327,7 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
             <span className="text-ink-faint">violet = AI only · cyan = scanner fact · no claim is labelled speculative by the record</span>
           </div>
         </div>
-        <aside className="my-[38px] ml-[20px] flex flex-col rounded-[8px] border border-ai/40 bg-ai/[0.05] px-[15px] py-[14px]" aria-label="Selected step">
+        <aside className="my-[38px] ml-[20px] flex flex-col rounded-[8px] border border-ai/40 bg-ai/[0.05] px-5 py-[14px]" aria-label="Selected step">
           <p className="panel-title text-ai-soft">
             Selected · step {steps.length ? step + 1 : 0} of {steps.length}
           </p>
@@ -355,8 +355,8 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
           </p>
         </aside>
       </section>
-      <div className="mt-[13px] grid gap-[13px] xl:h-[300px] xl:grid-cols-[580px_minmax(0,1fr)_400px]">
-        <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Claims and evidence">
+      <div className="mt-5 grid gap-5 xl:h-[300px] xl:grid-cols-[580px_minmax(0,1fr)_400px]">
+        <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Claims and evidence">
           <h2 className="panel-title text-ai-soft">✦ Claims ↔ evidence</h2>
           <ul className="mt-[9px] space-y-[6px]">
             {claims.slice(0, 5).map((c, i) => (
@@ -374,7 +374,7 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
             <NotClaimed a={a} />
           </div>
         </section>
-        <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Potential impact">
+        <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Potential impact">
           <h2 className="panel-title">Potential impact</h2>
           <div className="mt-[8px] flex items-center gap-[18px]">
             <CiaTriangleGauge values={cia} />

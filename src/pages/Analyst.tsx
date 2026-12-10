@@ -161,7 +161,7 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
             <Button icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={running} onClick={() => void run(Boolean(data))}>
               {data ? 'Re-run' : 'Run'}
             </Button>
-            <Link to="/reports" title="Reports include every stored analysis when “Include AI analysis” is on" className="inline-flex h-[30px] items-center rounded-[6px] bg-primary px-3 text-[12px] text-white shadow-glow-primary hover:bg-primary-soft">
+            <Link to="/reports" title="Reports include every stored analysis when “Include AI analysis” is on" className="inline-flex h-[30px] items-center rounded-[6px] bg-primary px-3 text-[12px] text-on-primary shadow-glow-primary hover:bg-primary-soft">
               Add to report
             </Link>
           </>

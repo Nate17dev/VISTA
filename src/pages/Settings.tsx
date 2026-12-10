@@ -124,7 +124,7 @@ export function SettingsPage(): JSX.Element {
           </>
         }
       />
-      <div className={cn('grid gap-[13px]', current === 'ai' ? 'xl:grid-cols-[183px_minmax(0,1fr)_342px]' : 'lg:grid-cols-[183px_minmax(0,1fr)]')}>
+      <div className={cn('grid gap-5', current === 'ai' ? 'xl:grid-cols-[183px_minmax(0,1fr)_342px]' : 'lg:grid-cols-[183px_minmax(0,1fr)]')}>
         <nav className="card flex h-[580px] flex-col p-[9px]" aria-label="Settings sections">
           <ul className="space-y-[4px]">
             {SECTIONS.map((s) => {
@@ -158,7 +158,7 @@ export function SettingsPage(): JSX.Element {
         </motion.div>
       </div>
       {current === 'ai' && (
-        <div className="mt-[13px] grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_412px]">
+        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_412px]">
           <ScannersPanel scanners={scanners.data?.scanners ?? []} loading={scanners.loading} />
           <TargetsPanel />
           <SafetyPanel />
@@ -201,7 +201,7 @@ function AiSection({
 
   return (
     <>
-      <section className="card relative flex h-[580px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Service orbit">
+      <section className="card relative flex h-[580px] flex-col overflow-hidden px-5 pb-[10px] pt-[11px]" aria-label="Service orbit">
         <h2 className="panel-title">Service orbit</h2>
         <p className="panel-sub mt-[3px]">Rings = trust distance · node colour = last check result</p>
         <div className="min-h-0 flex-1 pt-[6px]">
@@ -218,7 +218,7 @@ function AiSection({
         </div>
       </section>
 
-      <aside className="card flex h-[580px] flex-col px-[15px] pb-[13px] pt-[13px]" aria-label="AI provider">
+      <aside className="card flex h-[580px] flex-col px-5 pb-[13px] pt-[13px]" aria-label="AI provider">
         <div className="flex items-start justify-between">
           <div>
             <p className="panel-title text-ai-soft">✦ AI provider</p>
@@ -316,7 +316,7 @@ const HEALTH: Record<string, { label: string; tone: string }> = {
 function ScannersPanel({ scanners, loading }: { scanners: ScannerInfo[]; loading: boolean }): JSX.Element {
   const ready = scanners.filter(scannerReady).length;
   return (
-    <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Scanners">
+    <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Scanners">
       <div className="flex items-center justify-between">
         <h2 className="text-[11.5px] font-medium text-ink">Scanners</h2>
         <span className="rounded-[3px] border border-line-strong px-[6px] text-[9px] leading-[16px] text-ink-muted">
@@ -372,7 +372,7 @@ function TargetsPanel(): JSX.Element {
     }
   };
   return (
-    <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Authorized targets">
+    <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Authorized targets">
       <h2 className="text-[11.5px] font-medium text-ink">Authorized targets</h2>
       {security.loading ? (
         <SkeletonRows rows={3} />
@@ -418,7 +418,7 @@ function SafetyPanel(): JSX.Element {
     ['Auto-verify after fix', 'Re-scan to confirm closure', false, NOT_YET],
   ];
   return (
-    <section className="card px-[15px] pb-[12px] pt-[12px]" aria-label="Safety and workspace">
+    <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Safety and workspace">
       <h2 className="text-[11.5px] font-medium text-ink">Safety &amp; workspace</h2>
       <div className="mt-[10px] space-y-[8px] [&_button[role=switch]]:scale-90">
         {rows.map(([label, description, checked, title]) => (

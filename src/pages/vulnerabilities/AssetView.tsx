@@ -20,10 +20,10 @@ export function AssetView({ ranked, plans, loading, onSelect }: { ranked: Ranked
   if (!groups.length) return <div className="card"><EmptyState title="No open findings" /></div>;
 
   return (
-    <div className="grid gap-[13px] lg:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
       {groups.map(([asset, rows]) => (
         <section key={asset} className="card overflow-hidden" aria-label={`Findings on ${asset}`}>
-          <header className="flex items-center justify-between border-b border-line px-[15px] py-[9px]">
+          <header className="flex items-center justify-between border-b border-line px-5 py-[9px]">
             <h2 className="font-mono text-[12px] text-ink">{asset}</h2>
             <span className="flex items-center gap-[6px] text-[10px] text-ink-muted">
               {(['critical', 'high', 'medium', 'low'] as const).map((s) => {
@@ -43,7 +43,7 @@ export function AssetView({ ranked, plans, loading, onSelect }: { ranked: Ranked
               const cvss = f.cvss_score ?? f.ai_cvss_score;
               return (
                 <li key={f.id}>
-                  <button onClick={() => onSelect(f.id)} className={cn('grid h-[28px] w-full grid-cols-[minmax(0,1fr)_44px_110px_72px] items-center border-b border-line px-[15px] text-left text-[11px] hover:bg-raised/40')}>
+                  <button onClick={() => onSelect(f.id)} className={cn('grid h-[28px] w-full grid-cols-[minmax(0,1fr)_44px_110px_72px] items-center border-b border-line px-5 text-left text-[11px] hover:bg-raised/40')}>
                     <span className="flex min-w-0 items-center gap-[6px]">
                       <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: SEVERITY_HEX[f.severity] }} aria-hidden />
                       <span className="truncate text-ink">{f.title}</span>

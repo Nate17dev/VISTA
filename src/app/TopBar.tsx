@@ -24,7 +24,7 @@ export function TopBar({
   const group = navGroupFor(pathname);
 
   return (
-    <header className="relative z-topbar flex h-[64px] shrink-0 items-center gap-3 border-b border-line px-4 sm:px-7">
+    <header className="relative z-topbar flex h-[72px] shrink-0 items-center gap-3 px-4 sm:px-7">
       <IconButton label="Open navigation" onClick={onOpenNav} className="lg:hidden">
         <Menu className="h-4 w-4" />
       </IconButton>
@@ -36,11 +36,11 @@ export function TopBar({
       <button
         onClick={onOpenPalette}
         aria-label="Search (Ctrl+K)"
-        className="mr-[1px] hidden h-[36px] w-[340px] items-center gap-2.5 rounded-lg border border-line-strong bg-panel pl-3.5 pr-2.5 text-[12.5px] text-ink-faint transition-all hover:border-accent/40 hover:text-ink-muted hover:shadow-glow md:flex"
+        className="mr-[1px] hidden h-[40px] w-[360px] items-center gap-2.5 rounded-full bg-panel pl-4 pr-2.5 text-[13px] text-ink-faint shadow-[var(--card-shadow)] ring-1 ring-line transition-colors hover:text-ink-muted md:flex"
       >
         <Search className="h-3.5 w-3.5" />
         <span className="flex-1 truncate whitespace-nowrap text-left">Search assets, CVEs, scans, reports...</span>
-        <kbd className="rounded border border-line-strong bg-raised px-1.5 font-mono text-[10px] leading-[18px]">Ctrl K</kbd>
+        <kbd className="rounded-full bg-raised px-2 font-sans text-[10.5px] leading-[20px]">Ctrl K</kbd>
       </button>
       <IconButton label="Search (Ctrl+K)" onClick={onOpenPalette} className="md:hidden">
         <Search className="h-4 w-4" />

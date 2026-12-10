@@ -33,6 +33,8 @@ module.exports = {
           DEFAULT: 'rgb(var(--c-primary) / <alpha-value>)',
           soft: 'rgb(var(--c-primary-soft) / <alpha-value>)',
         },
+        // Text on a primary (lime) fill.
+        'on-primary': 'rgb(var(--c-on-primary) / <alpha-value>)',
         // AI-generated content carries its own hue so it is never mistaken for scanner evidence.
         ai: {
           DEFAULT: 'rgb(var(--c-ai) / <alpha-value>)',
@@ -54,7 +56,7 @@ module.exports = {
         sans: ['"Geist Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', 'system-ui', 'sans-serif'],
         // Headings and large figures: Bahnschrift (ships with Windows), a DIN-style
         // engineering face, so titles read differently from body text.
-        display: ['Bahnschrift', '"DIN Alternate"', '"Geist Variable"', '"Segoe UI Variable Display"', 'system-ui', 'sans-serif'],
+        display: ['"Geist Variable"', '"Segoe UI Variable Display"', '"Segoe UI"', 'system-ui', 'sans-serif'],
         mono: ['"Geist Mono Variable"', '"Cascadia Mono"', 'Consolas', 'monospace'],
       },
       fontSize: {
@@ -67,9 +69,9 @@ module.exports = {
         // Theme-aware: soft and deep in the dark theme, light and diffuse in the light one.
         card: '0 1px 0 0 rgb(var(--c-ink) / 0.04) inset, 0 18px 44px -26px rgb(var(--shadow) / 0.55)',
         pop: '0 28px 70px -28px rgb(var(--shadow) / 0.7), 0 0 0 1px rgb(var(--c-line) / 0.18)',
-        glow: '0 0 0 1px rgb(var(--c-accent) / 0.35), 0 0 26px -8px rgb(var(--c-accent) / 0.5)',
+        glow: '0 0 0 1px rgb(var(--c-accent) / 0.3)',
         'glow-ai': '0 0 0 1px rgb(var(--c-ai) / 0.35), 0 0 24px -8px rgb(var(--c-ai) / 0.45)',
-        'glow-primary': '0 0 0 1px rgb(255 255 255 / 0.1) inset, 0 8px 22px -8px rgb(var(--c-primary) / 0.75)',
+        'glow-primary': '0 6px 16px -8px rgb(var(--c-primary) / 0.6)',
         'inset-accent': 'inset 2px 0 0 0 rgb(var(--c-accent))',
       },
       zIndex: {

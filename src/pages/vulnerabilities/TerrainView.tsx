@@ -112,7 +112,7 @@ export function TerrainView({
         </FilterChip>
       </div>
 
-      <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_391px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_391px]">
         <div className="min-w-0 space-y-[13px]">
           <section className="card relative overflow-hidden" aria-label="Vulnerability terrain">
             {loading ? <SkeletonRows rows={8} /> : rows.length === 0 ? <EmptyState title="No findings match these filters" /> : <Terrain rows={rows} selectedId={selected?.finding.id ?? null} onSelect={onSelect} total={findings.length} />}
@@ -246,7 +246,7 @@ const SEV_PILL = (s: Severity): React.CSSProperties => ({ color: SEVERITY_HEX[s]
 function TerrainTable({ rows, plans, selectedId, onSelect }: { rows: Ranked[]; plans: Map<string, Remediation>; selectedId: string | null; onSelect: (id: string) => void }): JSX.Element {
   const cols = 'grid-cols-[30px_minmax(0,1fr)_91px_86px_91px_100px_70px]';
   return (
-    <section className="card overflow-hidden px-[15px]" aria-label="Findings">
+    <section className="card overflow-hidden px-5" aria-label="Findings">
       <div className={cn('grid items-center pb-[8px] pt-[11px]', cols)} aria-hidden>
         <span className="th">Rank</span>
         <span className="th">Finding</span>
@@ -359,7 +359,7 @@ function TerrainDetail({ r, onDetails }: { r: Ranked; onDetails: (id: string) =>
         <Link to={`/analyst/${f.id}`} className="flex h-[30px] items-center justify-center rounded-[5px] border border-line-strong bg-panel/60 text-[11.5px] text-ink hover:border-ai/50">
           <span className="mr-1.5 text-ai-soft">✦</span> AI analysis
         </Link>
-        <Link to={`/remediation/${f.id}`} className="flex h-[30px] items-center justify-center rounded-[5px] bg-primary text-[11.5px] text-white shadow-glow-primary hover:bg-primary-soft">
+        <Link to={`/remediation/${f.id}`} className="flex h-[30px] items-center justify-center rounded-[5px] bg-primary text-[11.5px] text-on-primary shadow-glow-primary hover:bg-primary-soft">
           Plan fix
         </Link>
       </div>

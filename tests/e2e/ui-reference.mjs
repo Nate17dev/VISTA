@@ -65,8 +65,9 @@ if (MODE === 'demo') {
 }
 await page.waitForTimeout(1500);
 await page.evaluate((t) => window.vista?.prefs.set({ theme: t }), THEME);
-const sw = page.getByRole('switch', { name: 'Light theme' });
-if ((await sw.getAttribute('aria-checked')) !== String(THEME === 'light')) await sw.click();
+if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== THEME) {
+  await page.getByRole('button', { name: `Switch to ${THEME} theme` }).click();
+}
 await page.waitForTimeout(600);
 
 const results = [];

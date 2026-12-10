@@ -172,9 +172,9 @@ export function ReconPage(): JSX.Element {
             </Notice>
           )}
 
-          <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
             <section className="card starfield relative flex h-[508px] min-w-0 flex-col overflow-hidden" aria-label="Address-space map">
-              <div className="relative z-10 flex flex-wrap items-start justify-between gap-3 px-[15px] pt-[11px]">
+              <div className="relative z-10 flex flex-wrap items-start justify-between gap-3 px-5 pt-[11px]">
                 <div className="min-w-0">
                   <h2 className="panel-title">Address-space map · {range?.cidr}</h2>
                   <p className="panel-sub mt-[3px]">
@@ -200,7 +200,7 @@ export function ReconPage(): JSX.Element {
                   {layout.blocks.length > 1 && <MiniMap blocks={layout.blocks} side={layout.side} cidr={range?.cidr ?? ''} selected={selectedBlock} window={zoom.blocks.length < layout.blocks.length ? zoom : null} scopeOf={scopeOf} onSelect={setSelectedBlock} />}
                 </div>
               ) : null}
-              <div className="relative z-10 flex flex-wrap items-center gap-x-[14px] gap-y-1 px-[15px] pb-[11px] text-[10px] text-ink-muted">
+              <div className="relative z-10 flex flex-wrap items-center gap-x-[14px] gap-y-1 px-5 pb-[11px] text-[10px] text-ink-muted">
                 <Legend className="bg-accent" label="Authorized range" />
                 <Legend className="bg-sev-medium" label="Outside scope · needs authorization" />
                 <Legend className="bg-ink-faint/60" label="Probed · no host answered" />
@@ -213,8 +213,8 @@ export function ReconPage(): JSX.Element {
 
           <StageTracker sweep={latest} onCancel={active ? () => void cancelSweep(active) : undefined} />
 
-          <section className="card mt-[13px] overflow-hidden" aria-label="Discovered hosts">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-[15px] pb-[4px] pt-[12px]">
+          <section className="card mt-5 overflow-hidden" aria-label="Discovered hosts">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-[4px] pt-[12px]">
               <h2 className="text-[11.5px] font-medium text-ink">Discovered hosts</h2>
               <Segmented
                 label="Filter hosts"
@@ -401,7 +401,7 @@ function BlockPanel({
         <p className="p-5 text-xs text-ink-faint">Select a block on the map.</p>
       ) : (
         <>
-          <div className="px-[15px] pb-[8px] pt-[13px]">
+          <div className="px-5 pb-[8px] pt-[13px]">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">Selected block</p>
               {scope && <span className="rounded-[3px] bg-raised px-[6px] text-[9.5px] leading-[16px] text-ink-muted">{scope}</span>}
@@ -414,7 +414,7 @@ function BlockPanel({
               {block.probed ? '' : ' · not swept yet'}
             </p>
           </div>
-          <ul className="min-h-0 flex-1 space-y-[7px] overflow-y-auto px-[15px] pb-2">
+          <ul className="min-h-0 flex-1 space-y-[7px] overflow-y-auto px-5 pb-2">
             {block.hosts.length === 0 ? (
               <li className="px-2 py-3 text-[11px] text-ink-faint">{block.probed ? 'Swept: no host in this block answered.' : 'No sweep has covered this block yet.'}</li>
             ) : (
@@ -436,7 +436,7 @@ function BlockPanel({
               })
             )}
           </ul>
-          <div className="grid grid-cols-2 gap-[8px] px-[15px] pb-[13px] pt-[8px]">
+          <div className="grid grid-cols-2 gap-[8px] px-5 pb-[13px] pt-[8px]">
             <Button variant="primary" className="justify-center" disabled={disabled || !range} onClick={() => onSweep(block.cidr)}>
               Scan block
             </Button>
@@ -460,10 +460,10 @@ function StageIcon({ state }: { state: SweepStage['state'] }): JSX.Element {
 
 function StageTracker({ sweep, onCancel }: { sweep: ReconSweep | null; onCancel?: () => void }): JSX.Element {
   if (!sweep) {
-    return <Card className="mt-[13px] px-[15px] py-[14px] text-[11px] text-ink-faint">No sweep has run on this range yet. A sweep runs host discovery, a port scan, service detection and - if you ask for it - OS fingerprinting.</Card>;
+    return <Card className="mt-5 px-5 py-[14px] text-[11px] text-ink-faint">No sweep has run on this range yet. A sweep runs host discovery, a port scan, service detection and - if you ask for it - OS fingerprinting.</Card>;
   }
   return (
-    <Card className="mt-[13px] px-[15px] py-[8px]">
+    <Card className="mt-5 px-5 py-[8px]">
       <div className="flex items-center gap-3">
         <ol className="flex min-w-0 flex-1 items-center">
           {sweep.stages.map((s, i) => (
@@ -507,12 +507,12 @@ function HostTable({ hosts, assets, loading, onPick }: { hosts: ReconHost[]; ass
       <table className="w-full min-w-[760px] text-left text-[11px]">
         <thead>
           <tr className="th">
-            <th className="px-[15px] py-[8px] font-medium">Address</th>
+            <th className="px-5 py-[8px] font-medium">Address</th>
             <th className="px-2 py-[8px] font-medium">Hostname</th>
             <th className="px-2 py-[8px] font-medium">OS guess</th>
             <th className="px-2 py-[8px] font-medium">Open ports</th>
             <th className="px-2 py-[8px] font-medium">Services</th>
-            <th className="px-[15px] py-[8px] text-right font-medium">Status</th>
+            <th className="px-5 py-[8px] text-right font-medium">Status</th>
           </tr>
         </thead>
         <tbody>
@@ -520,12 +520,12 @@ function HostTable({ hosts, assets, loading, onPick }: { hosts: ReconHost[]; ass
             const ok = isAuthorized(h, assets);
             return (
               <tr key={h.address} onClick={() => onPick(h)} className="cursor-pointer border-t border-line transition-colors hover:bg-raised/50">
-                <td className="h-[32.5px] px-[15px] font-mono text-ink">{h.address}</td>
+                <td className="h-[32.5px] px-5 font-mono text-ink">{h.address}</td>
                 <td className="px-2 text-ink">{h.hostname ?? '—'}</td>
                 <td className="px-2 text-ink">{h.os_name ? `${h.os_name}${h.os_accuracy ? ` (${h.os_accuracy}%)` : ''}` : '—'}</td>
                 <td className="px-2 font-mono text-ink-muted">{h.ports.length ? h.ports.map((p) => p.port).join(', ') : '—'}</td>
                 <td className="max-w-[300px] truncate px-2 text-ink">{serviceSummary(h)}</td>
-                <td className="px-[15px] text-right">
+                <td className="px-5 text-right">
                   <Badge tone={ok ? 'ok' : 'warn'}>{ok ? 'Authorized' : 'Unverified'}</Badge>
                 </td>
               </tr>
