@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { NO_FINDINGS_HEX, SEV_HEX, criticality, type AssetModel, type Role } from './AssetSkyline';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -47,6 +48,15 @@ export function groupOf(m: AssetModel, by: GalaxyGroup): string {
 
 const colorOf = (m: AssetModel): string => (m.worst ? SEV_HEX[m.worst] : NO_FINDINGS_HEX);
 
+// fixed star specks (deterministic, so they do not jump between renders)
+const STARS = Array.from({ length: 70 }, (_, i) => {
+  const r = (n: number): number => {
+    const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  return { x: r(1) * W, y: r(2) * H, s: 0.4 + r(3) * 1.1, d: r(4) * 4 };
+});
+
 export function AssetGalaxy({
   models,
   by,
@@ -60,8 +70,26 @@ export function AssetGalaxy({
   onSelect: (id: string) => void;
   tagged?: number;
 }): JSX.Element {
+  const reduced = useReducedMotion();
   const [spin, setSpin] = useState(0);
+  const [hover, setHover] = useState<string | null>(null);
   const drag = useRef<{ x: number; spin: number } | null>(null);
+  const paused = useRef(false);
+
+  // a slow, continuous orbit; it pauses while dragging or hovering a planet
+  useEffect(() => {
+    if (reduced) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number): void => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (!paused.current && !drag.current) setSpin((s) => s + dt * 0.00012);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [reduced]);
 
   const clusters = useMemo(() => {
     const groups = new Map<string, AssetModel[]>();
@@ -71,7 +99,6 @@ export function AssetGalaxy({
       .slice(0, ANCHORS.length)
       .map(([label, items], i) => ({ label, items: [...items].sort((a, b) => b.risk - a.risk), slot: ROLE_SLOT[label] ?? -1, i }))
       .map((c, _, all) => {
-        // Role groups keep the reference's places; anything else takes the next free anchor.
         const taken = new Set(all.map((x) => x.slot).filter((s) => s >= 0));
         const free = ANCHORS.map((_a, k) => k).filter((k) => !taken.has(k));
         const slot = c.slot >= 0 ? c.slot : free[all.filter((x) => x.slot < 0).indexOf(c)];
@@ -81,22 +108,23 @@ export function AssetGalaxy({
 
   const tags = useMemo(() => new Set([...models].sort((a, b) => b.risk - a.risk).slice(0, tagged).filter((m) => m.risk > 0).map((m) => m.asset.id)), [models, tagged]);
 
-  const placed = clusters.flatMap((c) =>
+  const placed = clusters.flatMap((c, ci) =>
     c.items.map((m, i) => {
-      // Golden-angle spiral inside the cluster ellipse; the drag adds a shared rotation.
-      const t = c.items.length === 1 ? 0 : Math.sqrt((i + 0.5) / c.items.length);
-      const angle = i * 2.39996 + spin;
-      const r = 5 + criticality(m.asset) * 11;
-      return { m, x: c.anchor.x + Math.cos(angle) * t * (c.anchor.rx - 18), y: c.anchor.y + Math.sin(angle) * t * (c.anchor.ry - 10), r };
+      // planets sit on orbits of the cluster's tilted ellipse; depth comes from where they are on it
+      const t = c.items.length === 1 ? 0 : 0.35 + 0.65 * Math.sqrt((i + 0.5) / c.items.length);
+      const angle = i * 2.39996 + spin * (ci % 2 ? -1 : 1) * (1.4 - t * 0.6);
+      const depth = Math.sin(angle); // -1 back … 1 front
+      const scale = 0.82 + (depth + 1) * 0.14;
+      const r = (5 + criticality(m.asset) * 9) * scale;
+      return { m, c, x: c.anchor.x + Math.cos(angle) * t * (c.anchor.rx - 16), y: c.anchor.y + depth * t * (c.anchor.ry - 8), r, depth };
     }),
   );
-  // Draw back to front so nearer (lower) spheres overlap the ones behind them.
-  placed.sort((a, b) => a.y - b.y);
+  placed.sort((a, b) => a.depth - b.depth);
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="block h-auto w-full touch-none select-none"
+      className="block h-auto w-full cursor-grab touch-none select-none active:cursor-grabbing"
       role="img"
       aria-label={`${models.length} assets in ${clusters.length} groups`}
       onPointerDown={(e) => {
@@ -108,78 +136,129 @@ export function AssetGalaxy({
     >
       <defs>
         {clusters.map((c, i) => (
-          <radialGradient key={c.label} id={`gx-neb-${i}`}>
-            <stop offset="0%" stopColor={c.anchor.tint} stopOpacity={0.16} />
-            <stop offset="60%" stopColor={c.anchor.tint} stopOpacity={0.05} />
-            <stop offset="100%" stopColor={c.anchor.tint} stopOpacity={0} />
-          </radialGradient>
+          <g key={c.label}>
+            <radialGradient id={`gx-neb-${i}`}>
+              <stop offset="0%" stopColor={c.anchor.tint} stopOpacity={0.2} />
+              <stop offset="55%" stopColor={c.anchor.tint} stopOpacity={0.06} />
+              <stop offset="100%" stopColor={c.anchor.tint} stopOpacity={0} />
+            </radialGradient>
+            <linearGradient id={`gx-ring-${i}`} x1="0" x2="1">
+              <stop offset="0" stopColor={c.anchor.tint} stopOpacity={0} />
+              <stop offset="0.5" stopColor={c.anchor.tint} stopOpacity={0.7} />
+              <stop offset="1" stopColor={c.anchor.tint} stopOpacity={0} />
+            </linearGradient>
+          </g>
         ))}
         {['critical', 'high', 'medium', 'low', 'none'].map((k) => {
           const hex = k === 'none' ? NO_FINDINGS_HEX : SEV_HEX[k as 'critical'];
           return (
-            <radialGradient key={k} id={`gx-sph-${k}`} cx="35%" cy="30%" r="75%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity={0.85} />
-              <stop offset="18%" stopColor={hex} stopOpacity={1} />
-              <stop offset="75%" stopColor={hex} stopOpacity={0.85} />
-              <stop offset="100%" stopColor="rgb(var(--c-canvas))" stopOpacity={0.9} />
+            <radialGradient key={k} id={`gx-sph-${k}`} cx="38%" cy="32%" r="70%">
+              <stop offset="0%" stopColor={hex} stopOpacity={1} />
+              <stop offset="70%" stopColor={hex} stopOpacity={0.75} />
+              <stop offset="100%" stopColor={hex} stopOpacity={0.35} />
             </radialGradient>
           );
         })}
         <filter id="gx-glow" x="-100%" y="-100%" width="300%" height="300%">
-          <feGaussianBlur stdDeviation="6" />
+          <feGaussianBlur stdDeviation="7" />
         </filter>
       </defs>
 
+      {/* star specks */}
+      {STARS.map((st, i) => (
+        <circle key={i} cx={st.x} cy={st.y} r={st.s} fill="rgb(var(--c-ink))" opacity={0.18} className={reduced ? undefined : 'gx-twinkle'} style={{ animationDelay: `${st.d}s` }} />
+      ))}
+
+      {/* clusters: nebula, two orbit rings, a glowing core */}
       {clusters.map((c, i) => (
         <g key={c.label} pointerEvents="none">
-          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx * 1.25} ry={c.anchor.ry * 1.9} fill={`url(#gx-neb-${i})`} />
-          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx} ry={c.anchor.ry} fill="none" stroke="rgb(var(--c-line) / 0.3)" strokeDasharray="2 4" />
-          <text x={c.anchor.x} y={c.anchor.y + c.anchor.ry + 16} textAnchor="middle" fill={c.anchor.tint} fontSize={10} fontWeight={600} letterSpacing="0.08em">
-            {c.label.toUpperCase()}
-          </text>
-          <text x={c.anchor.x} y={c.anchor.y + c.anchor.ry + 28} textAnchor="middle" className="fill-ink-faint" fontSize={8.5}>
-            {c.items.length} {c.items.length === 1 ? 'asset' : 'assets'}
-          </text>
+          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx * 1.3} ry={c.anchor.ry * 2} fill={`url(#gx-neb-${i})`} />
+          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx} ry={c.anchor.ry} fill="none" stroke="rgb(var(--c-line) / 0.14)" />
+          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx} ry={c.anchor.ry} fill="none" stroke={`url(#gx-ring-${i})`} strokeWidth={1.6} strokeDasharray="60 400" className={reduced ? undefined : 'gx-orbit'} style={{ animationDelay: `${-i * 1.7}s` }} />
+          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx * 0.55} ry={c.anchor.ry * 0.55} fill="none" stroke="rgb(var(--c-line) / 0.1)" strokeDasharray="2 5" />
+          <circle cx={c.anchor.x} cy={c.anchor.y} r={9} fill={c.anchor.tint} opacity={0.35} filter="url(#gx-glow)" />
+          <circle cx={c.anchor.x} cy={c.anchor.y} r={2.6} fill={c.anchor.tint} />
         </g>
       ))}
 
-      {placed.map(({ m, x, y, r }) => {
-        const active = m.asset.id === selectedId;
+      {/* constellation lines from each core to its planets */}
+      {placed.map(({ m, c, x, y, depth }) => (
+        <line key={`l-${m.asset.id}`} x1={c.anchor.x} y1={c.anchor.y} x2={x} y2={y} stroke={c.anchor.tint} strokeOpacity={0.08 + (depth + 1) * 0.06} strokeWidth={0.8} pointerEvents="none" />
+      ))}
+
+      {placed.map(({ m, x, y, r, depth }) => {
+        const active = m.asset.id === selectedId || m.asset.id === hover;
         const key = m.worst && ['critical', 'high', 'medium', 'low'].includes(m.worst) ? m.worst : 'none';
+        const color = colorOf(m);
+        const fade = 0.55 + (depth + 1) * 0.225;
         return (
           <g
             key={m.asset.id}
             className="cursor-pointer"
             role="button"
             tabIndex={0}
+            opacity={fade}
             aria-label={`${m.asset.name || m.asset.host}${m.worst ? `, worst finding ${m.worst}` : ', no open findings'}${m.stale ? ', not scanned in 14 days' : ''}`}
             onClick={() => onSelect(m.asset.id)}
+            onPointerEnter={() => ((paused.current = true), setHover(m.asset.id))}
+            onPointerLeave={() => ((paused.current = false), setHover(null))}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(m.asset.id))}
           >
             <title>{`${m.asset.name || m.asset.host} · risk ${m.risk}`}</title>
             {m.stale ? (
-              <circle cx={x} cy={y} r={r} fill="rgb(var(--c-line) / 0.06)" stroke="rgb(var(--c-line) / 0.5)" strokeDasharray="2 2" />
+              <circle cx={x} cy={y} r={r} fill="rgb(var(--c-line) / 0.05)" stroke="rgb(var(--c-line) / 0.45)" strokeDasharray="2 2" />
             ) : (
               <>
-                <circle cx={x} cy={y} r={r * 1.6} fill={colorOf(m)} opacity={active ? 0.55 : 0.28} filter="url(#gx-glow)" />
-                <circle cx={x} cy={y} r={r} fill={`url(#gx-sph-${key})`} />
+                <circle cx={x} cy={y} r={r * (active ? 2.2 : 1.7)} fill={color} opacity={active ? 0.5 : 0.22} filter="url(#gx-glow)" />
+                <circle cx={x} cy={y} r={active ? r * 1.15 : r} fill={`url(#gx-sph-${key})`} />
+                {/* a crisp rim light and a small specular point */}
+                <circle cx={x} cy={y} r={active ? r * 1.15 : r} fill="none" stroke="rgb(255 255 255 / 0.35)" strokeWidth={0.8} />
+                <circle cx={x - r * 0.35} cy={y - r * 0.38} r={Math.max(1, r * 0.18)} fill="white" opacity={0.6} />
               </>
             )}
-            <circle cx={x} cy={y} r={r + 2.5} fill="none" stroke={colorOf(m)} strokeOpacity={active ? 0.95 : 0.45} strokeWidth={active ? 1.6 : 1} />
+            {(m.worst === 'critical' || m.worst === 'high') && !reduced && !m.stale && (
+              <circle cx={x} cy={y} r={r + 3} fill="none" stroke={color} strokeWidth={1.2}>
+                <animate attributeName="r" values={`${r + 2};${r + 12}`} dur={m.worst === 'critical' ? '1.6s' : '2.4s'} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.8;0" dur={m.worst === 'critical' ? '1.6s' : '2.4s'} repeatCount="indefinite" />
+              </circle>
+            )}
+            {active && <circle cx={x} cy={y} r={r * 1.15 + 4} fill="none" stroke={color} strokeWidth={1.4} strokeDasharray="3 3" />}
+          </g>
+        );
+      })}
+
+      {/* cluster labels as pills, drawn above the planets */}
+      {clusters.map((c) => {
+        const label = c.label;
+        const sub = `${c.items.length} ${c.items.length === 1 ? 'asset' : 'assets'}`;
+        const w = label.length * 6.6 + sub.length * 5.4 + 40;
+        const y = c.anchor.y + c.anchor.ry + 12;
+        return (
+          <g key={`p-${label}`} pointerEvents="none">
+            <rect x={c.anchor.x - w / 2} y={y} width={w} height={22} rx={11} fill="rgb(var(--c-panel))" fillOpacity={0.9} stroke={c.anchor.tint} strokeOpacity={0.35} />
+            <circle cx={c.anchor.x - w / 2 + 12} cy={y + 11} r={3} fill={c.anchor.tint} />
+            <text x={c.anchor.x - w / 2 + 21} y={y + 15} className="fill-ink" fontSize={11} fontWeight={600}>
+              {label}
+              <tspan className="fill-ink-faint" fontWeight={400} dx={6}>
+                {sub}
+              </tspan>
+            </text>
           </g>
         );
       })}
 
       {placed
-        .filter((p) => tags.has(p.m.asset.id) || p.m.asset.id === selectedId)
+        .filter((p) => tags.has(p.m.asset.id) || p.m.asset.id === selectedId || p.m.asset.id === hover)
         .map(({ m, x, y, r }) => {
           const label = m.asset.name || m.asset.host;
-          const w = label.length * 6.2 + 16;
-          const lx = x - r - w - 4;
+          const w = label.length * 6.4 + 26;
+          const lx = x + r + 8;
           return (
             <g key={`tag-${m.asset.id}`} pointerEvents="none">
-              <rect x={lx} y={y - r - 9} width={w} height={17} rx={3} fill="rgb(var(--c-panel))" fillOpacity={0.9} stroke={colorOf(m)} strokeOpacity={0.7} />
-              <text x={lx + w / 2} y={y - r + 3} textAnchor="middle" className="fill-ink font-mono" fontSize={9.5} fontWeight={600}>
+              <line x1={x + r * 0.7} y1={y - r * 0.7} x2={lx} y2={y - r - 2} stroke={colorOf(m)} strokeOpacity={0.6} strokeWidth={0.8} />
+              <rect x={lx} y={y - r - 12} width={w} height={20} rx={10} fill="rgb(var(--c-panel))" fillOpacity={0.95} stroke={colorOf(m)} strokeOpacity={0.55} />
+              <circle cx={lx + 10} cy={y - r - 2} r={2.6} fill={colorOf(m)} />
+              <text x={lx + 18} y={y - r + 2} className="fill-ink" fontSize={10.5} fontWeight={600}>
                 {label}
               </text>
             </g>

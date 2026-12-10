@@ -375,6 +375,18 @@ main .card:nth-child(n + 5) { animation-delay: 0.16s; }
 @keyframes aurora-c { to { transform: translate(-12vw, -14vh) scale(1.2); } }
 @media (prefers-reduced-motion: reduce) { .aurora span, .btn-shine::after { animation: none; transition: none; } }
 html[data-motion='reduced'] .aurora span { animation: none; }
+/* Address map: towers grow from their tiles; tiles ripple from the corner. */
+@keyframes asm-rise { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+.asm-rise { animation: asm-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes asm-tile { 0%, 100% { opacity: 1; } 8% { opacity: 0.35; } 16% { opacity: 1; } }
+.asm-tile { animation: asm-tile 6s ease-in-out infinite; }
+html[data-motion='reduced'] .asm-rise, html[data-motion='reduced'] .asm-tile { animation: none; }
+/* Galaxy: twinkling stars and a light travelling round each orbit. */
+@keyframes gx-twinkle { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.4; } }
+.gx-twinkle { animation: gx-twinkle 4s ease-in-out infinite; }
+@keyframes gx-orbit { to { stroke-dashoffset: -460; } }
+.gx-orbit { animation: gx-orbit 9s linear infinite; }
+html[data-motion='reduced'] .gx-twinkle, html[data-motion='reduced'] .gx-orbit { animation: none; }
 html[data-motion='reduced'] .svg-draw { stroke-dasharray: none; }
 
 html[data-motion='reduced'] *,
