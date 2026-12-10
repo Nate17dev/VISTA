@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { animate, motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/format';
 
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+<>/';
@@ -62,4 +62,22 @@ export function WordReveal({ text, className, delay = 0 }: { text: string; class
       ))}
     </span>
   );
+}
+
+/** Counts a figure up from zero when it first shows, and glides when it changes. Non-numeric values render as given. */
+export function CountUp({ value, duration = 1.1 }: { value: number; duration?: number }): JSX.Element {
+  const reduced = useReducedMotion();
+  const decimals = Number.isInteger(value) ? 0 : (String(value).split('.')[1]?.length ?? 1);
+  const [shown, setShown] = useState(reduced ? value : 0);
+  useEffect(() => {
+    if (reduced) {
+      setShown(value);
+      return;
+    }
+    const from = shown;
+    const controls = animate(from, value, { duration, ease: [0.22, 1, 0.36, 1], onUpdate: setShown });
+    return () => controls.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, reduced, duration]);
+  return <>{shown.toFixed(decimals)}</>;
 }

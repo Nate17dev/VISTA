@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { WordReveal } from './TextFx';
-import { motion } from 'framer-motion';
+import { CountUp, WordReveal } from './TextFx';
+import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { Check, Copy } from 'lucide-react';
 import { cn } from '@/lib/format';
 import { Skeleton } from './Feedback';
@@ -92,24 +92,40 @@ export function Stat({
   index?: number;
   className?: string;
 }): JSX.Element {
+  // a gentle 3D tilt toward the cursor
+  const px = useMotionValue(0);
+  const py = useMotionValue(0);
+  const rotateX = useSpring(useTransform(py, [-0.5, 0.5], [5, -5]), { stiffness: 220, damping: 18 });
+  const rotateY = useSpring(useTransform(px, [-0.5, 0.5], [-6, 6]), { stiffness: 220, damping: 18 });
+  const numeric = typeof value === 'number' || (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value));
   return (
     <motion.div
       className={cn('card group relative overflow-hidden p-5', className)}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -2 }}
-      transition={{ delay: index * 0.06, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      style={{ rotateX, rotateY, transformPerspective: 800 }}
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        px.set((e.clientX - r.left) / r.width - 0.5);
+        py.set((e.clientY - r.top) / r.height - 0.5);
+      }}
+      onPointerLeave={() => {
+        px.set(0);
+        py.set(0);
+      }}
+      initial={{ opacity: 0, y: 18, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      whileHover={{ y: -4 }}
+      transition={{ delay: index * 0.07, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* a soft tinted glow in the corner, in the figure's own colour */}
       <span className={cn('pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-current opacity-[0.07] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.14]', TONE[tone])} aria-hidden />
       <div className="relative flex items-center justify-between">
         <span className="text-[12px] font-medium text-ink-muted">{label}</span>
-        {icon && <span className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-ink/[0.05]', TONE[tone] === 'text-ink' ? 'text-ink-muted' : TONE[tone])}>{icon}</span>}
+        {icon && <span className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-ink/[0.05] transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110', TONE[tone] === 'text-ink' ? 'text-ink-muted' : TONE[tone])}>{icon}</span>}
       </div>
       {loading ? (
         <Skeleton className="mt-4 h-8 w-24" />
       ) : (
-        <div className={cn('relative mt-3 font-display text-[32px] font-semibold leading-none tabular', TONE[tone])}>{value}</div>
+        <div className={cn('relative mt-3 font-display text-[32px] font-semibold leading-none tabular', TONE[tone])}>{numeric ? <CountUp value={Number(value)} /> : value}</div>
       )}
       {sub && <div className="relative mt-2.5 text-[12px] text-ink-faint">{sub}</div>}
     </motion.div>

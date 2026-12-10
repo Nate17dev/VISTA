@@ -5,6 +5,7 @@ import { AssetCity } from '@/components/AssetCity';
 import { AssetGalaxy, groupOf, type GalaxyGroup } from '@/components/AssetGalaxy';
 import { band, NO_FINDINGS_HEX, ROLE_LABEL, SEV_HEX, useAssetModels, type AssetModel } from '@/components/AssetSkyline';
 import { DemoNote } from '@/components/DemoNote';
+import { SeverityMark } from '@/ui/SeverityMark';
 import { RingGauge } from '@/components/RingGauge';
 import { useAssets, useCurrentFindings, useScans } from '@/app/data';
 import { cn, SEVERITY_LABEL, timeAgo, tint } from '@/lib/format';
@@ -395,7 +396,7 @@ function GalaxyTable({ models, by, selectedId, onSelect, loading }: { models: As
                 <span className="font-mono text-[10.5px] text-ink-muted">{m.address ?? '—'}</span>
                 <span className="truncate text-ink-muted">{groupOf(m, by)}</span>
                 <span className="flex items-center gap-[6px] text-ink-muted">
-                  <span className="h-[6px] w-[6px] rounded-full" style={{ background: m.worst ? SEV_HEX[m.worst] : NO_FINDINGS_HEX }} aria-hidden />
+                  {m.worst ? <SeverityMark severity={m.worst} size={9} /> : <span className="h-[7px] w-[7px] rounded-full ring-2 ring-inset" style={{ color: NO_FINDINGS_HEX, boxShadow: `inset 0 0 0 2px ${NO_FINDINGS_HEX}` }} aria-hidden />}
                   {m.worst ? { critical: 'crit', high: 'high', medium: 'med', low: 'low', info: 'info', unclassified: 'n/c' }[m.worst] : 'none'}
                 </span>
                 <span className="text-ink-muted">

@@ -38,6 +38,7 @@ export function Shell(): JSX.Element {
   const closeNav = useCallback(() => setNavOpen(false), []);
 
   useCompletionWatcher();
+  useCardSpotlight();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -64,19 +65,24 @@ export function Shell(): JSX.Element {
         Skip to content
       </a>
       <Sidebar mobileOpen={navOpen} onMobileClose={closeNav} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <div className="aurora" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </div>
         <TopBar onOpenPalette={() => setPaletteOpen(true)} onOpenNav={() => setNavOpen(true)} slotRef={setSlot} />
         <ModeBanner />
         <TopBarSlotContext.Provider value={slot}>
-        <main className="relative min-h-0 flex-1 overflow-y-auto outline-none" id="main" tabIndex={-1}>
+        <main className="relative z-[1] min-h-0 flex-1 overflow-y-auto outline-none" id="main" tabIndex={-1}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={section}
               className="mx-auto w-full max-w-[1760px] px-5 pb-8 pt-1 sm:px-7"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             >
               <ErrorBoundary resetKey={pathname}>
                 <Suspense fallback={<SkeletonRows rows={8} />}>
@@ -156,4 +162,45 @@ function useCompletionWatcher(): void {
       else toast.error('Verification failed to run', f.title);
     }
   }, [findings, toast]);
+}
+
+/** Cards light up under the cursor: the card under the pointer gets data-lit and --mx/--my. */
+function useCardSpotlight(): void {
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let lit: HTMLElement | null = null;
+    let raf = 0;
+    let last: PointerEvent | null = null;
+    const apply = (): void => {
+      raf = 0;
+      const e = last;
+      if (!e) return;
+      const card = (e.target as Element | null)?.closest?.('main .card') as HTMLElement | null;
+      if (card !== lit) {
+        lit?.removeAttribute('data-lit');
+        lit = card;
+        lit?.setAttribute('data-lit', '');
+      }
+      if (card) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      }
+    };
+    const onMove = (e: PointerEvent): void => {
+      last = e;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const onLeave = (): void => {
+      lit?.removeAttribute('data-lit');
+      lit = null;
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
 }

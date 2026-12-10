@@ -6,7 +6,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ai';
 type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-primary font-semibold text-on-primary hover:bg-primary-soft active:scale-[0.98]',
+  primary: 'btn-shine bg-primary font-semibold text-on-primary shadow-glow-primary hover:-translate-y-px hover:bg-primary-soft active:scale-[0.98]',
   secondary: 'border border-line-strong bg-panel text-ink hover:bg-raised active:scale-[0.98]',
   ghost: 'text-ink-muted hover:bg-raised hover:text-ink',
   danger: 'border border-bad/40 bg-bad/10 text-bad hover:bg-bad/20',
@@ -36,7 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-all duration-150',
+        'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-all duration-200',
         'active:translate-y-px active:scale-[0.985] disabled:pointer-events-none disabled:opacity-45',
         VARIANTS[variant],
         SIZES[size],
