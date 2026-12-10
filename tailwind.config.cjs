@@ -57,7 +57,10 @@ module.exports = {
         // Headings and large figures: Bahnschrift (ships with Windows), a DIN-style
         // engineering face, so titles read differently from body text.
         display: ['"Geist Variable"', '"Segoe UI Variable Display"', '"Segoe UI"', 'system-ui', 'sans-serif'],
-        mono: ['"Geist Mono Variable"', '"Cascadia Mono"', 'Consolas', 'monospace'],
+        // IDs, IPs and figures: the clean sans with even-width digits (see .font-mono in styles.css).
+        mono: ['"Geist Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        // Real code, commands and logs keep a true monospace.
+        code: ['"Geist Mono Variable"', '"Cascadia Mono"', 'Consolas', 'monospace'],
       },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],

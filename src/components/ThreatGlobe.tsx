@@ -199,6 +199,18 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
         );
       })}
 
+      {/* a scanning ring: a latitude line that sweeps up and down the globe */}
+      {!reduced &&
+        (() => {
+          const lat = Math.sin(t * 0.6) * 0.92;
+          const r = Math.sqrt(1 - lat * lat);
+          const ring: V3[] = Array.from({ length: 72 }, (_, i) => {
+            const a = (i / 72) * Math.PI * 2;
+            return [Math.cos(a) * r, lat, Math.sin(a) * r];
+          });
+          return <path d={`${path(ring)}Z`} fill="rgb(var(--c-accent))" fillOpacity={0.04} stroke="rgb(var(--c-accent))" strokeOpacity={0.55} strokeWidth={1.2} />;
+        })()}
+
       {/* front halves of the orbit rings, with a scanning satellite */}
       {model.rings.map((ring, i) => {
         const sat = project(ring[Math.floor(frac(t * (i ? 0.07 : 0.1)) * ring.length)]);

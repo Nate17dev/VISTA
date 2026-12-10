@@ -466,7 +466,7 @@ function LogPanel({ running, findings, className }: { running: Scan[]; findings:
           ))}
         </div>
       </div>
-      <ol className="mt-[12px] min-h-0 flex-1 space-y-[3px] overflow-y-auto font-mono text-[9.5px] leading-[15px]">
+      <ol className="mt-[12px] min-h-0 flex-1 space-y-[3px] overflow-y-auto font-code text-[10.5px] leading-[17px]">
         {shown.length === 0 && <li className="text-ink-faint">Nothing reported yet.</li>}
         {shown.map((l, i) => (
           <li key={i} className="truncate">

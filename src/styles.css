@@ -134,6 +134,19 @@
 }
 
 @layer components {
+  /* "Mono" text is now the sans with tabular digits: figures line up without a typewriter look. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+
+  pre,
+  code,
+  kbd,
+  samp {
+    font-family: theme('fontFamily.code');
+  }
+
   /* Panel: a soft surface with a hairline border and a lit top edge. Lifts slightly on hover. */
   .card {
     @apply rounded-[20px] border bg-panel;
@@ -279,7 +292,29 @@ main .card:nth-child(n + 5) { animation-delay: 0.16s; }
 .pw-spoke { transform-box: view-box; transform-origin: 0 0; animation: vista-spoke 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
 /* Horizontal bars fill from the left. */
 @keyframes vista-bar { from { transform: scaleX(0); } to { transform: none; } }
-.bar-grow { transform-origin: left center; animation: vista-bar 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bar-grow { transform-box: fill-box; transform-origin: left center; animation: vista-bar 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Slow orbits (SVG groups rotate about their own centre). */
+@keyframes vista-spin { to { transform: rotate(360deg); } }
+.spin-slow, .spin-slow-reverse { transform-box: fill-box; transform-origin: center; }
+.spin-slow { animation: vista-spin 24s linear infinite; }
+.spin-slow-reverse { animation: vista-spin 36s linear infinite reverse; }
+/* Login: a light sheen across the title, floating chips, a turning gradient border. */
+.title-sheen > span {
+  background: linear-gradient(100deg, rgb(var(--c-ink)) 40%, rgb(var(--c-accent)) 50%, rgb(var(--c-ink)) 60%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vista-sheen 6s ease-in-out 1.2s infinite;
+}
+@keyframes vista-sheen { 0% { background-position: 100% 0; } 45%, 100% { background-position: 0 0; } }
+@keyframes vista-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.float-soft { animation: vista-float 4.5s ease-in-out infinite; }
+@property --border-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.glow-border { border: 1px solid transparent; background:
+    linear-gradient(rgb(var(--c-panel) / 0.92), rgb(var(--c-panel) / 0.92)) padding-box,
+    conic-gradient(from var(--border-angle), rgb(var(--c-line) / 0.12) 0deg, rgb(var(--c-accent) / 0.9) 60deg, rgb(var(--c-ai) / 0.7) 120deg, rgb(var(--c-line) / 0.12) 180deg, rgb(var(--c-line) / 0.12) 360deg) border-box;
+  animation: vista-border 6s linear infinite; }
+@keyframes vista-border { to { --border-angle: 360deg; } }
 html[data-motion='reduced'] .svg-draw { stroke-dasharray: none; }
 
 html[data-motion='reduced'] *,

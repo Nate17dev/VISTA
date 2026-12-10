@@ -87,6 +87,9 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
   const { prefs } = useSession();
   const collapsed = !drawer && prefs.sidebarCollapsed;
   const badges = useBadges();
+  // The hover highlight glides between items, like the active pill.
+  const [hovered, setHovered] = useState<string | null>(null);
+  let order = 0;
 
   return (
     <motion.aside
@@ -135,12 +138,20 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
             ) : (
               gi > 0 && <div className="mx-auto mb-3 h-px w-7 bg-line-strong" />
             )}
-            <ul className="space-y-px">
+            <ul className="space-y-px" onMouseLeave={() => setHovered(null)}>
               {group.items.map((item) => {
                 const count = item.badge ? badges[item.badge] : 0;
                 const Icon = item.icon;
+                const index = order++;
                 return (
-                  <li key={item.to}>
+                  <motion.li
+                    key={item.to}
+                    // items cascade in once, top to bottom
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.05 + index * 0.035, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    onMouseEnter={() => setHovered(item.to)}
+                  >
                     <NavLink
                       to={item.to}
                       onClick={onNavigate}
@@ -149,13 +160,20 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
                       className={({ isActive }) =>
                         cn(
                           'group relative flex h-[36px] items-center gap-3 rounded-xl pl-2 pr-2.5 text-[13.5px] transition-colors duration-200',
-                          isActive ? 'font-semibold text-on-primary' : 'text-ink-muted hover:bg-ink/[0.05] hover:text-ink',
+                          isActive ? 'font-semibold text-on-primary' : 'text-ink-muted hover:text-ink',
                           collapsed && 'justify-center px-0',
                         )
                       }
                     >
                       {({ isActive }) => (
                         <>
+                          {!isActive && hovered === item.to && (
+                            <motion.span
+                              layoutId={drawer ? 'nav-hover-drawer' : 'nav-hover'}
+                              className="absolute inset-0 rounded-xl bg-ink/[0.06]"
+                              transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                            />
+                          )}
                           {isActive && (
                             // One pill glides between items as the route changes.
                             <motion.span
@@ -170,7 +188,10 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
                               isActive ? 'text-on-primary' : 'text-ink-faint group-hover:text-ink',
                             )}
                           >
-                            <Icon className="nav-icon h-[18px] w-[18px]" strokeWidth={isActive ? 2.1 : 1.75} />
+                            {/* the icon gives a small spring when its page becomes active */}
+                            <motion.span key={String(isActive)} className="flex" initial={isActive ? { scale: 0.6, rotate: -20 } : false} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }}>
+                              <Icon className="nav-icon h-[18px] w-[18px]" strokeWidth={isActive ? 2.1 : 1.75} />
+                            </motion.span>
                           </span>
                           {!collapsed && <span className="relative flex-1 truncate">{item.label}</span>}
                           {count > 0 &&
@@ -185,7 +206,7 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
                         </>
                       )}
                     </NavLink>
-                  </li>
+                  </motion.li>
                 );
               })}
             </ul>

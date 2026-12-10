@@ -105,15 +105,21 @@ export function LoginScreen(): JSX.Element {
             <span className="rounded-full bg-accent px-2 py-px text-[10px] font-semibold uppercase tracking-[0.08em] text-canvas">Core</span>
             Vulnerability intelligence &amp; security testing
           </motion.div>
-          <motion.h1
-            id="hero-title"
-            className="mt-6 bg-gradient-to-br from-ink via-ink to-accent bg-clip-text font-display text-[clamp(72px,9.5vw,132px)] font-bold leading-[0.9] tracking-[0.04em] text-transparent"
-            initial={{ opacity: 0, y: 18, filter: 'blur(10px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.9, ease: EASE, delay: 0.05 }}
-          >
-            VISTA
-          </motion.h1>
+          {/* letters rise one by one; a sheen then sweeps across the word */}
+          <h1 id="hero-title" aria-label="VISTA" className="title-sheen mt-6 flex font-display text-[clamp(72px,9.5vw,132px)] font-bold leading-[0.9] tracking-[0.02em]">
+            {'VISTA'.split('').map((ch, i) => (
+              <motion.span
+                key={i}
+                aria-hidden
+                className="inline-block"
+                initial={{ opacity: 0, y: 40, rotateX: -70, filter: 'blur(8px)' }}
+                animate={{ opacity: 1, y: 0, rotateX: 0, filter: 'blur(0px)' }}
+                transition={{ delay: 0.1 + i * 0.08, duration: 0.8, ease: EASE }}
+              >
+                {ch}
+              </motion.span>
+            ))}
+          </h1>
           <motion.p
             className="mt-5 font-display text-[clamp(16px,1.8vw,21px)] font-semibold tracking-[0.2em] text-ink-muted"
             initial={{ opacity: 0 }}
@@ -141,7 +147,7 @@ export function LoginScreen(): JSX.Element {
               ['9', 'stage pipeline'],
               ['AI', 'advisory only'],
             ].map(([k, v]) => (
-              <li key={v} className="flex items-center gap-2 rounded-lg border border-line-strong bg-panel/60 px-3 py-1.5 text-[12px] text-ink-muted backdrop-blur">
+              <li key={v} className="float-soft flex items-center gap-2 rounded-full border border-line-strong bg-panel/70 px-3.5 py-1.5 text-[12px] text-ink-muted backdrop-blur" style={{ animationDelay: `${v.length * 0.13}s` }}>
                 <span className="font-display text-[14px] font-bold text-ink">{k}</span>
                 {v}
               </li>
@@ -150,7 +156,7 @@ export function LoginScreen(): JSX.Element {
 
         <motion.form
           onSubmit={submit}
-          className="relative mt-8 w-full max-w-[460px] rounded-2xl border border-line-strong bg-panel/75 p-6 shadow-pop backdrop-blur-xl"
+          className="glow-border relative mt-8 w-full max-w-[460px] rounded-[22px] bg-panel/85 p-6 shadow-pop backdrop-blur-xl"
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE, delay: 0.25 }}

@@ -148,8 +148,9 @@ export function AttackSurfacePage(): JSX.Element {
                   const dim = related && !(related.has(e.from) && related.has(e.to));
                   return (
                     <g key={`${e.from}-${e.to}`} opacity={dim ? 0.15 : 1}>
-                      <path d={d} fill="none" stroke={e.onPath ? 'rgb(var(--c-accent) / 0.6)' : 'rgb(var(--c-line) / 0.28)'} strokeWidth={e.onPath ? 1.8 : 1.1} strokeLinecap="round" />
-                      {e.onPath && !reduced && <path d={d} fill="none" stroke="rgb(var(--c-accent-soft))" strokeWidth={2.2} strokeLinecap="round" strokeDasharray="1 16" className="animate-flow" />}
+                      {/* quiet hairlines for structure; exposure paths glow and flow */}
+                      <path d={d} fill="none" stroke={e.onPath ? 'rgb(var(--c-accent) / 0.7)' : 'rgb(var(--c-line) / 0.16)'} strokeWidth={e.onPath ? 1.4 : 1} strokeLinecap="round" className="svg-draw" pathLength={1} />
+                      {e.onPath && !reduced && <path d={d} fill="none" stroke="rgb(var(--c-accent-soft))" strokeWidth={2.2} strokeLinecap="round" strokeDasharray="1 26" className="animate-flow" />}
                     </g>
                   );
                 })}
@@ -221,7 +222,7 @@ function GraphNode({ node: n, selected, dim, onSelect, onHover }: { node: Surfac
         height={NODE_H}
         rx={NODE_H / 2.4}
         fill={selected ? 'rgb(var(--c-accent) / 0.16)' : 'rgb(var(--c-panel))'}
-        stroke={selected ? 'rgb(var(--c-accent))' : n.onPath ? 'rgb(var(--c-accent) / 0.55)' : 'rgb(var(--c-line) / 0.22)'}
+        stroke={selected ? 'rgb(var(--c-accent))' : n.onPath ? 'rgb(var(--c-accent) / 0.3)' : 'rgb(var(--c-line) / 0.16)'}
         strokeWidth={selected ? 1.6 : 1}
         filter="url(#as-shadow)"
       />
