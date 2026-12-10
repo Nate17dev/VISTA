@@ -20,3 +20,6 @@ backend/.dev-home/
 # PyInstaller output (build:backend)
 backend/build/
 backend/dist/
+
+# Old copies kept for reference, never committed
+_archive/
