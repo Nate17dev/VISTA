@@ -4,58 +4,57 @@ module.exports = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // Every colour is a theme token (src/styles.css): dark and light share these names.
       colors: {
-        // Surfaces, darkest to lightest: a deep navy family.
-        // Values from design/VISTA_UI_SPEC.md §0 (panel language).
-        canvas: '#060912',
-        sidebar: '#070c15',
-        panel: '#0b1424',
-        raised: '#111826',
-        elevated: '#172032',
+        canvas: 'rgb(var(--c-canvas) / <alpha-value>)',
+        sidebar: 'rgb(var(--c-sidebar) / <alpha-value>)',
+        panel: 'rgb(var(--c-panel) / <alpha-value>)',
+        raised: 'rgb(var(--c-raised) / <alpha-value>)',
+        elevated: 'rgb(var(--c-elevated) / <alpha-value>)',
         line: {
-          DEFAULT: 'rgb(120 150 200 / 0.10)',
-          panel: 'rgb(120 150 200 / 0.14)',
-          strong: 'rgb(120 150 200 / 0.18)',
+          DEFAULT: 'rgb(var(--c-line) / 0.10)',
+          panel: 'rgb(var(--c-line) / 0.14)',
+          strong: 'rgb(var(--c-line) / 0.2)',
+          solid: 'rgb(var(--c-line-solid) / <alpha-value>)',
         },
         ink: {
-          DEFAULT: '#e6edf7',
-          muted: '#9aa7bb',
-          // 4.6:1 on canvas - still readable at 11px.
-          faint: '#6b7a90',
+          DEFAULT: 'rgb(var(--c-ink) / <alpha-value>)',
+          muted: 'rgb(var(--c-ink-muted) / <alpha-value>)',
+          faint: 'rgb(var(--c-ink-faint) / <alpha-value>)',
         },
-        // The HUD accent: cyan. Active navigation, highlights and live state.
+        // The accent: cyan. Active navigation, highlights and live state.
         accent: {
-          DEFAULT: '#22d3ee',
-          soft: '#67e8f9',
-          deep: '#0e7490',
+          DEFAULT: 'rgb(var(--c-accent) / <alpha-value>)',
+          soft: 'rgb(var(--c-accent-soft) / <alpha-value>)',
+          deep: 'rgb(var(--c-accent-deep) / <alpha-value>)',
         },
         // Primary actions: blue.
         primary: {
-          DEFAULT: '#2f6fed',
-          soft: '#4a85f5',
+          DEFAULT: 'rgb(var(--c-primary) / <alpha-value>)',
+          soft: 'rgb(var(--c-primary-soft) / <alpha-value>)',
         },
-        // AI-generated content carries its own hue so it is never mistaken
-        // for scanner evidence. Functional, not decorative.
+        // AI-generated content carries its own hue so it is never mistaken for scanner evidence.
         ai: {
-          DEFAULT: '#8b7bff',
-          soft: '#b4a8fb',
+          DEFAULT: 'rgb(var(--c-ai) / <alpha-value>)',
+          soft: 'rgb(var(--c-ai-soft) / <alpha-value>)',
         },
-        // Severity: conventional order.
         sev: {
-          critical: '#f0506e',
-          high: '#f08a3c',
-          medium: '#e6c040',
-          low: '#3d8bfd',
-          info: '#7d8aa0',
-          unclassified: '#9aa0ac',
+          critical: 'rgb(var(--sev-critical) / <alpha-value>)',
+          high: 'rgb(var(--sev-high) / <alpha-value>)',
+          medium: 'rgb(var(--sev-medium) / <alpha-value>)',
+          low: 'rgb(var(--sev-low) / <alpha-value>)',
+          info: 'rgb(var(--sev-info) / <alpha-value>)',
+          unclassified: 'rgb(var(--sev-unclassified) / <alpha-value>)',
         },
-        ok: '#2ecc8f',
-        warn: '#f5b942',
-        bad: '#f0506e',
+        ok: 'rgb(var(--c-ok) / <alpha-value>)',
+        warn: 'rgb(var(--c-warn) / <alpha-value>)',
+        bad: 'rgb(var(--c-bad) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['"Geist Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', 'system-ui', 'sans-serif'],
-        display: ['"Geist Variable"', '"Segoe UI Variable Display"', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        // Headings and large figures: Bahnschrift (ships with Windows), a DIN-style
+        // engineering face, so titles read differently from body text.
+        display: ['Bahnschrift', '"DIN Alternate"', '"Geist Variable"', '"Segoe UI Variable Display"', 'system-ui', 'sans-serif'],
         mono: ['"Geist Mono Variable"', '"Cascadia Mono"', 'Consolas', 'monospace'],
       },
       fontSize: {
@@ -65,13 +64,13 @@ module.exports = {
         xl: '0.875rem',
       },
       boxShadow: {
-        // Shadows tinted with the canvas hue; one light source from above.
-        card: '0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -24px rgb(0 0 0 / 0.9)',
-        pop: '0 28px 70px -28px rgb(0 0 0 / 0.95), 0 0 0 1px rgb(255 255 255 / 0.1)',
-        glow: '0 0 0 1px rgb(34 211 238 / 0.35), 0 0 26px -8px rgb(34 211 238 / 0.5)',
-        'glow-ai': '0 0 0 1px rgb(139 124 246 / 0.35), 0 0 24px -8px rgb(139 124 246 / 0.45)',
-        'glow-primary': '0 0 0 1px rgb(255 255 255 / 0.08) inset, 0 6px 20px -8px rgb(47 111 237 / 0.8)',
-        'inset-accent': 'inset 2px 0 0 0 #22d3ee',
+        // Theme-aware: soft and deep in the dark theme, light and diffuse in the light one.
+        card: '0 1px 0 0 rgb(var(--c-ink) / 0.04) inset, 0 18px 44px -26px rgb(var(--shadow) / 0.55)',
+        pop: '0 28px 70px -28px rgb(var(--shadow) / 0.7), 0 0 0 1px rgb(var(--c-line) / 0.18)',
+        glow: '0 0 0 1px rgb(var(--c-accent) / 0.35), 0 0 26px -8px rgb(var(--c-accent) / 0.5)',
+        'glow-ai': '0 0 0 1px rgb(var(--c-ai) / 0.35), 0 0 24px -8px rgb(var(--c-ai) / 0.45)',
+        'glow-primary': '0 0 0 1px rgb(255 255 255 / 0.1) inset, 0 8px 22px -8px rgb(var(--c-primary) / 0.75)',
+        'inset-accent': 'inset 2px 0 0 0 rgb(var(--c-accent))',
       },
       zIndex: {
         sidebar: '30',

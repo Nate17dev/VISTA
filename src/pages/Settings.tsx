@@ -270,7 +270,7 @@ function AiSection({
               <p className="panel-title">Request timeout</p>
               <span className="font-mono text-[10px] text-ink">{form.timeout_seconds} s</span>
             </div>
-            <input type="range" min={5} max={120} value={form.timeout_seconds} onChange={(e) => set('timeout_seconds', Number(e.target.value))} aria-label="Request timeout" className="mt-[4px] w-full accent-[#8b7bff]" />
+            <input type="range" min={5} max={120} value={form.timeout_seconds} onChange={(e) => set('timeout_seconds', Number(e.target.value))} aria-label="Request timeout" className="mt-[4px] w-full accent-ai" />
             <div className="mt-[8px] [&_button[role=switch]]:scale-90" title={NOT_YET}>
               <Toggle checked={false} disabled onChange={() => undefined} label="Send redacted evidence only" description={NOT_YET} />
             </div>
@@ -438,6 +438,28 @@ function Preferences(): JSX.Element {
       <Card>
         <CardHeader title="Console" icon={<SlidersHorizontal className="h-4 w-4" />} />
         <div className="space-y-5 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-medium text-ink">Theme</p>
+              <p className="text-xs text-ink-faint">Dark for the operations room, light for daylight and printing.</p>
+            </div>
+            <div role="radiogroup" aria-label="Theme" className="flex rounded-lg border border-line-strong bg-raised/60 p-0.5">
+              {(['dark', 'light'] as const).map((t) => (
+                <button
+                  key={t}
+                  role="radio"
+                  aria-checked={prefs.theme === t}
+                  onClick={() => setPrefs({ theme: t })}
+                  className={cn(
+                    'h-7 rounded-md px-4 text-xs capitalize transition-colors',
+                    prefs.theme === t ? 'bg-panel font-medium text-ink shadow-card ring-1 ring-line-strong' : 'text-ink-muted hover:text-ink',
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
           <Toggle checked={prefs.sidebarCollapsed} onChange={(v) => setPrefs({ sidebarCollapsed: v })} label="Collapse sidebar" description="Icons only. Also Ctrl+B." />
           <Toggle
             checked={prefs.motion === 'reduced'}

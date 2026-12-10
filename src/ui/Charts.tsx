@@ -19,21 +19,42 @@ import {
 import { ACCENT_HEX, SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import type { Severity } from '@/lib/types';
 
-const AXIS = { stroke: '#6b7a90', fontSize: 11, tickLine: false, axisLine: false } as const;
-const GRID = { stroke: 'rgb(255 255 255 / 0.06)', vertical: false } as const;
+// One chart language: quiet axes, dashed theme-aware grid, eased draw-in.
+const AXIS = { stroke: 'rgb(var(--c-ink-faint))', fontSize: 11, tickLine: false, axisLine: false, tick: { fill: 'rgb(var(--c-ink-faint))', fontSize: 11 } } as const;
+const GRID_STROKE = 'rgb(var(--c-line) / 0.14)';
+const GRID = { stroke: GRID_STROKE, strokeDasharray: '3 5', vertical: false } as const;
+const EASE = 'ease-out' as const;
+const DRAW_MS = 1100;
 
 function ChartTooltip({ active, payload, label, unit }: TooltipProps<number, string> & { unit?: string }): JSX.Element | null {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-line-strong bg-elevated/95 px-3 py-2 text-xs shadow-pop backdrop-blur">
-      {label !== undefined && <p className="mb-1 font-medium text-ink">{label}</p>}
+    <div className="min-w-[132px] rounded-xl border border-line-strong bg-panel/95 px-3.5 py-2.5 shadow-pop backdrop-blur-md">
+      {label !== undefined && <p className="mb-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-faint">{label}</p>}
       {payload.map((p) => (
-        <p key={String(p.dataKey ?? p.name)} className="flex items-center gap-2 text-ink-muted">
-          <span className="h-2 w-2 rounded-full" style={{ background: (p.color ?? p.payload?.fill) as string }} />
-          {p.name}: <span className="font-semibold text-ink tabular">{p.value}{unit ?? ''}</span>
+        <p key={String(p.dataKey ?? p.name)} className="flex items-center justify-between gap-4 text-[12px] text-ink-muted">
+          <span className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full ring-2 ring-panel" style={{ background: (p.color ?? p.payload?.fill) as string }} />
+            {p.name}
+          </span>
+          <span className="font-display text-[15px] font-semibold text-ink tabular">
+            {p.value}
+            {unit ?? ''}
+          </span>
         </p>
       ))}
     </div>
+  );
+}
+
+/** The hovered point on a curve: a solid dot inside a soft ring. */
+function ActiveDot({ cx, cy, stroke }: { cx?: number; cy?: number; stroke?: string }): JSX.Element | null {
+  if (cx === undefined || cy === undefined) return null;
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={10} fill={stroke} fillOpacity={0.15} />
+      <circle cx={cx} cy={cy} r={5} fill="rgb(var(--c-panel))" stroke={stroke} strokeWidth={2.5} />
+    </g>
   );
 }
 
@@ -51,13 +72,15 @@ export function SeverityDonut({ counts, size = 180 }: { counts: Record<Severity,
               dataKey="value"
               innerRadius="70%"
               outerRadius="100%"
-              paddingAngle={total > 1 ? 2 : 0}
+              paddingAngle={total > 1 ? 3 : 0}
+              cornerRadius={6}
               stroke="none"
               isAnimationActive
-              animationDuration={700}
+              animationDuration={DRAW_MS}
+              animationEasing={EASE}
             >
               {(total ? data : [{ severity: 'none' }]).map((d) => (
-                <Cell key={d.severity} fill={d.severity === 'none' ? '#1d1d22' : SEVERITY_HEX[d.severity as Severity]} />
+                <Cell key={d.severity} fill={d.severity === 'none' ? 'rgb(var(--c-panel))' : SEVERITY_HEX[d.severity as Severity]} />
               ))}
             </Pie>
             {total > 0 && <Tooltip content={<ChartTooltip />} />}
@@ -84,18 +107,35 @@ export function SeverityDonut({ counts, size = 180 }: { counts: Record<Severity,
 export function ScoreTrend({ data, height = 220 }: { data: { label: string; score: number; target: string }[]; height?: number }): JSX.Element {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 12, right: 12, left: -18, bottom: 0 }}>
         <defs>
           <linearGradient id="score-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={ACCENT_HEX} stopOpacity={0.32} />
-            <stop offset="100%" stopColor={ACCENT_HEX} stopOpacity={0} />
+            <stop offset="0%" stopColor={ACCENT_HEX} stopOpacity={0.35} />
+            <stop offset="60%" stopColor="rgb(var(--c-primary))" stopOpacity={0.08} />
+            <stop offset="100%" stopColor="rgb(var(--c-primary))" stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id="score-stroke" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="rgb(var(--c-primary))" />
+            <stop offset="100%" stopColor={ACCENT_HEX} />
           </linearGradient>
         </defs>
         <CartesianGrid {...GRID} />
-        <XAxis dataKey="label" {...AXIS} minTickGap={24} />
+        <XAxis dataKey="label" {...AXIS} minTickGap={24} dy={8} />
         <YAxis domain={[0, 100]} {...AXIS} width={40} />
-        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(34 211 238 / 0.3)' }} />
-        <Area type="monotone" dataKey="score" name="Security score" stroke={ACCENT_HEX} strokeWidth={2} fill="url(#score-fill)" animationDuration={800} />
+        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(var(--c-accent) / 0.5)', strokeDasharray: '4 4' }} />
+        <Area
+          type="monotone"
+          dataKey="score"
+          name="Security score"
+          stroke="url(#score-stroke)"
+          strokeWidth={3}
+          strokeLinecap="round"
+          fill="url(#score-fill)"
+          dot={false}
+          activeDot={<ActiveDot stroke={ACCENT_HEX} />}
+          animationDuration={DRAW_MS * 1.3}
+          animationEasing={EASE}
+        />
       </AreaChart>
     </ResponsiveContainer>
   );
@@ -110,11 +150,11 @@ export function SeverityBars({
 }): JSX.Element {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }} barCategoryGap={8}>
-        <CartesianGrid stroke="rgb(255 255 255 / 0.06)" horizontal={false} />
+      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }} barCategoryGap={10}>
+        <CartesianGrid stroke={GRID_STROKE} strokeDasharray="3 5" horizontal={false} />
         <XAxis type="number" allowDecimals={false} {...AXIS} />
-        <YAxis type="category" dataKey="label" {...AXIS} width={140} tick={{ fill: '#9aa7bb', fontSize: 11 }} />
-        <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgb(255 255 255 / 0.04)' }} />
+        <YAxis type="category" dataKey="label" {...AXIS} width={140} tick={{ fill: 'rgb(var(--c-ink-muted))', fontSize: 12 }} />
+        <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgb(var(--c-ink) / 0.04)', radius: 8 } as never} />
         {SEVERITIES.map((s, i) => (
           <Bar
             key={s}
@@ -122,8 +162,11 @@ export function SeverityBars({
             name={SEVERITY_LABEL[s]}
             stackId="sev"
             fill={SEVERITY_HEX[s]}
-            radius={i === SEVERITIES.length - 1 ? [0, 4, 4, 0] : 0}
-            animationDuration={700}
+            radius={i === SEVERITIES.length - 1 ? [0, 8, 8, 0] : i === 0 ? [8, 0, 0, 8] : 0}
+            background={i === 0 ? { fill: 'rgb(var(--c-ink) / 0.04)', radius: 8 } as never : undefined}
+            animationDuration={DRAW_MS}
+            animationBegin={i * 90}
+            animationEasing={EASE}
           />
         ))}
       </BarChart>
@@ -143,17 +186,19 @@ export function PriorityMatrix({ points, height = 280, onSelect }: { points: Mat
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ScatterChart margin={{ top: 10, right: 16, left: -10, bottom: 8 }}>
-        <CartesianGrid stroke="rgb(255 255 255 / 0.06)" />
-        <XAxis type="number" dataKey="cvss" name="CVSS" domain={[0, 10]} {...AXIS} label={{ value: 'CVSS base', position: 'insideBottom', offset: -4, fill: '#6b7a90', fontSize: 11 }} />
+        <CartesianGrid stroke={GRID_STROKE} strokeDasharray="3 5" />
+        {/* the "fix first" quadrant: high CVSS and high priority */}
+        <rect x="55%" y="0" width="45%" height="45%" fill="rgb(var(--sev-critical) / 0.05)" />
+        <XAxis type="number" dataKey="cvss" name="CVSS" domain={[0, 10]} {...AXIS} label={{ value: 'CVSS base', position: 'insideBottom', offset: -4, fill: 'rgb(var(--c-ink-faint))', fontSize: 11 }} />
         <YAxis type="number" dataKey="priority" name="Priority" domain={[0, 10]} {...AXIS} width={40} />
         <ZAxis range={[70, 70]} />
         <Tooltip
-          cursor={{ strokeDasharray: '3 3', stroke: 'rgb(255 255 255 / 0.25)' }}
+          cursor={{ strokeDasharray: '4 4', stroke: 'rgb(var(--c-ink) / 0.25)' }}
           content={({ active, payload }) => {
             const p = active && payload?.[0]?.payload as MatrixPoint | undefined;
             if (!p) return null;
             return (
-              <div className="max-w-xs rounded-lg border border-line-strong bg-elevated/95 px-3 py-2 text-xs shadow-pop">
+              <div className="max-w-xs rounded-xl border border-line-strong bg-panel/95 px-3.5 py-2.5 text-xs shadow-pop backdrop-blur-md">
                 <p className="font-medium text-ink">{p.title}</p>
                 <p className="mt-1 text-ink-muted">
                   CVSS {p.cvss.toFixed(1)} · Priority {p.priority.toFixed(1)}
@@ -162,9 +207,9 @@ export function PriorityMatrix({ points, height = 280, onSelect }: { points: Mat
             );
           }}
         />
-        <Scatter data={points} onClick={(p: MatrixPoint) => onSelect?.(p.id)} className="cursor-pointer" animationDuration={600}>
+        <Scatter data={points} onClick={(p: MatrixPoint) => onSelect?.(p.id)} className="cursor-pointer" animationDuration={DRAW_MS} animationEasing={EASE}>
           {points.map((p) => (
-            <Cell key={p.id} fill={SEVERITY_HEX[p.severity]} fillOpacity={0.85} stroke={SEVERITY_HEX[p.severity]} />
+            <Cell key={p.id} fill={SEVERITY_HEX[p.severity]} fillOpacity={0.75} stroke={SEVERITY_HEX[p.severity]} strokeWidth={6} strokeOpacity={0.18} />
           ))}
         </Scatter>
       </ScatterChart>

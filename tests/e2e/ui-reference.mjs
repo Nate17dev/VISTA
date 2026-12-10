@@ -8,6 +8,7 @@
 //   UI_MODE=demo|live            demo = bundled sample workspace (default)
 //   UI_SHOTS="route|name|ref;…"  ref is a basename in design/references-1600 (optional)
 //   UI_REDUCED=1                 emulate prefers-reduced-motion
+//   UI_THEME=light|dark          colour theme (default dark); light shots get a -light suffix
 //
 // No new dependencies: images are composed in the renderer with OffscreenCanvas.
 import { _electron as electron } from 'playwright-core';
@@ -23,6 +24,7 @@ const DIFF = path.join(OUT, 'diff');
 const REFS = path.join(ROOT, 'design', 'references-1600');
 const MODE = process.env.UI_MODE === 'live' ? 'live' : 'demo';
 const REDUCED = process.env.UI_REDUCED === '1';
+const THEME = process.env.UI_THEME === 'light' ? 'light' : 'dark';
 const SHOTS = (process.env.UI_SHOTS ?? 'vulnerabilities|03-vulnerabilities-priority-wheel|03-vulnerabilities-priority-wheel')
   .split(';')
   .filter(Boolean)
@@ -48,12 +50,11 @@ await page.setViewportSize({ width: W, height: H });
 if (REDUCED) await page.emulateMedia({ reducedMotion: 'reduce' });
 
 await page.getByPlaceholder('e.g. Priya Raman').waitFor({ timeout: 40_000 });
-await page.getByPlaceholder('e.g. Priya Raman').fill('Neo');
+// "Neo" opens the demo workspace by itself; live shots use another name.
+await page.getByPlaceholder('e.g. Priya Raman').fill(MODE === 'demo' ? 'Neo' : 'Analyst');
 await page.getByRole('button', { name: 'Enter command center' }).click();
 if (MODE === 'demo') {
   await page.waitForTimeout(2500);
-  await page.getByRole('button', { name: /Offline|workspace/ }).first().click();
-  await page.getByRole('menuitem', { name: /Open (sample|demo) workspace/ }).click();
 } else {
   // Wait for the real backend to come up.
   for (let i = 0; i < 60; i++) {
@@ -63,13 +64,17 @@ if (MODE === 'demo') {
   }
 }
 await page.waitForTimeout(1500);
+await page.evaluate((t) => window.vista?.prefs.set({ theme: t }), THEME);
+const sw = page.getByRole('switch', { name: 'Light theme' });
+if ((await sw.getAttribute('aria-checked')) !== String(THEME === 'light')) await sw.click();
+await page.waitForTimeout(600);
 
 const results = [];
 for (const shot of SHOTS) {
   await page.evaluate((route) => { window.location.hash = `#/${route}`; }, shot.route);
   await page.waitForTimeout(REDUCED ? 1500 : 3000);
   await page.mouse.move(W - 2, H - 2);
-  const file = path.join(OUT, `${shot.name}${MODE === 'live' ? '-live' : ''}${REDUCED ? '-reduced' : ''}.png`);
+  const file = path.join(OUT, `${shot.name}${MODE === 'live' ? '-live' : ''}${REDUCED ? '-reduced' : ''}${THEME === 'light' ? '-light' : ''}.png`);
   await page.screenshot({ path: file });
   console.log('shot', shot.route, '->', path.relative(ROOT, file));
   if (!shot.ref || MODE === 'live' || REDUCED) continue;

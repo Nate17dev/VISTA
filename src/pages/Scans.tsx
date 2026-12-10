@@ -564,7 +564,7 @@ function JobRow({ job, now }: { job: ScanJob; now: number }): JSX.Element {
 }
 
 const Row = ({ k, v }: { k: string; v: React.ReactNode }): JSX.Element => (
-  <div className="flex justify-between gap-4 border-b border-line/60 py-1">
+  <div className="flex justify-between gap-4 border-b border-line py-1">
     <dt className="capitalize text-ink-faint">{k}</dt>
     <dd className="min-w-0 text-right text-ink-muted">{v}</dd>
   </div>

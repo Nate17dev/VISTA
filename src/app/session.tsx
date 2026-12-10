@@ -12,10 +12,24 @@ import { invalidate } from '@/lib/query';
  * desktop shell holds.
  * ──────────────────────────────────────────────────────────────────── */
 
-type Prefs = Pick<DesktopPrefs, 'sidebarCollapsed' | 'motion' | 'assistant' | 'operator'>;
+type Prefs = Pick<DesktopPrefs, 'theme' | 'sidebarCollapsed' | 'motion' | 'assistant' | 'operator'>;
 
-const DEFAULT_PREFS: Prefs = { sidebarCollapsed: false, motion: 'full', assistant: true, operator: null };
+const DEFAULT_PREFS: Prefs = { theme: initialTheme(), sidebarCollapsed: false, motion: 'full', assistant: true, operator: null };
 const LOCAL_KEY = 'vista:prefs';
+/** A copy of the theme the renderer can read synchronously, so the first paint is already right. */
+export const THEME_KEY = 'vista:theme';
+/** Signing in under this name (any case) opens the demo workspace. */
+export const SAMPLE_OPERATOR = 'neo';
+
+export function initialTheme(): 'dark' | 'light' {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    if (t === 'dark' || t === 'light') return t;
+  } catch {
+    /* storage unavailable */
+  }
+  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
 const SESSION_KEY = 'vista:operator';
 
 function readLocal(): Prefs {
@@ -84,7 +98,7 @@ export function SessionProvider({ children }: { children: ReactNode }): JSX.Elem
     void api.prefs
       .get()
       .then((p) => {
-        const next: Prefs = { sidebarCollapsed: p.sidebarCollapsed, motion: p.motion, assistant: p.assistant, operator: p.operator ?? null };
+        const next: Prefs = { theme: p.theme === 'light' ? 'light' : 'dark', sidebarCollapsed: p.sidebarCollapsed, motion: p.motion, assistant: p.assistant, operator: p.operator ?? null };
         setPrefsState(next);
         setOperator((current) => current ?? next.operator);
       })
@@ -122,6 +136,15 @@ export function SessionProvider({ children }: { children: ReactNode }): JSX.Elem
     document.documentElement.dataset.motion = prefs.motion;
   }, [prefs.motion]);
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = prefs.theme;
+    try {
+      localStorage.setItem(THEME_KEY, prefs.theme);
+    } catch {
+      /* best effort */
+    }
+  }, [prefs.theme]);
+
   const setPrefs = useCallback((patch: Partial<Prefs>) => {
     setPrefsState((current) => {
       const next = { ...current, ...patch };
@@ -142,8 +165,11 @@ export function SessionProvider({ children }: { children: ReactNode }): JSX.Elem
         /* ignore */
       }
       setPrefs({ operator: remember ? clean : null });
+      // The sample operator: "Neo" opens the illustrative demo workspace, so the console
+      // has data to explore. It stays labelled as demo and never touches live data.
+      if (clean.toLowerCase() === SAMPLE_OPERATOR) openDemo();
     },
-    [setPrefs],
+    [setPrefs, openDemo],
   );
 
   const signOut = useCallback(() => {

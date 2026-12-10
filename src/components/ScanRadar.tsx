@@ -67,19 +67,19 @@ export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findi
         {rings.map((ring) => (
           <g key={ring.scanner}>
             <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="currentColor" className="text-line" strokeWidth={1} strokeDasharray={ring.state === 'unavailable' || ring.state === 'waiting' ? '2 5' : undefined} />
-            {ring.state === 'done' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="var(--accent,#22d3ee)" className="text-accent" strokeWidth={2} />}
+            {ring.state === 'done' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="var(--accent,rgb(var(--c-accent)))" className="text-accent" strokeWidth={2} />}
             {ring.state === 'active' && ring.percent !== null && (
-              <path d={arcPath(CENTER, CENTER, ring.r, 0, Math.max(2, (ring.percent / 100) * 360))} fill="none" stroke="#22d3ee" strokeWidth={2.5} strokeLinecap="round" />
+              <path d={arcPath(CENTER, CENTER, ring.r, 0, Math.max(2, (ring.percent / 100) * 360))} fill="none" stroke="rgb(var(--c-accent))" strokeWidth={2.5} strokeLinecap="round" />
             )}
             {ring.state === 'active' && ring.percent === null && (
-              <path d={arcPath(CENTER, CENTER, ring.r, 0, 70)} fill="none" stroke="#22d3ee" strokeWidth={2.5} strokeLinecap="round" opacity={0.85}>
+              <path d={arcPath(CENTER, CENTER, ring.r, 0, 70)} fill="none" stroke="rgb(var(--c-accent))" strokeWidth={2.5} strokeLinecap="round" opacity={0.85}>
                 <animateTransform attributeName="transform" type="rotate" from={`0 ${CENTER} ${CENTER}`} to={`360 ${CENTER} ${CENTER}`} dur="2.4s" repeatCount="indefinite" />
               </path>
             )}
-            {ring.state === 'failed' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="#f0506e" strokeWidth={1.5} strokeDasharray="1 4" />}
+            {ring.state === 'failed' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="rgb(var(--sev-critical))" strokeWidth={1.5} strokeDasharray="1 4" />}
             {ring.blips.map((b, bi) => {
               const [x, y] = polar(CENTER, CENTER, ring.r, b.angle);
-              return <circle key={bi} cx={x} cy={y} r={3} fill={SEVERITY_HEX[b.severity]} stroke="#060912" strokeWidth={1} />;
+              return <circle key={bi} cx={x} cy={y} r={3} fill={SEVERITY_HEX[b.severity]} stroke="rgb(var(--c-canvas))" strokeWidth={1} />;
             })}
           </g>
         ))}
@@ -141,8 +141,8 @@ export function RadarScope({ engines, ports, targets }: { engines: EngineModel[]
     <svg viewBox={`0 0 ${SCOPE} ${SCOPE}`} className="block h-auto w-full max-w-[420px]" role="img" aria-label="Scan radar: one ring per engine, blips are findings, dots are open ports">
       <defs>
         <radialGradient id="scope-bg">
-          <stop offset="0" stopColor="#0f2236" />
-          <stop offset="1" stopColor="#0b1424" stopOpacity={0.2} />
+          <stop offset="0" stopColor="rgb(var(--c-raised))" />
+          <stop offset="1" stopColor="rgb(var(--c-panel))" stopOpacity={0.2} />
         </radialGradient>
         <filter id="scope-glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="3" result="b" />
@@ -152,48 +152,48 @@ export function RadarScope({ engines, ports, targets }: { engines: EngineModel[]
           </feMerge>
         </filter>
       </defs>
-      <circle cx={SC} cy={SC} r={outer + 14} fill="url(#scope-bg)" stroke="rgb(120 150 200 / 0.16)" />
+      <circle cx={SC} cy={SC} r={outer + 14} fill="url(#scope-bg)" stroke="rgb(var(--c-line) / 0.16)" />
       {/* port dots on the outer band */}
       {Array.from({ length: Math.min(ports, 90) }, (_, i) => {
         const [x, y] = polar(SC, SC, outer + 6, (i / Math.max(1, Math.min(ports, 90))) * 300 + 20);
-        return <circle key={i} cx={x} cy={y} r={1.3} fill="#7dd3fc" opacity={0.55} />;
+        return <circle key={i} cx={x} cy={y} r={1.3} fill="rgb(var(--c-accent-soft))" opacity={0.55} />;
       })}
       {rings.map(({ e, r }) => {
         const done = e.state === 'done';
         const running = e.state === 'running';
-        const color = done ? '#2ecc8f' : '#22d3ee';
+        const color = done ? 'rgb(var(--c-ok))' : 'rgb(var(--c-accent))';
         const end = done ? 359.9 : (e.percent ?? 0) * 3.6;
         const blips = e.findings.slice(0, 6);
         const [lx, ly] = polar(SC, SC, r, 0);
         return (
           <g key={e.scanner}>
-            <circle cx={SC} cy={SC} r={r} fill="none" stroke="rgb(120 150 200 / 0.14)" strokeWidth={done || running ? 7 : 1} strokeDasharray={done || running ? undefined : '3 5'} />
+            <circle cx={SC} cy={SC} r={r} fill="none" stroke="rgb(var(--c-line) / 0.14)" strokeWidth={done || running ? 7 : 1} strokeDasharray={done || running ? undefined : '3 5'} />
             {(done || (running && e.percent !== null)) && (
               <path d={arcPath(SC, SC, r, 0, Math.max(2, end))} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" filter="url(#scope-glow)" opacity={0.9} />
             )}
             {(done || running) && (
               <g>
-                <rect x={lx - 2} y={ly - 7} width={e.label.length * 5.6 + 34} height={13} rx={6.5} fill="#0b1424" stroke={color} strokeOpacity={0.6} />
-                <text x={lx + 4} y={ly + 3} fontSize={8.5} fill="#e6edf7">
+                <rect x={lx - 2} y={ly - 7} width={e.label.length * 5.6 + 34} height={13} rx={6.5} fill="rgb(var(--c-panel))" stroke={color} strokeOpacity={0.6} />
+                <text x={lx + 4} y={ly + 3} fontSize={8.5} fill="rgb(var(--c-ink))">
                   {e.label} {e.percent ?? 0}%
                 </text>
               </g>
             )}
             {blips.map((f, k) => {
               const [bx, by] = polar(SC, SC, r, ((k + 1) / (blips.length + 1)) * Math.max(30, end) + 4);
-              return <circle key={f.id} cx={bx} cy={by} r={4} fill={SEVERITY_HEX[f.severity]} stroke="#060912" strokeWidth={1} filter="url(#scope-glow)" />;
+              return <circle key={f.id} cx={bx} cy={by} r={4} fill={SEVERITY_HEX[f.severity]} stroke="rgb(var(--c-canvas))" strokeWidth={1} filter="url(#scope-glow)" />;
             })}
           </g>
         );
       })}
-      {lead > 0 && <line x1={SC} y1={SC} x2={sx} y2={sy} stroke="#7dd3fc" strokeOpacity={0.7} strokeWidth={1.2} />}
-      <circle cx={SC} cy={SC} r={36} fill="none" stroke="#e6c040" strokeOpacity={0.4} strokeDasharray="2 4" />
-      <circle cx={SC} cy={SC} r={18} fill="#0b1424" stroke="#22d3ee" strokeWidth={1.4} />
-      <text x={SC} y={SC + 3} textAnchor="middle" fontSize={8.5} fontWeight={600} fill="#e6edf7">
+      {lead > 0 && <line x1={SC} y1={SC} x2={sx} y2={sy} stroke="rgb(var(--c-accent-soft))" strokeOpacity={0.7} strokeWidth={1.2} />}
+      <circle cx={SC} cy={SC} r={36} fill="none" stroke="rgb(var(--sev-medium))" strokeOpacity={0.4} strokeDasharray="2 4" />
+      <circle cx={SC} cy={SC} r={18} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeWidth={1.4} />
+      <text x={SC} y={SC + 3} textAnchor="middle" fontSize={8.5} fontWeight={600} fill="rgb(var(--c-ink))">
         SCAN
       </text>
       {targets.slice(0, 2).map((t, i) => (
-        <text key={t} x={i === 0 ? 60 : SCOPE - 60} y={14} textAnchor="middle" className="font-mono" fontSize={9.5} fill="#9aa7bb">
+        <text key={t} x={i === 0 ? 60 : SCOPE - 60} y={14} textAnchor="middle" className="font-mono" fontSize={9.5} fill="rgb(var(--c-ink-muted))">
           {t}
         </text>
       ))}

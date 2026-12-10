@@ -1,11 +1,11 @@
 import { motion } from 'framer-motion';
-import { cn, scoreTone } from '@/lib/format';
+import { cn, scoreTone, tint } from '@/lib/format';
 
 const STROKE: Record<ReturnType<typeof scoreTone>, string> = {
-  ok: '#2ecc8f',
-  warn: '#f5b942',
-  bad: '#f0506e',
-  none: '#3a3a42',
+  ok: 'rgb(var(--c-ok))',
+  warn: 'rgb(var(--c-warn))',
+  bad: 'rgb(var(--sev-critical))',
+  none: 'rgb(var(--c-line-solid))',
 };
 
 /**
@@ -49,7 +49,7 @@ export function SecurityScore({ score, size = 168, caption }: { score: number | 
           initial={{ strokeDashoffset: arc }}
           animate={{ strokeDashoffset: arc * (1 - value) }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-          style={{ filter: score === null ? undefined : `drop-shadow(0 0 6px ${STROKE[tone]}66)` }}
+          style={{ filter: score === null ? undefined : `drop-shadow(0 0 6px ${tint(STROKE[tone], 0.40)})` }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">

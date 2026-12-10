@@ -16,16 +16,35 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
 
 /** Hex values for charts (must match tailwind.config.cjs sev.*). */
 export const SEVERITY_HEX: Record<Severity, string> = {
-  critical: '#f0506e',
-  high: '#f08a3c',
-  medium: '#e6c040',
-  low: '#3d8bfd',
-  info: '#8a94a6',
-  unclassified: '#a99f8c',
+  critical: 'rgb(var(--sev-critical))',
+  high: 'rgb(var(--sev-high))',
+  medium: 'rgb(var(--sev-medium))',
+  low: 'rgb(var(--sev-low))',
+  info: 'rgb(var(--sev-info))',
+  unclassified: 'rgb(var(--sev-unclassified))',
 };
 
-export const ACCENT_HEX = '#22d3ee';
-export const AI_HEX = '#8b7bff';
+/**
+ * A translucent version of a colour, for borders, fills and glows.
+ * Takes a theme token (`rgb(var(--x))`) or a #rrggbb hex; anything else is
+ * mixed with transparency so it still works.
+ */
+export function tint(color: string, alpha: number): string {
+  const token = /^rgb\(var\((--[\w-]+)\)\)$/.exec(color);
+  if (token) return `rgb(var(${token[1]}) / ${alpha})`;
+  if (/^#[0-9a-f]{6}$/i.test(color)) return `${color}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
+  return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
+}
+
+/** A darker (amount < 1) or lighter (amount > 1) version of any CSS colour. */
+export function shade(color: string, amount: number): string {
+  return amount < 1
+    ? `color-mix(in srgb, ${color} ${Math.round(amount * 100)}%, black)`
+    : `color-mix(in srgb, ${color} ${Math.round((2 - amount) * 100)}%, white)`;
+}
+
+export const ACCENT_HEX = 'rgb(var(--c-accent))';
+export const AI_HEX = 'rgb(var(--c-ai))';
 
 export const SCANNER_LABEL: Record<ScannerName, string> = {
   nmap: 'nmap',

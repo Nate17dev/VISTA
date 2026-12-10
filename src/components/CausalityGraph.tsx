@@ -16,12 +16,12 @@ export const LANE_LABEL: Record<Lane, string> = {
 };
 
 export const LANE_COLOR: Record<Lane, string> = {
-  scan: '#22d3ee',
-  findings: '#f0506e',
-  ai: '#8b7bff',
-  remediation: '#2ecc8f',
-  reports: '#3d8bfd',
-  other: '#6b7a90',
+  scan: 'rgb(var(--c-accent))',
+  findings: 'rgb(var(--sev-critical))',
+  ai: 'rgb(var(--c-ai))',
+  remediation: 'rgb(var(--c-ok))',
+  reports: 'rgb(var(--sev-low))',
+  other: 'rgb(var(--c-ink-faint))',
 };
 
 const LANE_ORDER: Lane[] = ['scan', 'findings', 'ai', 'remediation', 'reports', 'other'];
@@ -38,8 +38,8 @@ export function laneOf(e: ActivityEvent): Lane {
 
 /** The colour of an event's node: failures and warnings override its lane. */
 export function eventColor(e: ActivityEvent): string {
-  if (e.level === 'error') return '#f0506e';
-  if (e.level === 'warning') return '#f5b942';
+  if (e.level === 'error') return 'rgb(var(--sev-critical))';
+  if (e.level === 'warning') return 'rgb(var(--c-warn))';
   return LANE_COLOR[laneOf(e)];
 }
 
@@ -186,6 +186,10 @@ export function CausalityGraph({
     <div ref={wrap} className="relative">
       <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block" role="img" aria-label="Events over time, arcs connecting events about the same record">
         <defs>
+          <linearGradient id="arc-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="rgb(var(--c-accent))" />
+            <stop offset="100%" stopColor="rgb(var(--c-ai))" />
+          </linearGradient>
           <filter id="arc-glow" x="-20%" y="-50%" width="140%" height="200%">
             <feGaussianBlur stdDeviation="3" result="b" />
             <feMerge>
@@ -197,7 +201,7 @@ export function CausalityGraph({
 
         {/* vertical grid */}
         {ticks.map((ms, i) => (
-          <line key={i} x1={x(ms)} x2={x(ms)} y1={36} y2={height - 26} stroke="rgb(148 180 230 / 0.06)" />
+          <line key={i} x1={x(ms)} x2={x(ms)} y1={36} y2={height - 26} stroke="rgb(var(--c-line) / 0.12)" strokeDasharray="3 5" />
         ))}
 
         {/* arcs */}
@@ -215,10 +219,14 @@ export function CausalityGraph({
               <path
                 key={`${c.key}-${e.id}`}
                 d={`M ${x1} ${AXIS_Y} A ${rx} ${ry} 0 0 1 ${x2} ${AXIS_Y}`}
+                pathLength={1}
+                className="svg-draw"
+                style={{ animationDelay: `${Math.min(0.8, i * 0.05)}s` }}
                 fill="none"
-                stroke="#22d3ee"
-                strokeOpacity={active ? 0.95 : selectedChain ? 0.12 : 0.35}
-                strokeWidth={active ? 2 : 1.2}
+                stroke="url(#arc-grad)"
+                strokeLinecap="round"
+                strokeOpacity={active ? 1 : selectedChain ? 0.18 : 0.7}
+                strokeWidth={active ? 2.4 : 1.4}
                 filter={active ? 'url(#arc-glow)' : undefined}
               />
             );
@@ -226,11 +234,11 @@ export function CausalityGraph({
         })}
 
         {/* the event line */}
-        <line x1={GUTTER - 6} x2={width - PAD_R + 6} y1={AXIS_Y} y2={AXIS_Y} stroke="rgb(148 180 230 / 0.25)" />
+        <line x1={GUTTER - 6} x2={width - PAD_R + 6} y1={AXIS_Y} y2={AXIS_Y} stroke="rgb(var(--c-line) / 0.25)" />
 
         {/* labels */}
         {labelled.map((e) => (
-          <text key={`l-${e.id}`} x={x(t(e))} y={AXIS_Y - 16} textAnchor="middle" fontSize={11} fill={e.level === 'error' ? '#f0506e' : inSelected(e) ? '#67e8f9' : '#9aa7bb'}>
+          <text key={`l-${e.id}`} x={x(t(e))} y={AXIS_Y - 16} textAnchor="middle" fontSize={11} fill={e.level === 'error' ? 'rgb(var(--sev-critical))' : inSelected(e) ? 'rgb(var(--c-accent-soft))' : 'rgb(var(--c-ink-muted))'}>
             {shortLabel(e)}
           </text>
         ))}
@@ -242,12 +250,13 @@ export function CausalityGraph({
           const color = eventColor(e);
           const dim = selectedChain && !inSelected(e);
           return (
-            <g key={e.id} className="cursor-pointer" opacity={dim ? 0.35 : 1} onClick={() => onSelect(sel ? null : e.id)}>
+            <g key={e.id} className="svg-pop cursor-pointer" opacity={dim ? 0.35 : 1} onClick={() => onSelect(sel ? null : e.id)}>
               <title>
                 {clockHM(e.ts)} · {e.message}
               </title>
               {sel && <circle cx={cx} cy={AXIS_Y} r={13} fill="none" stroke={color} strokeDasharray="3 3" strokeOpacity={0.8} />}
-              <circle cx={cx} cy={AXIS_Y} r={8} fill="#0b1019" stroke={color} strokeWidth={1.5} />
+              <circle cx={cx} cy={AXIS_Y} r={12} fill={color} fillOpacity={0.1} />
+              <circle cx={cx} cy={AXIS_Y} r={8} fill="rgb(var(--c-panel))" stroke={color} strokeWidth={2} />
               <circle cx={cx} cy={AXIS_Y} r={3.5} fill={color} />
             </g>
           );
@@ -256,13 +265,13 @@ export function CausalityGraph({
         {/* now */}
         {showNow && (
           <g>
-            <line x1={x(now)} x2={x(now)} y1={30} y2={height - 26} stroke="#22d3ee" strokeOpacity={0.6} strokeDasharray="3 4" />
-            <circle cx={x(now) - 22} cy={24} r={3} fill="#22d3ee" />
-            <text x={x(now) - 15} y={28} fontSize={10.5} fill="#22d3ee" fontWeight={600}>
+            <line x1={x(now)} x2={x(now)} y1={30} y2={height - 26} stroke="rgb(var(--c-accent))" strokeOpacity={0.6} strokeDasharray="3 4" />
+            <circle cx={x(now) - 22} cy={24} r={3} fill="rgb(var(--c-accent))" />
+            <text x={x(now) - 15} y={28} fontSize={10.5} fill="rgb(var(--c-accent))" fontWeight={600}>
               NOW
             </text>
-            <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="#22d3ee" strokeOpacity={0.5} />
-            <circle cx={x(now)} cy={AXIS_Y} r={5} fill="none" stroke="#22d3ee" />
+            <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="rgb(var(--c-accent))" strokeOpacity={0.5} />
+            <circle cx={x(now)} cy={AXIS_Y} r={5} fill="none" stroke="rgb(var(--c-accent))" />
           </g>
         )}
 
@@ -271,10 +280,10 @@ export function CausalityGraph({
           const y = LANE_TOP + i * LANE_H;
           return (
             <g key={lane}>
-              <text x={6} y={y + 15} fontSize={11} fill="#6b7a90">
+              <text x={6} y={y + 15} fontSize={11} fill="rgb(var(--c-ink-faint))">
                 {LANE_LABEL[lane]}
               </text>
-              <rect x={GUTTER - 6} y={y + 3} width={width - GUTTER - PAD_R + 12} height={LANE_H - 6} rx={3} fill="rgb(148 180 230 / 0.035)" />
+              <rect x={GUTTER - 6} y={y + 3} width={width - GUTTER - PAD_R + 12} height={LANE_H - 6} rx={(LANE_H - 6) / 2} fill={i % 2 ? 'rgb(var(--c-ink) / 0.025)' : 'rgb(var(--c-ink) / 0.045)'} />
               {windowed
                 .filter((e) => laneOf(e) === lane)
                 .map((e) => (
@@ -284,10 +293,10 @@ export function CausalityGraph({
                     y={y + 6}
                     width={24}
                     height={LANE_H - 12}
-                    rx={2}
+                    rx={(LANE_H - 12) / 2}
                     fill={eventColor(e)}
-                    fillOpacity={selectedChain && !inSelected(e) ? 0.25 : 0.75}
-                    className="cursor-pointer"
+                    fillOpacity={selectedChain && !inSelected(e) ? 0.2 : 0.8}
+                    className="svg-grow cursor-pointer transition-opacity hover:opacity-100"
                     onClick={() => onSelect(e.id === selectedId ? null : e.id)}
                   />
                 ))}
@@ -303,20 +312,20 @@ export function CausalityGraph({
               y={LANE_TOP - 2}
               width={Math.max(...selX) - Math.min(...selX) + 36}
               height={lanes.length * LANE_H + 4}
-              rx={4}
-              fill="rgb(34 211 238 / 0.05)"
-              stroke="#22d3ee"
+              rx={10}
+              fill="rgb(var(--c-accent) / 0.06)"
+              stroke="rgb(var(--c-accent))"
               strokeOpacity={0.8}
             />
             {[Math.min(...selX) - 18, Math.max(...selX) + 18].map((hx) => (
-              <rect key={hx} x={hx - 2.5} y={LANE_TOP + (lanes.length * LANE_H) / 2 - 16} width={5} height={32} rx={2.5} fill="#22d3ee" />
+              <rect key={hx} x={hx - 2.5} y={LANE_TOP + (lanes.length * LANE_H) / 2 - 16} width={5} height={32} rx={2.5} fill="rgb(var(--c-accent))" />
             ))}
           </g>
         )}
 
         {/* x axis */}
         {ticks.map((ms, i) => (
-          <text key={`t-${i}`} x={x(ms)} y={height - 8} textAnchor="middle" fontSize={10.5} fill="#6b7a90" className="font-mono">
+          <text key={`t-${i}`} x={x(ms)} y={height - 8} textAnchor="middle" fontSize={10.5} fill="rgb(var(--c-ink-faint))" className="font-mono">
             {clockHM(new Date(ms).toISOString())}
           </text>
         ))}

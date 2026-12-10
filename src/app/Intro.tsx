@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Fingerprint } from 'lucide-react';
 import { NetworkField } from '@/components/NetworkField';
-import { PipelineHero } from '@/components/PipelineHero';
+import { ThreatGlobe } from '@/components/ThreatGlobe';
 import { StatusIndicator } from '@/components/StatusIndicator';
 import { Button, Input, VistaMark } from '@/ui';
 import { useSession } from './session';
@@ -88,54 +88,77 @@ export function LoginScreen(): JSX.Element {
         : { tone: 'accent' as const, label: 'Engine starting', detail: undefined };
 
   return (
-    <div className="relative flex flex-1 overflow-y-auto">
-      {/* stage */}
-      <div className="pointer-events-none absolute inset-0 tech-grid opacity-40 [mask-image:radial-gradient(ellipse_at_40%_40%,black_10%,transparent_70%)]" aria-hidden />
-      <NetworkField className="pointer-events-none absolute inset-0 h-full w-full opacity-70" />
-      <div className="pointer-events-none absolute -left-40 top-1/4 h-[520px] w-[520px] rounded-full bg-accent/10 blur-[120px]" aria-hidden />
+    <div className="relative flex flex-1 overflow-hidden">
+      {/* stage: a deep two-colour glow, a faint grid, and the globe */}
+      <div className="pointer-events-none absolute inset-0 tech-grid opacity-30 [mask-image:radial-gradient(ellipse_at_62%_50%,black_5%,transparent_65%)]" aria-hidden />
+      <div className="pointer-events-none absolute right-[8%] top-1/2 h-[720px] w-[720px] -translate-y-1/2 rounded-full bg-primary/[0.12] blur-[140px]" aria-hidden />
+      <div className="pointer-events-none absolute -left-40 -top-20 h-[480px] w-[480px] rounded-full bg-accent/[0.08] blur-[120px]" aria-hidden />
 
-      <div className="relative mx-auto grid w-full max-w-[1320px] items-center gap-10 px-6 py-10 sm:px-10 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
-        <section aria-labelledby="hero-title">
-          <motion.p className="font-mono text-[10.5px] uppercase tracking-[0.24em] text-accent-soft" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
-            AI-powered vulnerability analysis, prioritization &amp; remediation
-          </motion.p>
+      <div className="relative mx-auto grid w-full max-w-[1400px] items-center gap-8 overflow-y-auto px-8 py-10 sm:px-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-4">
+        <section aria-labelledby="hero-title" className="relative z-10 max-w-[560px]">
+          <motion.div
+            className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/[0.08] py-1 pl-1.5 pr-3.5 text-[11.5px] text-accent"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: EASE }}
+          >
+            <span className="rounded-full bg-accent px-2 py-px text-[10px] font-semibold uppercase tracking-[0.08em] text-canvas">Core</span>
+            Vulnerability intelligence &amp; security testing
+          </motion.div>
           <motion.h1
             id="hero-title"
-            className="mt-4 font-display text-[clamp(64px,11vw,148px)] font-semibold leading-[0.86] tracking-[-0.045em] text-ink"
-            initial={{ opacity: 0, y: 16, filter: 'blur(8px)' }}
+            className="mt-6 bg-gradient-to-br from-ink via-ink to-accent bg-clip-text font-display text-[clamp(72px,9.5vw,132px)] font-bold leading-[0.9] tracking-[0.04em] text-transparent"
+            initial={{ opacity: 0, y: 18, filter: 'blur(10px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.05 }}
+            transition={{ duration: 0.9, ease: EASE, delay: 0.05 }}
           >
             VISTA
           </motion.h1>
           <motion.p
-            className="mt-5 font-display text-[clamp(18px,2.4vw,26px)] font-semibold tracking-[0.18em] text-ink"
+            className="mt-5 font-display text-[clamp(16px,1.8vw,21px)] font-semibold tracking-[0.2em] text-ink-muted"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.35, duration: 0.6 }}
+            transition={{ delay: 0.3, duration: 0.6 }}
           >
-            THINK. <span className="text-accent">DETECT.</span> REMEDIATE.
+            {['THINK.', 'DETECT.', 'REMEDIATE.'].map((w, i) => (
+              <motion.span
+                key={w}
+                className={i === 1 ? 'text-accent' : i === 2 ? 'text-ai' : 'text-ink'}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 + i * 0.15, duration: 0.5, ease: EASE }}
+              >
+                {w}{' '}
+              </motion.span>
+            ))}
           </motion.p>
-          <motion.p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.6 }}>
-            From automated scanning to intelligent vulnerability analysis: scan what you are authorized to test, understand every finding, fix the right
-            thing first, and prove the fix held.
+          <motion.p className="mt-4 max-w-[480px] text-[15px] leading-[24px] text-ink-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.6 }}>
+            Scan what you are authorized to test, understand every finding, fix the right thing first, and prove the fix held.
           </motion.p>
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65, duration: 0.7, ease: EASE }} className="mt-10">
-            <PipelineHero />
-          </motion.div>
-        </section>
+          <motion.ul className="mt-6 flex flex-wrap gap-2" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75, duration: 0.6, ease: EASE }}>
+            {[
+              ['6', 'scanner engines'],
+              ['9', 'stage pipeline'],
+              ['AI', 'advisory only'],
+            ].map(([k, v]) => (
+              <li key={v} className="flex items-center gap-2 rounded-lg border border-line-strong bg-panel/60 px-3 py-1.5 text-[12px] text-ink-muted backdrop-blur">
+                <span className="font-display text-[14px] font-bold text-ink">{k}</span>
+                {v}
+              </li>
+            ))}
+          </motion.ul>
 
         <motion.form
           onSubmit={submit}
-          className="card relative w-full max-w-md justify-self-center p-7 lg:justify-self-end"
-          initial={{ opacity: 0, x: 18 }}
-          animate={{ opacity: 1, x: 0 }}
+          className="relative mt-8 w-full max-w-[460px] rounded-2xl border border-line-strong bg-panel/75 p-6 shadow-pop backdrop-blur-xl"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE, delay: 0.25 }}
           aria-labelledby="gate-title"
         >
-          <span className="absolute inset-x-6 -top-px h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" aria-hidden />
+          <span className="absolute inset-x-8 -top-px h-px bg-gradient-to-r from-transparent via-accent to-transparent" aria-hidden />
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-accent">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent/25 to-primary/25 text-accent ring-1 ring-accent/30">
               <Fingerprint className="h-5 w-5" aria-hidden />
             </span>
             <div>
@@ -151,7 +174,7 @@ export function LoginScreen(): JSX.Element {
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Priya Raman" autoFocus maxLength={60} autoComplete="name" />
           </label>
           <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[#22d3ee]" />
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-accent" />
             Remember me on this computer
           </label>
 
@@ -168,6 +191,20 @@ export function LoginScreen(): JSX.Element {
             only scans hosts with a recorded authorization.
           </p>
         </motion.form>
+        </section>
+
+        <motion.div
+          className="relative hidden items-center justify-center lg:flex"
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1.2, ease: EASE, delay: 0.1 }}
+          aria-hidden
+        >
+          <ThreatGlobe size={640} className="h-auto w-full max-w-[680px]" />
+          <div className="pointer-events-none absolute bottom-[12%] right-[6%] rounded-lg border border-line-strong bg-panel/70 px-3 py-2 font-mono text-[10.5px] leading-[16px] text-ink-muted backdrop-blur">
+            <span className="text-accent">●</span> attack paths · <span className="text-ai">●</span> scanners in orbit
+          </div>
+        </motion.div>
       </div>
     </div>
   );

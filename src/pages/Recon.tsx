@@ -367,7 +367,7 @@ function MiniMap({
               style={{ width: cell, height: cell }}
               className={cn(
                 'rounded-[1px]',
-                !b ? 'bg-transparent' : scope === 'authorized' ? 'bg-accent' : scope === 'unverified' ? 'bg-sev-medium' : b.probed ? 'bg-[#16243a]' : 'bg-[#0f1828]',
+                !b ? 'bg-transparent' : scope === 'authorized' ? 'bg-accent' : scope === 'unverified' ? 'bg-sev-medium' : b.probed ? 'bg-elevated' : 'bg-raised',
                 b?.cidr === selected && 'outline outline-1 outline-offset-1 outline-white/90',
               )}
             />
@@ -634,7 +634,7 @@ function AddRangeDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
           )}
         </Field>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
-          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
+          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-accent" />
           <span className="text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">I have written authorization to test every address in this range.</span> A sweep sends traffic to all of them.
           </span>
@@ -767,7 +767,7 @@ function SweepDialog({ range, cidr, onClose }: { range: ReconRange; cidr: string
           description="nmap -O needs administrator rights and Npcap. Without them the stage is recorded as skipped, with nmap's reason."
         />
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-accent" />
           <span className="text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">I have permission to send traffic to every address in {cidr}.</span> nmap runs host discovery, then a TCP connect port scan and
             version detection of the hosts that answer.

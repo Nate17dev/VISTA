@@ -72,7 +72,7 @@ export function Shell(): JSX.Element {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={section}
-              className="mx-auto w-full max-w-[1760px] px-4 pb-[15px] pt-0 sm:px-5"
+              className="mx-auto w-full max-w-[1760px] px-5 pb-8 pt-1 sm:px-7"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}

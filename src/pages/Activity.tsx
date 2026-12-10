@@ -242,7 +242,7 @@ export function ActivityPage(): JSX.Element {
                 <li key={e.id}>
                   <button
                     onClick={() => setSelectedId(e.id === selectedId ? null : e.id)}
-                    className={cn('grid h-[28.4px] w-full grid-cols-[58px_92px_minmax(0,1fr)_116px_290px_70px] items-center border-t border-line/70 text-left text-[11px] hover:bg-raised/40', e.id === selectedId && 'bg-raised/50')}
+                    className={cn('grid h-[28.4px] w-full grid-cols-[58px_92px_minmax(0,1fr)_116px_290px_70px] items-center border-t border-line text-left text-[11px] hover:bg-raised/40', e.id === selectedId && 'bg-raised/50')}
                   >
                     <span className="font-mono text-[10px] text-ink-muted">{clockHM(e.ts)}</span>
                     <span className="flex items-center gap-[6px] text-ink">

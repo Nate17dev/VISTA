@@ -88,7 +88,7 @@ for (let i = 0; i < 60; i++) {
   await page.waitForTimeout(1000);
 }
 await page.getByPlaceholder('e.g. Priya Raman').waitFor({ timeout: 40_000 });
-await page.getByPlaceholder('e.g. Priya Raman').fill('Neo');
+await page.getByPlaceholder('e.g. Priya Raman').fill('Analyst'); // not "Neo": that name opens the demo workspace
 await page.getByRole('button', { name: 'Enter command center' }).click();
 
 const f = { id: findingId };

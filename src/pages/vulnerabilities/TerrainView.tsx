@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { DemoNote } from '@/components/DemoNote';
 import { RingGauge } from '@/components/RingGauge';
 import { exposureScore, EXPOSURE_EXPLANATION } from '@/lib/exposure';
-import { cn, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
+import { cn, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL, tint } from '@/lib/format';
 import type { Ranked } from '@/lib/priority';
 import type { Finding, Remediation, ScannerName, Severity } from '@/lib/types';
 import { EmptyState, SkeletonRows } from '@/ui';
@@ -95,7 +95,7 @@ export function TerrainView({
             onClick={() => toggleSev(s)}
             aria-pressed={sevs.has(s)}
             className={cn('inline-flex h-[22px] items-center rounded-[4px] border px-[10px] text-[10.5px] transition-opacity', sevs.size > 0 && !sevs.has(s) && 'opacity-45')}
-            style={{ color: s === 'info' ? '#c3ccd9' : SEVERITY_HEX[s], borderColor: `${SEVERITY_HEX[s]}66`, background: `${SEVERITY_HEX[s]}24` }}
+            style={{ color: s === 'info' ? 'rgb(var(--c-ink))' : SEVERITY_HEX[s], borderColor: `${tint(SEVERITY_HEX[s], 0.40)}`, background: `${tint(SEVERITY_HEX[s], 0.14)}` }}
           >
             {SEVERITY_LABEL[s]} {counts[s]}
           </button>
@@ -167,9 +167,9 @@ function Terrain({ rows, selectedId, onSelect, total }: { rows: Ranked[]; select
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Findings by reachability signal and CVSS; top-right is fix first">
       <defs>
         <radialGradient id="tz-glow" cx="88%" cy="6%" r="45%">
-          <stop offset="0%" stopColor="#f0506e" stopOpacity={0.42} />
+          <stop offset="0%" stopColor="rgb(var(--sev-critical))" stopOpacity={0.42} />
           <stop offset="45%" stopColor="#8b2a55" stopOpacity={0.18} />
-          <stop offset="100%" stopColor="#0b1424" stopOpacity={0} />
+          <stop offset="100%" stopColor="rgb(var(--c-panel))" stopOpacity={0} />
         </radialGradient>
         <filter id="tz-blur" x="-100%" y="-100%" width="300%" height="300%">
           <feGaussianBlur stdDeviation="4" />
@@ -178,12 +178,12 @@ function Terrain({ rows, selectedId, onSelect, total }: { rows: Ranked[]; select
       <rect x={px(ZONE.x) - 120} y={0} width={W} height={py(ZONE.y) + 60} fill="url(#tz-glow)" />
       {/* grid */}
       {[2, 4, 6, 8].map((v) => (
-        <line key={`v${v}`} x1={px(v)} x2={px(v)} y1={PLOT.y0} y2={PLOT.y1} stroke="rgb(120 150 200 / 0.08)" />
+        <line key={`v${v}`} x1={px(v)} x2={px(v)} y1={PLOT.y0} y2={PLOT.y1} stroke="rgb(var(--c-line) / 0.08)" />
       ))}
       {[2, 4, 6, 8].map((v) => (
-        <line key={`h${v}`} x1={PLOT.x0} x2={PLOT.x1} y1={py(v)} y2={py(v)} stroke="rgb(120 150 200 / 0.08)" />
+        <line key={`h${v}`} x1={PLOT.x0} x2={PLOT.x1} y1={py(v)} y2={py(v)} stroke="rgb(var(--c-line) / 0.08)" />
       ))}
-      <rect x={PLOT.x0} y={PLOT.y0} width={PLOT.x1 - PLOT.x0} height={PLOT.y1 - PLOT.y0} fill="none" stroke="rgb(120 150 200 / 0.1)" />
+      <rect x={PLOT.x0} y={PLOT.y0} width={PLOT.x1 - PLOT.x0} height={PLOT.y1 - PLOT.y0} fill="none" stroke="rgb(var(--c-line) / 0.1)" />
       {[0, 2, 4, 6, 8, 10].map((v) => (
         <text key={v} x={PLOT.x0 - 17} y={py(v) + 3} textAnchor="middle" className="fill-ink-faint" fontSize={9}>
           {v}
@@ -200,14 +200,14 @@ function Terrain({ rows, selectedId, onSelect, total }: { rows: Ranked[]; select
       </text>
 
       {/* fix-first zone */}
-      <rect x={px(ZONE.x)} y={PLOT.y0} width={px(10) - px(ZONE.x)} height={py(ZONE.y) - PLOT.y0} rx={4} fill="#f0506e" fillOpacity={0.05} stroke="#f0506e" strokeOpacity={0.55} strokeDasharray="3 3" />
-      <text x={px(ZONE.x) + 14} y={PLOT.y0 + 20} fill="#f0506e" fontSize={10} fontWeight={600} letterSpacing="0.16em">
+      <rect x={px(ZONE.x)} y={PLOT.y0} width={px(10) - px(ZONE.x)} height={py(ZONE.y) - PLOT.y0} rx={4} fill="rgb(var(--sev-critical))" fillOpacity={0.05} stroke="rgb(var(--sev-critical))" strokeOpacity={0.55} strokeDasharray="3 3" />
+      <text x={px(ZONE.x) + 14} y={PLOT.y0 + 20} fill="rgb(var(--sev-critical))" fontSize={10} fontWeight={600} letterSpacing="0.16em">
         FIX FIRST · P1 ZONE
       </text>
 
       {cluster &&
         [1, 0.66, 0.36].map((k) => (
-          <ellipse key={k} cx={cluster.cx} cy={cluster.cy} rx={125 * k} ry={47 * k} fill="#3d8bfd" fillOpacity={0.035} stroke="#3d8bfd" strokeOpacity={0.22} />
+          <ellipse key={k} cx={cluster.cx} cy={cluster.cy} rx={125 * k} ry={47 * k} fill="rgb(var(--sev-low))" fillOpacity={0.035} stroke="rgb(var(--sev-low))" strokeOpacity={0.22} />
         ))}
 
       {points.map(({ r, x, y, rad }) => {
@@ -219,10 +219,10 @@ function Terrain({ rows, selectedId, onSelect, total }: { rows: Ranked[]; select
         return (
           <g key={f.id} className="cursor-pointer" onClick={() => onSelect(f.id)} onMouseEnter={() => setHover(f.id)} onMouseLeave={() => setHover((h) => (h === f.id ? null : h))}>
             <circle cx={cx} cy={cy} r={rad * 1.9} fill={color} opacity={0.35} filter="url(#tz-blur)" />
-            <circle cx={cx} cy={cy} r={rad} fill={color} fillOpacity={0.85} stroke={active ? '#fff' : color} strokeWidth={active ? 2 : 0.8} />
+            <circle cx={cx} cy={cy} r={rad} fill={color} fillOpacity={0.85} stroke={active ? 'rgb(var(--c-ink))' : color} strokeWidth={active ? 2 : 0.8} />
             {f.id === selectedId && <circle cx={cx} cy={cy} r={rad + 7} fill="none" stroke={color} strokeOpacity={0.8} strokeDasharray="2 2" />}
             {labels.has(f.id) && (
-              <text x={labels.get(f.id)!.x} y={labels.get(f.id)!.y} textAnchor="end" className="fill-ink" fontSize={9.5} style={{ paintOrder: 'stroke', stroke: '#0b1424', strokeWidth: 3 }}>
+              <text x={labels.get(f.id)!.x} y={labels.get(f.id)!.y} textAnchor="end" className="fill-ink" fontSize={9.5} style={{ paintOrder: 'stroke', stroke: 'rgb(var(--c-panel))', strokeWidth: 3 }}>
                 {r.priority.tier} · {f.title}
               </text>
             )}
@@ -241,7 +241,7 @@ function Terrain({ rows, selectedId, onSelect, total }: { rows: Ranked[]; select
   );
 }
 
-const SEV_PILL = (s: Severity): React.CSSProperties => ({ color: SEVERITY_HEX[s], borderColor: `${SEVERITY_HEX[s]}66`, background: `${SEVERITY_HEX[s]}1a` });
+const SEV_PILL = (s: Severity): React.CSSProperties => ({ color: SEVERITY_HEX[s], borderColor: `${tint(SEVERITY_HEX[s], 0.40)}`, background: `${tint(SEVERITY_HEX[s], 0.10)}` });
 
 function TerrainTable({ rows, plans, selectedId, onSelect }: { rows: Ranked[]; plans: Map<string, Remediation>; selectedId: string | null; onSelect: (id: string) => void }): JSX.Element {
   const cols = 'grid-cols-[30px_minmax(0,1fr)_91px_86px_91px_100px_70px]';
@@ -265,7 +265,7 @@ function TerrainTable({ rows, plans, selectedId, onSelect }: { rows: Ranked[]; p
             <li key={f.id}>
               <button
                 onClick={() => onSelect(f.id)}
-                className={cn('grid h-[32.5px] w-full items-center border-t border-line/70 text-left text-[11px] hover:bg-raised/40', cols, f.id === selectedId && 'bg-raised/50')}
+                className={cn('grid h-[32.5px] w-full items-center border-t border-line text-left text-[11px] hover:bg-raised/40', cols, f.id === selectedId && 'bg-raised/50')}
               >
                 <span className="text-ink">{r.priority.tier}</span>
                 <span className="flex min-w-0 items-baseline gap-[4px] pr-2">
@@ -276,7 +276,7 @@ function TerrainTable({ rows, plans, selectedId, onSelect }: { rows: Ranked[]; p
                 <span className="truncate text-ink">{f.scanner ? SCANNER_LABEL[f.scanner as ScannerName] ?? f.scanner : '—'}</span>
                 <span className="flex items-center gap-[7px]">
                   <span className="h-[4px] w-[43px] overflow-hidden rounded-full bg-elevated">
-                    <span className="block h-full rounded-full" style={{ width: `${(cvss ?? 0) * 10}%`, background: SEVERITY_HEX[f.severity] }} />
+                    <span className="bar-grow block h-full rounded-full" style={{ width: `${(cvss ?? 0) * 10}%`, background: `linear-gradient(90deg, ${tint(SEVERITY_HEX[f.severity], 0.45)}, ${SEVERITY_HEX[f.severity]})` }} />
                   </span>
                   <span className="font-mono text-[10.5px] text-ink">{cvss === null ? '—' : cvss.toFixed(1)}</span>
                 </span>
@@ -304,7 +304,7 @@ function TerrainDetail({ r, onDetails }: { r: Ranked; onDetails: (id: string) =>
   return (
     <aside className="card flex min-h-0 flex-col px-[17px] pb-[15px] pt-[14px]" aria-label="Selected finding">
       <div className="flex items-center justify-between">
-        <span className="rounded-[3px] border px-[5px] text-[9px] font-medium uppercase leading-[15px]" style={{ color, borderColor: `${color}66`, background: `${color}1f` }}>
+        <span className="rounded-[3px] border px-[5px] text-[9px] font-medium uppercase leading-[15px]" style={{ color, borderColor: `${tint(color, 0.40)}`, background: `${tint(color, 0.12)}` }}>
           {p.tier} · {SEVERITY_LABEL[f.severity]}
         </span>
         <span className="font-mono text-[9.5px] text-ink-muted">{f.id}</span>
@@ -318,8 +318,8 @@ function TerrainDetail({ r, onDetails }: { r: Ranked; onDetails: (id: string) =>
 
       <div className="mt-[10px] grid grid-cols-3 gap-[10px]">
         <Gauge label="CVSS" value={cvss === null ? '—' : cvss.toFixed(1)} fraction={cvss === null ? null : cvss / 10} color={color} />
-        <Gauge label="EPSS" value="—" fraction={null} color="#f08a3c" title="EPSS is not available: VISTA has no EPSS source configured, so none is shown." />
-        <Gauge label="Priority" value={p.tier} fraction={p.score / 10} color={p.tier === 'P1' ? '#f0506e' : p.tier === 'P2' ? '#f08a3c' : p.tier === 'P3' ? '#e6c040' : '#3d8bfd'} />
+        <Gauge label="EPSS" value="—" fraction={null} color="rgb(var(--sev-high))" title="EPSS is not available: VISTA has no EPSS source configured, so none is shown." />
+        <Gauge label="Priority" value={p.tier} fraction={p.score / 10} color={p.tier === 'P1' ? 'rgb(var(--sev-critical))' : p.tier === 'P2' ? 'rgb(var(--sev-high))' : p.tier === 'P3' ? 'rgb(var(--sev-medium))' : 'rgb(var(--sev-low))'} />
       </div>
 
       <p className="panel-title mt-[18px]">CVSS vector breakdown</p>

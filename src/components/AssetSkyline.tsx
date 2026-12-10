@@ -26,20 +26,20 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 /** Risk bands mirror the reference legend: a tower's color is a direct read of its risk score. */
 export function band(score: number): { color: string; label: string } {
-  if (score >= 75) return { color: '#f0506e', label: '≥ 75' };
-  if (score >= 60) return { color: '#f08a3c', label: '60–74' };
-  if (score >= 40) return { color: '#e6c040', label: '40–59' };
-  return { color: '#3d8bfd', label: '< 40' };
+  if (score >= 75) return { color: 'rgb(var(--sev-critical))', label: '≥ 75' };
+  if (score >= 60) return { color: 'rgb(var(--sev-high))', label: '60–74' };
+  if (score >= 40) return { color: 'rgb(var(--sev-medium))', label: '40–59' };
+  return { color: 'rgb(var(--sev-low))', label: '< 40' };
 }
 
-export const NO_FINDINGS_HEX = '#2ecc8f';
+export const NO_FINDINGS_HEX = 'rgb(var(--c-ok))';
 export const SEV_HEX: Record<Severity, string> = {
-  critical: '#f0506e',
-  high: '#f08a3c',
-  medium: '#e6c040',
-  low: '#3d8bfd',
-  info: '#7d8aa0',
-  unclassified: '#9aa0ac',
+  critical: 'rgb(var(--sev-critical))',
+  high: 'rgb(var(--sev-high))',
+  medium: 'rgb(var(--sev-medium))',
+  low: 'rgb(var(--sev-low))',
+  info: 'rgb(var(--sev-info))',
+  unclassified: 'rgb(var(--sev-unclassified))',
 };
 
 const ENV_WEIGHT: Record<Environment, number> = { production: 1, staging: 0.6, lab: 0.25 };
@@ -148,10 +148,10 @@ export function useAssetModels(assets: Asset[] | undefined, findings: Finding[] 
           lastScan,
           stale: age === null || age > STALE_DAYS,
           factors: [
-            { label: 'Exposure signal', value: exposure / 10, color: '#f08a3c' },
-            { label: `Worst finding · CVSS ${cvss ? cvss.toFixed(1) : '—'}`, value: cvss / 10, color: '#f0506e' },
-            { label: `Environment · ${asset.environment}`, value: ENV_WEIGHT[asset.environment] ?? 0.25, color: '#3d8bfd' },
-            { label: `Open finding age · ${Math.round(oldest)} d`, value: Math.min(1, oldest / 30), color: '#e6c040' },
+            { label: 'Exposure signal', value: exposure / 10, color: 'rgb(var(--sev-high))' },
+            { label: `Worst finding · CVSS ${cvss ? cvss.toFixed(1) : '—'}`, value: cvss / 10, color: 'rgb(var(--sev-critical))' },
+            { label: `Environment · ${asset.environment}`, value: ENV_WEIGHT[asset.environment] ?? 0.25, color: 'rgb(var(--sev-low))' },
+            { label: `Open finding age · ${Math.round(oldest)} d`, value: Math.min(1, oldest / 30), color: 'rgb(var(--sev-medium))' },
           ],
         };
       }),

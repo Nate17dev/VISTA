@@ -295,9 +295,9 @@ function Legend(): JSX.Element {
   return (
     <div className="flex items-center gap-[14px] text-[10px] text-ink-muted">
       {[
-        ['#2ecc8f', 'Completed'],
-        ['#22d3ee', 'Running'],
-        ['#3a4658', 'Unavailable · no beam'],
+        ['rgb(var(--c-ok))', 'Completed'],
+        ['rgb(var(--c-accent))', 'Running'],
+        ['rgb(var(--c-line-solid))', 'Unavailable · no beam'],
         [SEVERITY_HEX.critical, 'Critical'],
         [SEVERITY_HEX.high, 'High'],
         [SEVERITY_HEX.medium, 'Medium'],
@@ -319,7 +319,7 @@ function StepDot({ step, n }: { step: Step; n: number }): JSX.Element {
     <span
       className={cn(
         'flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border text-[9px]',
-        done ? 'border-ok/70 text-ok' : active ? 'border-accent bg-accent/10 text-accent shadow-[0_0_10px_rgb(34_211_238/0.35)]' : step.state === 'failed' ? 'border-bad text-bad' : 'border-line-strong text-ink-faint',
+        done ? 'border-ok/70 text-ok' : active ? 'border-accent bg-accent/10 text-accent shadow-[0_0_10px_rgb(var(--c-accent)/0.35)]' : step.state === 'failed' ? 'border-bad text-bad' : 'border-line-strong text-ink-faint',
       )}
     >
       {done ? <Check className="h-[11px] w-[11px]" /> : step.state === 'skipped' || step.state === 'unavailable' ? <Ban className="h-[10px] w-[10px]" /> : n}
@@ -394,7 +394,7 @@ function EnginesPanel({ engines }: { engines: EngineModel[] }): JSX.Element {
               <span className={cn('h-[5px] overflow-hidden rounded-full', off ? 'border border-dashed border-line-strong' : 'bg-elevated')}>
                 {!off && <span className="block h-full rounded-full" style={{ width: `${e.percent ?? 0}%`, background: color }} />}
               </span>
-              <span className="pl-[8px] font-mono text-[9.5px]" style={{ color: off ? '#6b7a90' : color }}>
+              <span className="pl-[8px] font-mono text-[9.5px]" style={{ color: off ? 'rgb(var(--c-ink-faint))' : color }}>
                 {off ? '—' : e.percent === null ? '…' : `${e.percent}%`}
               </span>
               <span className="truncate pl-[6px] text-[9.5px] text-ink-muted">{engineDetail(e)}</span>
@@ -408,7 +408,7 @@ function EnginesPanel({ engines }: { engines: EngineModel[] }): JSX.Element {
 
 function EngineCard({ e }: { e: EngineModel }): JSX.Element {
   const off = e.state === 'unavailable' || e.state === 'not_run';
-  const color = e.state === 'done' ? '#2ecc8f' : '#22d3ee';
+  const color = e.state === 'done' ? 'rgb(var(--c-ok))' : 'rgb(var(--c-accent))';
   return (
     <div className="flex h-[64px] items-center gap-[10px] rounded-[6px] border border-line-strong bg-canvas/30 px-[11px]">
       {off ? (
@@ -430,7 +430,7 @@ function EngineCard({ e }: { e: EngineModel }): JSX.Element {
 
 function TargetCard({ scan, findings, ip }: { scan: Scan; findings: Finding[]; ip: string | null }): JSX.Element {
   const worst = worstSeverity(findings);
-  const color = worst ? SEVERITY_HEX[worst] : '#22d3ee';
+  const color = worst ? SEVERITY_HEX[worst] : 'rgb(var(--c-accent))';
   const crit = findings.filter((f) => f.severity === 'critical').length;
   const high = findings.filter((f) => f.severity === 'high').length;
   return (

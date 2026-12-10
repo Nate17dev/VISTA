@@ -3,11 +3,11 @@ import { DemoNote } from './DemoNote';
 import type { BackendState } from '@/lib/bridge';
 import type { AIConfig, OpsToolStatus, ScannerInfo } from '@/lib/types';
 
-const OK = '#2ecc8f';
-const WARN = '#f5b942';
-const IDLE = '#56647a';
-const AI = '#8b7bff';
-const CYAN = '#22d3ee';
+const OK = 'rgb(var(--c-ok))';
+const WARN = 'rgb(var(--c-warn))';
+const IDLE = 'rgb(var(--c-ink-faint))';
+const AI = 'rgb(var(--c-ai))';
+const CYAN = 'rgb(var(--c-accent))';
 
 const W = 1000;
 const H = 560;
@@ -143,9 +143,9 @@ export function ServiceOrbit({
         </defs>
 
         <ellipse cx={CX} cy={CY} rx={210} ry={150} fill="url(#orbit-core-glow)" />
-        <ellipse cx={CX} cy={CY} rx={205} ry={92} fill="none" stroke="rgb(148 180 230 / 0.16)" />
-        <ellipse cx={CX} cy={CY} rx={350} ry={168} fill="none" stroke="rgb(148 180 230 / 0.2)" strokeDasharray="2 5" />
-        <ellipse cx={CX} cy={CY} rx={465} ry={232} fill="none" stroke="rgb(148 180 230 / 0.16)" strokeDasharray="2 6" />
+        <ellipse cx={CX} cy={CY} rx={205} ry={92} fill="none" stroke="rgb(var(--c-line) / 0.16)" />
+        <ellipse cx={CX} cy={CY} rx={350} ry={168} fill="none" stroke="rgb(var(--c-line) / 0.2)" strokeDasharray="2 5" />
+        <ellipse cx={CX} cy={CY} rx={465} ry={232} fill="none" stroke="rgb(var(--c-line) / 0.16)" strokeDasharray="2 6" />
 
         {nodes.map((n) => (
           <line
@@ -169,7 +169,7 @@ export function ServiceOrbit({
           return (
             <g key={n.id}>
               {!off && <circle cx={n.x} cy={n.y} r={16} fill={c} opacity={0.25} filter="url(#orbit-soft)" />}
-              <circle cx={n.x} cy={n.y} r={13} fill="#0b1019" stroke={c} strokeWidth={2} strokeDasharray={off ? '3 3' : undefined} strokeOpacity={off ? 0.7 : 1} />
+              <circle cx={n.x} cy={n.y} r={13} fill="rgb(var(--c-panel))" stroke={c} strokeWidth={2} strokeDasharray={off ? '3 3' : undefined} strokeOpacity={off ? 0.7 : 1} />
               <circle cx={n.x} cy={n.y} r={4.5} fill={c} opacity={off ? 0.6 : 1} />
               <text x={n.x} y={n.y - 38} textAnchor="middle" className={off ? 'fill-ink-faint' : 'fill-ink'} fontSize={14} fontWeight={600}>
                 {n.label}
@@ -184,7 +184,7 @@ export function ServiceOrbit({
         <g>
           <circle cx={NIM[0]} cy={NIM[1]} r={46} fill="url(#orbit-ai-glow)" />
           <ellipse cx={NIM[0]} cy={NIM[1]} rx={42} ry={14} fill="none" stroke={AI} strokeOpacity={0.5} />
-          <circle cx={NIM[0]} cy={NIM[1]} r={24} fill="#141433" stroke={AI} strokeWidth={2.5} />
+          <circle cx={NIM[0]} cy={NIM[1]} r={24} fill="rgb(var(--c-raised))" stroke={AI} strokeWidth={2.5} />
           <circle cx={NIM[0]} cy={NIM[1]} r={8} fill={aiState === 'unavailable' ? IDLE : AI} />
           <text x={NIM[0]} y={NIM[1] + 48} textAnchor="middle" className="fill-ink" fontSize={15} fontWeight={600}>
             NVIDIA NIM
@@ -195,9 +195,9 @@ export function ServiceOrbit({
         </g>
 
         <g>
-          <ellipse cx={CX} cy={CY} rx={60} ry={24} fill="rgb(34 211 238 / 0.08)" stroke={CYAN} strokeWidth={2} />
+          <ellipse cx={CX} cy={CY} rx={60} ry={24} fill="rgb(var(--c-accent) / 0.08)" stroke={CYAN} strokeWidth={2} />
           <ellipse cx={CX} cy={CY} rx={44} ry={16} fill="none" stroke={CYAN} strokeOpacity={0.5} />
-          <circle cx={CX} cy={CY} r={22} fill="#0b1019" stroke={CYAN} strokeWidth={2} />
+          <circle cx={CX} cy={CY} r={22} fill="rgb(var(--c-panel))" stroke={CYAN} strokeWidth={2} />
           <path d={`M ${CX - 8} ${CY - 8} L ${CX} ${CY + 8} L ${CX + 8} ${CY - 8}`} fill="none" stroke={CYAN} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
           <text x={CX} y={CY + 44} textAnchor="middle" className="fill-ink-faint" fontSize={12}>
             VISTA core
@@ -206,15 +206,15 @@ export function ServiceOrbit({
 
         {/* Sample data is served by the renderer itself and never reaches the backend: a broken link, always. */}
         <g>
-          <rect x={56} y={474} width={198} height={58} rx={10} fill="rgb(11 16 25 / 0.8)" stroke="rgb(148 180 230 / 0.35)" strokeDasharray="4 4" />
+          <rect x={56} y={474} width={198} height={58} rx={10} fill="rgb(var(--c-panel) / 0.8)" stroke="rgb(var(--c-line) / 0.35)" strokeDasharray="4 4" />
           <text x={78} y={500} className="fill-ink" fontSize={13.5} fontWeight={600}>
             🔒 Demo workspace
           </text>
           <text x={78} y={518} className="fill-ink-faint" fontSize={11}>
             {dataMode === 'demo' ? 'isolated · active now' : 'isolated · no link to live data'}
           </text>
-          <line x1={258} y1={503} x2={318} y2={503} stroke="#f0506e" strokeWidth={1.5} strokeDasharray="3 4" />
-          <text x={330} y={508} textAnchor="middle" fill="#f0506e" fontSize={16} fontWeight={700}>
+          <line x1={258} y1={503} x2={318} y2={503} stroke="rgb(var(--sev-critical))" strokeWidth={1.5} strokeDasharray="3 4" />
+          <text x={330} y={508} textAnchor="middle" fill="rgb(var(--sev-critical))" fontSize={16} fontWeight={700}>
             ×
           </text>
         </g>

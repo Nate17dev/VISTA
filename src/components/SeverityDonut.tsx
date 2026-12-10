@@ -4,7 +4,7 @@ import { SEVERITY_HEX, SEVERITY_LABEL, severityCounts } from '@/lib/format';
 import type { Finding, Severity } from '@/lib/types';
 
 const MAX_ASSET_SLICES = 6;
-const ASSET_HEX = ['#22d3ee', '#8b7bff', '#2ecc8f', '#3d8bfd', '#f5b942', '#a99f8c'];
+const ASSET_HEX = ['rgb(var(--c-accent))', 'rgb(var(--c-ai))', 'rgb(var(--c-ok))', 'rgb(var(--sev-low))', 'rgb(var(--c-warn))', 'rgb(var(--sev-unclassified))'];
 
 interface SeveritySlice {
   key: Severity;
@@ -46,7 +46,7 @@ export function SeverityDonut({ findings }: { findings: Finding[] }): JSX.Elemen
     const top = sorted.slice(0, MAX_ASSET_SLICES);
     const rest = sorted.slice(MAX_ASSET_SLICES).reduce((sum, [, n]) => sum + n, 0);
     const slices: AssetSlice[] = top.map(([key, value], i) => ({ key, label: key, value, color: ASSET_HEX[i % ASSET_HEX.length] }));
-    if (rest > 0) slices.push({ key: '__other__', label: `${sorted.length - MAX_ASSET_SLICES} more`, value: rest, color: '#3a3a42' });
+    if (rest > 0) slices.push({ key: '__other__', label: `${sorted.length - MAX_ASSET_SLICES} more`, value: rest, color: 'rgb(var(--c-line-solid))' });
     return slices;
   }, [findings]);
 

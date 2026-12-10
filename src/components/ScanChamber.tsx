@@ -42,13 +42,13 @@ export function engineModels(scan: Scan | null, findings: Finding[], scanners?: 
 }
 
 export const ENGINE_TONE: Record<EngineState, string> = {
-  done: '#2ecc8f',
-  running: '#22d3ee',
-  queued: '#6b7a90',
-  failed: '#f0506e',
-  cancelled: '#f5b942',
-  not_run: '#3a4658',
-  unavailable: '#3a4658',
+  done: 'rgb(var(--c-ok))',
+  running: 'rgb(var(--c-accent))',
+  queued: 'rgb(var(--c-ink-faint))',
+  failed: 'rgb(var(--sev-critical))',
+  cancelled: 'rgb(var(--c-warn))',
+  not_run: 'rgb(var(--c-line-solid))',
+  unavailable: 'rgb(var(--c-line-solid))',
 };
 
 export function engineStatusText(e: EngineModel): string {
@@ -107,16 +107,16 @@ export function ScanChamber({
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Scan chamber: one lane per engine, beams at reported progress, pillars for findings">
       <defs>
         <linearGradient id="beam-run" x1="0" x2="1">
-          <stop offset="0" stopColor="#22d3ee" stopOpacity="0.15" />
-          <stop offset="1" stopColor="#22d3ee" stopOpacity="0.9" />
+          <stop offset="0" stopColor="rgb(var(--c-accent))" stopOpacity="0.15" />
+          <stop offset="1" stopColor="rgb(var(--c-accent))" stopOpacity="0.9" />
         </linearGradient>
         <linearGradient id="beam-done" x1="0" x2="1">
-          <stop offset="0" stopColor="#2ecc8f" stopOpacity="0.15" />
-          <stop offset="1" stopColor="#2ecc8f" stopOpacity="0.85" />
+          <stop offset="0" stopColor="rgb(var(--c-ok))" stopOpacity="0.15" />
+          <stop offset="1" stopColor="rgb(var(--c-ok))" stopOpacity="0.85" />
         </linearGradient>
         <radialGradient id="orch-glow">
-          <stop offset="0" stopColor="#8b7bff" stopOpacity="0.35" />
-          <stop offset="1" stopColor="#8b7bff" stopOpacity="0" />
+          <stop offset="0" stopColor="rgb(var(--c-ai))" stopOpacity="0.35" />
+          <stop offset="1" stopColor="rgb(var(--c-ai))" stopOpacity="0" />
         </radialGradient>
         <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="3" result="b" />
@@ -129,18 +129,18 @@ export function ScanChamber({
 
       {/* perspective floor lines */}
       {Array.from({ length: 9 }, (_, k) => (
-        <line key={k} x1={L - 40} y1={LANE_Y0 - 30 + k * 44} x2={R + 120} y2={240 + k * 22} stroke="rgb(148 180 230 / 0.05)" />
+        <line key={k} x1={L - 40} y1={LANE_Y0 - 30 + k * 44} x2={R + 120} y2={240 + k * 22} stroke="rgb(var(--c-line) / 0.05)" />
       ))}
 
       {/* orchestrator */}
       <circle cx={95} cy={150} r={70} fill="url(#orch-glow)" />
-      <ellipse cx={95} cy={150} rx={52} ry={20} fill="none" stroke="#8b7bff" strokeOpacity="0.55" strokeWidth={1.4} />
-      <ellipse cx={95} cy={150} rx={36} ry={13} fill="none" stroke="#8b7bff" strokeOpacity="0.4" />
-      <circle cx={95} cy={150} r={15} fill="#0b1019" stroke="#8b7bff" strokeWidth={1.4} />
-      <text x={95} y={155} textAnchor="middle" fill="#b4a8fb" fontSize={13} fontWeight={600}>
+      <ellipse cx={95} cy={150} rx={52} ry={20} fill="none" stroke="rgb(var(--c-ai))" strokeOpacity="0.55" strokeWidth={1.4} />
+      <ellipse cx={95} cy={150} rx={36} ry={13} fill="none" stroke="rgb(var(--c-ai))" strokeOpacity="0.4" />
+      <circle cx={95} cy={150} r={15} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-ai))" strokeWidth={1.4} />
+      <text x={95} y={155} textAnchor="middle" fill="rgb(var(--c-ai-soft))" fontSize={13} fontWeight={600}>
         V
       </text>
-      <text x={95} y={205} textAnchor="middle" fill="#9aa7bb" fontSize={12}>
+      <text x={95} y={205} textAnchor="middle" fill="rgb(var(--c-ink-muted))" fontSize={12}>
         VISTA orchestrator
       </text>
 
@@ -155,23 +155,23 @@ export function ScanChamber({
         const pillars = [...e.findings].sort(byReported);
         return (
           <g key={e.scanner}>
-            <text x={L - 90} y={start.y + 6} fill={active ? '#e6edf7' : '#4d5a6e'} fontSize={13} fontWeight={600} textAnchor="end">
+            <text x={L - 90} y={start.y + 6} fill={active ? 'rgb(var(--c-ink))' : 'rgb(var(--c-ink-faint))'} fontSize={13} fontWeight={600} textAnchor="end">
               {e.label}
             </text>
             <text x={L - 90} y={start.y + 21} fill={ENGINE_TONE[e.state]} fontSize={10.5} fontFamily="ui-monospace, monospace" textAnchor="end">
               {engineStatusText(e)}
             </text>
-            {!active && <circle cx={L - 60} cy={start.y + 9} r={7} fill="none" stroke="#4d5a6e" strokeDasharray="2 2" />}
-            <polygon points={lane} fill={active ? 'rgb(148 180 230 / 0.06)' : 'none'} stroke={active ? 'rgb(148 180 230 / 0.12)' : 'rgb(148 180 230 / 0.1)'} strokeDasharray={active ? undefined : '4 4'} />
+            {!active && <circle cx={L - 60} cy={start.y + 9} r={7} fill="none" stroke="rgb(var(--c-ink-faint))" strokeDasharray="2 2" />}
+            <polygon points={lane} fill={active ? 'rgb(var(--c-line) / 0.06)' : 'none'} stroke={active ? 'rgb(var(--c-line) / 0.12)' : 'rgb(var(--c-line) / 0.1)'} strokeDasharray={active ? undefined : '4 4'} />
             {beam && <polygon points={beam} fill={e.state === 'done' ? 'url(#beam-done)' : 'url(#beam-run)'} />}
             {e.state === 'running' && beamEnd && (
               <g filter="url(#glow)">
-                <ellipse cx={beamEnd.x} cy={beamEnd.y + beamEnd.th / 2 + 8} rx={26} ry={7} fill="none" stroke="#22d3ee" strokeOpacity="0.5" />
-                <circle cx={beamEnd.x} cy={beamEnd.y + beamEnd.th / 2} r={5} fill="#e6edf7" />
+                <ellipse cx={beamEnd.x} cy={beamEnd.y + beamEnd.th / 2 + 8} rx={26} ry={7} fill="none" stroke="rgb(var(--c-accent))" strokeOpacity="0.5" />
+                <circle cx={beamEnd.x} cy={beamEnd.y + beamEnd.th / 2} r={5} fill="rgb(var(--c-ink))" />
               </g>
             )}
             {e.state === 'running' && p === null && (
-              <rect x={start.x} y={start.y + 2} width={(R - L) * 0.18} height={start.th - 4} fill="#22d3ee" opacity={0.5}>
+              <rect x={start.x} y={start.y + 2} width={(R - L) * 0.18} height={start.th - 4} fill="rgb(var(--c-accent))" opacity={0.5}>
                 <animate attributeName="x" from={start.x} to={end.x - (R - L) * 0.18} dur="2.2s" repeatCount="indefinite" />
               </rect>
             )}
@@ -192,8 +192,8 @@ export function ScanChamber({
                   <polygon points={`${base.x},${top - 8} ${base.x + 6},${top} ${base.x},${top + 8} ${base.x - 6},${top}`} fill={color} filter="url(#glow)" />
                   {labelled && (
                     <g>
-                      <rect x={base.x - 4} y={top - 34} width={findingTag(f).length * 6.4 + 16} height={18} rx={3} fill="#0b1019" stroke={color} strokeOpacity="0.7" />
-                      <text x={base.x + 4} y={top - 21} fill="#e6edf7" fontSize={10.5} fontFamily="ui-monospace, monospace">
+                      <rect x={base.x - 4} y={top - 34} width={findingTag(f).length * 6.4 + 16} height={18} rx={3} fill="rgb(var(--c-panel))" stroke={color} strokeOpacity="0.7" />
+                      <text x={base.x + 4} y={top - 21} fill="rgb(var(--c-ink))" fontSize={10.5} fontFamily="ui-monospace, monospace">
                         {findingTag(f)}
                       </text>
                     </g>
@@ -208,7 +208,7 @@ export function ScanChamber({
       {/* target plates */}
       {targets.slice(0, 3).map((t, k) => {
         const worst = worstSeverity(t.findings);
-        const color = worst ? SEVERITY_HEX[worst] : '#22d3ee';
+        const color = worst ? SEVERITY_HEX[worst] : 'rgb(var(--c-accent))';
         const x = 1150 + k * 60;
         const y = 90 + k * 150;
         const focused = t.scan.id === focusId;
@@ -219,10 +219,10 @@ export function ScanChamber({
           <g key={t.scan.id} className="cursor-pointer" onClick={() => onFocus(t.scan.id)}>
             <title>{t.scan.requested_target}</title>
             <polygon points={`${x},${y + 30} ${x + 60},${y} ${x + 60},${y + 80} ${x},${y + 110}`} fill={color} fillOpacity={0.06} stroke={color} strokeWidth={focused ? 2 : 1.3} filter={focused ? 'url(#glow)' : undefined} />
-            <text x={x + 30} y={y - 14} textAnchor="middle" fill="#e6edf7" fontSize={13} fontWeight={600}>
+            <text x={x + 30} y={y - 14} textAnchor="middle" fill="rgb(var(--c-ink))" fontSize={13} fontWeight={600}>
               {t.scan.target.length > 18 ? `${t.scan.target.slice(0, 17)}…` : t.scan.target}
             </text>
-            <rect x={x - 40} y={y + 120} width={tag.length * 6.4 + 18} height={20} rx={4} fill="#0b1019" stroke={color} strokeOpacity="0.8" />
+            <rect x={x - 40} y={y + 120} width={tag.length * 6.4 + 18} height={20} rx={4} fill="rgb(var(--c-panel))" stroke={color} strokeOpacity="0.8" />
             <text x={x - 31} y={y + 134} fill={color} fontSize={10.5}>
               {tag}
             </text>

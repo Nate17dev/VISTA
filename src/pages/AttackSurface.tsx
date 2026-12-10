@@ -14,13 +14,13 @@ const NODE_W = 172;
 const NODE_H = 28;
 
 const KIND_FILL: Record<SurfaceNode['kind'], string> = {
-  internet: '#22d3ee',
-  domain: '#9aa7bb',
-  host: '#e6edf7',
-  port: '#6b7a90',
-  tech: '#3d8bfd',
-  vuln: '#f0506e',
-  more: '#6b7a90',
+  internet: 'rgb(var(--c-accent))',
+  domain: 'rgb(var(--c-ink-muted))',
+  host: 'rgb(var(--c-ink))',
+  port: 'rgb(var(--c-ink-faint))',
+  tech: 'rgb(var(--sev-low))',
+  vuln: 'rgb(var(--sev-critical))',
+  more: 'rgb(var(--c-ink-faint))',
 };
 
 export function AttackSurfacePage(): JSX.Element {
@@ -79,7 +79,7 @@ export function AttackSurfacePage(): JSX.Element {
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <HudFrame designation="Live map" className="min-w-0 overflow-hidden">
+        <HudFrame designation="Live map" className="min-w-0">
           <CardHeader
             title="Surface map"
             subtitle="Hover to trace a chain, click to inspect"
@@ -105,7 +105,15 @@ export function AttackSurfacePage(): JSX.Element {
           ) : !surface || hosts.length === 0 ? (
             <EmptyState icon={<Network className="h-5 w-5" />} title="Awaiting scan" body="Register an asset and scan it; its hosts, ports and findings are mapped here." />
           ) : (
-            <div className="relative overflow-auto tech-grid p-2" style={{ maxHeight: 'calc(100vh - 340px)', minHeight: 260 }}>
+            <div
+              className="relative overflow-auto p-3"
+              style={{
+                maxHeight: 'calc(100vh - 340px)',
+                minHeight: 260,
+                backgroundImage: 'radial-gradient(rgb(var(--c-ink) / 0.07) 1px, transparent 1.2px)',
+                backgroundSize: '18px 18px',
+              }}
+            >
               {/* 100% fits the card's width; zoom scales from there. */}
               <svg
                 width={`${zoom * 100}%`}
@@ -115,10 +123,19 @@ export function AttackSurfacePage(): JSX.Element {
                 role="group"
                 aria-label={`Attack surface: ${plural(hosts.length, 'host')}, ${plural(surface.paths, 'exposure path')}`}
               >
+                <defs>
+                  <filter id="as-shadow" x="-20%" y="-40%" width="140%" height="200%">
+                    <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="rgb(var(--shadow))" floodOpacity="0.25" />
+                  </filter>
+                </defs>
+                {/* one soft lane per layer */}
                 {LAYER_LABEL.map((l, i) => (
-                  <text key={l} x={40 + i * 210} y={-12} className="fill-ink-faint font-mono" fontSize={10} letterSpacing={1.4}>
-                    {l.toUpperCase()}
-                  </text>
+                  <g key={l}>
+                    <rect x={40 + i * 210 - 10} y={-30} width={NODE_W + 20} height={surface.height + 30} rx={14} fill="rgb(var(--c-ink) / 0.025)" stroke="rgb(var(--c-line) / 0.08)" />
+                    <text x={40 + i * 210} y={-11} className="fill-ink-muted" fontSize={10} fontWeight={600} letterSpacing={1.2}>
+                      {l.toUpperCase()}
+                    </text>
+                  </g>
                 ))}
                 {surface.edges.map((e) => {
                   const a = byId.get(e.from)!;
@@ -131,8 +148,8 @@ export function AttackSurfacePage(): JSX.Element {
                   const dim = related && !(related.has(e.from) && related.has(e.to));
                   return (
                     <g key={`${e.from}-${e.to}`} opacity={dim ? 0.15 : 1}>
-                      <path d={d} fill="none" stroke={e.onPath ? 'rgb(34 211 238 / 0.55)' : 'rgb(255 255 255 / 0.14)'} strokeWidth={e.onPath ? 1.4 : 1} />
-                      {e.onPath && !reduced && <path d={d} fill="none" stroke="#67e8f9" strokeWidth={1.4} strokeDasharray="2 14" className="animate-flow" />}
+                      <path d={d} fill="none" stroke={e.onPath ? 'rgb(var(--c-accent) / 0.6)' : 'rgb(var(--c-line) / 0.28)'} strokeWidth={e.onPath ? 1.8 : 1.1} strokeLinecap="round" />
+                      {e.onPath && !reduced && <path d={d} fill="none" stroke="rgb(var(--c-accent-soft))" strokeWidth={2.2} strokeLinecap="round" strokeDasharray="1 16" className="animate-flow" />}
                     </g>
                   );
                 })}
@@ -185,6 +202,8 @@ function GraphNode({ node: n, selected, dim, onSelect, onHover }: { node: Surfac
       opacity={dim ? 0.25 : 1}
       initial={{ opacity: 0 }}
       animate={{ opacity: dim ? 0.25 : 1 }}
+      // columns appear left to right
+      transition={{ delay: Math.min(0.7, n.x / 1400), duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       tabIndex={0}
       role="button"
       aria-label={`${n.kind}: ${n.label}${n.sub ? `, ${n.sub}` : ''}${n.onPath ? ', on an exposure path' : ''}`}
@@ -200,18 +219,22 @@ function GraphNode({ node: n, selected, dim, onSelect, onHover }: { node: Surfac
       <rect
         width={NODE_W}
         height={NODE_H}
-        rx={7}
-        fill={selected ? 'rgb(34 211 238 / 0.16)' : '#0b1019'}
-        stroke={selected ? '#22d3ee' : n.onPath ? 'rgb(34 211 238 / 0.5)' : 'rgb(255 255 255 / 0.12)'}
-        strokeWidth={selected ? 1.5 : 1}
+        rx={NODE_H / 2.4}
+        fill={selected ? 'rgb(var(--c-accent) / 0.16)' : 'rgb(var(--c-panel))'}
+        stroke={selected ? 'rgb(var(--c-accent))' : n.onPath ? 'rgb(var(--c-accent) / 0.55)' : 'rgb(var(--c-line) / 0.22)'}
+        strokeWidth={selected ? 1.6 : 1}
+        filter="url(#as-shadow)"
       />
-      <circle cx={13} cy={NODE_H / 2} r={3.5} fill={color} />
-      {n.kind === 'vuln' && n.onPath && <circle cx={13} cy={NODE_H / 2} r={7} fill="none" stroke={color} strokeOpacity={0.5} />}
-      <text x={24} y={NODE_H / 2 + (n.sub ? -1 : 4)} fontSize={11} className={cn('fill-ink', (n.kind === 'host' || n.kind === 'internet') && 'font-semibold')}>
+      {/* a tinted tile for the kind/severity dot, and a coloured edge for findings */}
+      <rect x={4} y={4} width={NODE_H - 8} height={NODE_H - 8} rx={(NODE_H - 8) / 2.6} fill={color} fillOpacity={0.16} />
+      <circle cx={NODE_H / 2} cy={NODE_H / 2} r={3.5} fill={color} />
+      {n.kind === 'vuln' && <rect x={NODE_W - 3} y={6} width={3} height={NODE_H - 12} rx={1.5} fill={color} />}
+      {n.kind === 'vuln' && n.onPath && <circle cx={NODE_H / 2} cy={NODE_H / 2} r={9} fill="none" stroke={color} strokeOpacity={0.5} />}
+      <text x={NODE_H + 2} y={NODE_H / 2 + (n.sub ? -1 : 4)} fontSize={11} className={cn('fill-ink', (n.kind === 'host' || n.kind === 'internet') && 'font-semibold')}>
         {label}
       </text>
       {n.sub && (
-        <text x={24} y={NODE_H / 2 + 10} fontSize={8.5} className="fill-ink-faint font-mono">
+        <text x={NODE_H + 2} y={NODE_H / 2 + 10} fontSize={8.5} className="fill-ink-faint font-mono">
           {n.sub.length > 30 ? `${n.sub.slice(0, 29)}…` : n.sub}
         </text>
       )}

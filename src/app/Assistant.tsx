@@ -258,16 +258,16 @@ export function RobotFace({ size = 36, thinking = false }: { size?: number; thin
 
   return (
     <svg ref={ref} width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
-      <line x1="16" y1="3.5" x2="16" y2="7" stroke="#8b7bff" strokeWidth="1.4" strokeLinecap="round" />
-      <motion.circle cx="16" cy="3" r="1.6" fill="#c4b9f8" animate={thinking && !reduced ? { opacity: [1, 0.3, 1] } : { opacity: 1 }} transition={{ duration: 0.9, repeat: Infinity }} />
-      <rect x="5" y="7" width="22" height="18" rx="6.5" fill="#1d1d22" stroke="#8b7bff" strokeOpacity="0.55" strokeWidth="1.2" />
-      <rect x="8" y="11" width="16" height="10" rx="4" fill="#060912" />
+      <line x1="16" y1="3.5" x2="16" y2="7" stroke="rgb(var(--c-ai))" strokeWidth="1.4" strokeLinecap="round" />
+      <motion.circle cx="16" cy="3" r="1.6" fill="rgb(var(--c-ai-soft))" animate={thinking && !reduced ? { opacity: [1, 0.3, 1] } : { opacity: 1 }} transition={{ duration: 0.9, repeat: Infinity }} />
+      <rect x="5" y="7" width="22" height="18" rx="6.5" fill="rgb(var(--c-panel))" stroke="rgb(var(--c-ai))" strokeOpacity="0.55" strokeWidth="1.2" />
+      <rect x="8" y="11" width="16" height="10" rx="4" fill="rgb(var(--c-canvas))" />
       <motion.g animate={scanX ? { x: scanX } : { x: look.x, y: look.y }} transition={scanX ? { duration: 1.1, repeat: Infinity, ease: 'easeInOut' } : { type: 'spring', stiffness: 260, damping: 20 }}>
-        <rect x="11.2" y={16 - eyeH / 2} width="3" height={eyeH} rx="1.5" fill="#67e8f9" />
-        <rect x="17.8" y={16 - eyeH / 2} width="3" height={eyeH} rx="1.5" fill="#67e8f9" />
+        <rect x="11.2" y={16 - eyeH / 2} width="3" height={eyeH} rx="1.5" fill="rgb(var(--c-accent-soft))" />
+        <rect x="17.8" y={16 - eyeH / 2} width="3" height={eyeH} rx="1.5" fill="rgb(var(--c-accent-soft))" />
       </motion.g>
-      <rect x="3" y="13" width="2" height="6" rx="1" fill="#8b7bff" fillOpacity="0.6" />
-      <rect x="27" y="13" width="2" height="6" rx="1" fill="#8b7bff" fillOpacity="0.6" />
+      <rect x="3" y="13" width="2" height="6" rx="1" fill="rgb(var(--c-ai))" fillOpacity="0.6" />
+      <rect x="27" y="13" width="2" height="6" rx="1" fill="rgb(var(--c-ai))" fillOpacity="0.6" />
     </svg>
   );
 }

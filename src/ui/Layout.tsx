@@ -25,10 +25,10 @@ export function PageHeader({
   aside?: ReactNode;
 }): JSX.Element {
   return (
-    <header className="mb-[12px] flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-[20px] font-semibold leading-[20px] tracking-[-0.005em] text-ink">{title}</h1>
-        {description && <p className="mt-[4px] text-[11px] leading-[16px] text-ink-muted">{description}</p>}
+        <h1 className="font-display text-[26px] font-semibold leading-[30px] tracking-[0.005em] text-ink">{title}</h1>
+        {description && <p className="mt-1.5 max-w-[80ch] text-[13px] leading-[19px] text-ink-muted">{description}</p>}
       </div>
       {aside && <div className="mb-[1px] flex flex-wrap items-center gap-[6px]">{aside}</div>}
       {actions && (
@@ -43,8 +43,8 @@ export function PageHeader({
 /** A small outlined chip beside a page title: `active` is the cyan selected state. */
 export function HeaderChip({ active, children, onClick, title }: { active?: boolean; children: ReactNode; onClick?: () => void; title?: string }): JSX.Element {
   const className = cn(
-    'inline-flex h-[21px] items-center gap-1.5 rounded-[4px] border px-[8px] text-[10.5px] transition-colors',
-    active ? 'border-accent/60 bg-accent/[0.08] text-accent' : 'border-line-strong bg-panel/60 text-ink-muted hover:text-ink',
+    'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] transition-colors duration-200',
+    active ? 'border-accent/50 bg-accent/[0.1] font-medium text-accent' : 'border-line-strong bg-panel text-ink-muted hover:border-accent/30 hover:text-ink',
   );
   return onClick ? (
     <button type="button" onClick={onClick} aria-pressed={active} className={className} title={title}>
@@ -93,21 +93,24 @@ export function Stat({
 }): JSX.Element {
   return (
     <motion.div
-      className={cn('card relative overflow-hidden p-4', className)}
-      initial={{ opacity: 0, y: 8 }}
+      className={cn('card group relative overflow-hidden p-5', className)}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.04, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -2 }}
+      transition={{ delay: index * 0.06, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="flex items-center justify-between">
-        <span className="label">{label}</span>
-        {icon && <span className="text-ink-faint">{icon}</span>}
+      {/* a soft tinted glow in the corner, in the figure's own colour */}
+      <span className={cn('pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-current opacity-[0.07] blur-2xl transition-opacity duration-300 group-hover:opacity-[0.14]', TONE[tone])} aria-hidden />
+      <div className="relative flex items-center justify-between">
+        <span className="text-[12px] font-medium text-ink-muted">{label}</span>
+        {icon && <span className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-ink/[0.05]', TONE[tone] === 'text-ink' ? 'text-ink-muted' : TONE[tone])}>{icon}</span>}
       </div>
       {loading ? (
-        <Skeleton className="mt-3 h-7 w-20" />
+        <Skeleton className="mt-4 h-8 w-24" />
       ) : (
-        <div className={cn('mt-2 font-display text-[26px] font-semibold leading-none tracking-tight tabular', TONE[tone])}>{value}</div>
+        <div className={cn('relative mt-3 font-display text-[32px] font-semibold leading-none tabular', TONE[tone])}>{value}</div>
       )}
-      {sub && <div className="mt-2 text-xs text-ink-faint">{sub}</div>}
+      {sub && <div className="relative mt-2.5 text-[12px] text-ink-faint">{sub}</div>}
     </motion.div>
   );
 }

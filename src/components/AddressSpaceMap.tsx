@@ -11,8 +11,8 @@ const MIN_W = 420;
 const MAX_SCALE = 2;
 const MAX_CALLOUTS = 5;
 
-const CYAN = { top: 'rgb(34 211 238 / 0.55)', left: 'rgb(34 211 238 / 0.32)', right: 'rgb(34 211 238 / 0.2)', edge: 'rgb(103 232 249 / 0.85)', label: '#22d3ee' };
-const AMBER = { top: 'rgb(232 195 60 / 0.6)', left: 'rgb(232 195 60 / 0.36)', right: 'rgb(232 195 60 / 0.22)', edge: 'rgb(245 210 90 / 0.9)', label: '#e6c040' };
+const CYAN = { top: 'rgb(var(--c-accent) / 0.55)', left: 'rgb(var(--c-accent) / 0.32)', right: 'rgb(var(--c-accent) / 0.2)', edge: 'rgb(103 232 249 / 0.85)', label: 'rgb(var(--c-accent))' };
+const AMBER = { top: 'rgb(var(--sev-medium) / 0.6)', left: 'rgb(var(--sev-medium) / 0.36)', right: 'rgb(var(--sev-medium) / 0.22)', edge: 'rgb(245 210 90 / 0.9)', label: 'rgb(var(--sev-medium))' };
 
 export type BlockScope = 'authorized' | 'unverified';
 
@@ -122,7 +122,7 @@ export function AddressSpaceMap({
                   stroke={c.edge}
                   strokeWidth={0.8}
                 />
-                <polygon points={top(h)} fill={c.top} stroke={isSelected ? '#ffffff' : c.edge} strokeWidth={isSelected ? 1.4 : 0.9} />
+                <polygon points={top(h)} fill={c.top} stroke={isSelected ? 'rgb(var(--c-ink))' : c.edge} strokeWidth={isSelected ? 1.4 : 0.9} />
                 <circle cx={cx} cy={cy - h} r={2.2} fill={c.label} />
               </g>
             )}
@@ -154,7 +154,7 @@ export function AddressSpaceMap({
         return (
           <g key={b.cidr} pointerEvents="none">
             <line x1={x + w / 2} y1={y + 32} x2={cx} y2={cy - heightOf(b) - 2} stroke={color} strokeOpacity={0.7} strokeWidth={0.9} />
-            <rect x={x} y={y} width={w} height={32} rx={3} fill="rgb(6 9 18 / 0.85)" stroke={color} strokeOpacity={b.cidr === selected ? 1 : 0.75} />
+            <rect x={x} y={y} width={w} height={32} rx={3} fill="rgb(var(--c-canvas) / 0.85)" stroke={color} strokeOpacity={b.cidr === selected ? 1 : 0.75} />
             <text x={x + 9} y={y + 14} className="fill-ink font-mono" fontSize={11} fontWeight={600}>
               {b.cidr}
             </text>

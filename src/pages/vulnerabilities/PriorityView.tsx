@@ -16,7 +16,7 @@ const TIERS: { tier: Tier; label: string; hint: string }[] = [
   { tier: 'P4', label: 'Track', hint: 'Below 4' },
 ];
 
-const TIER_HEX: Record<Tier, string> = { P1: SEVERITY_HEX.critical, P2: SEVERITY_HEX.high, P3: SEVERITY_HEX.medium, P4: '#4a4a54' };
+const TIER_HEX: Record<Tier, string> = { P1: SEVERITY_HEX.critical, P2: SEVERITY_HEX.high, P3: SEVERITY_HEX.medium, P4: 'rgb(var(--c-ink-faint))' };
 
 /** CVSS says how severe a weakness is in general; priority says how urgently this instance should be fixed. */
 export function PriorityView({ findings, loading, error, onRetry }: { findings: Finding[] | undefined; loading: boolean; error: unknown; onRetry: () => void }): JSX.Element {

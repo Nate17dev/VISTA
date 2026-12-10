@@ -19,10 +19,16 @@ export function HudFrame({
   className,
   ...rest
 }: HTMLAttributes<HTMLDivElement> & { designation?: string }): JSX.Element {
+  // `overflow-hidden` would cut the designation tag, which sits on the top border.
+  // Clip instead, with a margin wide enough for the tag.
+  const clipped = className?.includes('overflow-hidden');
   return (
-    <div className={cn('card relative', className)} {...rest}>
+    <div
+      className={cn('card relative', clipped ? className!.replace('overflow-hidden', '[overflow:clip] [overflow-clip-margin:12px]') : className)}
+      {...rest}
+    >
       {designation && (
-        <span className="absolute left-5 top-0 z-10 -translate-y-1/2 rounded bg-panel px-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-accent-soft/85">
+        <span className="absolute left-5 top-0 z-10 -translate-y-1/2 rounded bg-panel px-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-accent">
           {designation}
         </span>
       )}

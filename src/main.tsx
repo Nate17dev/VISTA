@@ -5,6 +5,10 @@ import { App } from './App';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './styles.css';
+import { initialTheme } from './app/session';
+
+// Set the theme before the first paint, so the window never flashes the other one.
+document.documentElement.dataset.theme = initialTheme();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

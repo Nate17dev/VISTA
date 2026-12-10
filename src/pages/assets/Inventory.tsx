@@ -301,7 +301,7 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
           )}
         </Field>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
-          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-[#22d3ee]" />
+          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-accent" />
           <span className="text-xs leading-relaxed text-ink-muted">
             <span className="font-medium text-ink">I have written authorization to test this host.</span> The reference and approver are stored with every scan of it.
           </span>

@@ -5,7 +5,7 @@ import { DemoNote } from '@/components/DemoNote';
 import { PriorityWheel, type WheelStatus } from '@/components/PriorityWheel';
 import { VulnerabilityDetails } from '@/components/VulnerabilityDetails';
 import { useCurrentFindings, useFindings, useRemediations } from '@/app/data';
-import { cn, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
+import { cn, SEVERITY_HEX, SEVERITY_LABEL, tint } from '@/lib/format';
 import { rank, type Ranked } from '@/lib/priority';
 import type { Remediation, Severity } from '@/lib/types';
 import { Button, Drawer, EmptyState, ErrorState, HeaderChip, PageHeader, SkeletonRows } from '@/ui';
@@ -237,8 +237,8 @@ function QueueRow({ r, i, active, onSelect }: { r: Ranked; i: number; active: bo
             {f.target ?? '—'} · {exposureLabel(f)}
           </span>
         </span>
-        <span className="h-[5px] overflow-hidden rounded-full bg-elevated">
-          <span className="block h-full rounded-full" style={{ width: `${cvss * 10}%`, background: color }} />
+        <span className="h-[7px] overflow-hidden rounded-full bg-ink/[0.06]">
+          <span className="bar-grow block h-full rounded-full" style={{ width: `${cvss * 10}%`, background: `linear-gradient(90deg, ${tint(color, 0.45)}, ${color})` }} />
         </span>
         <span className="text-right font-mono text-[10px] font-semibold" style={{ color }}>
           {cvss.toFixed(1)}
@@ -273,7 +273,7 @@ function FindingsTable({ ranked, plans, selectedId, onSelect, loading }: { ranke
                 <button
                   onClick={() => onSelect(f.id)}
                   className={cn(
-                    'grid h-[28.4px] w-full grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line/70 px-[15px] text-left text-[11px] transition-colors hover:bg-raised/40',
+                    'grid h-[28.4px] w-full grid-cols-[43px_minmax(0,1fr)_100px_75px_150px_70px] items-center border-b border-line px-[15px] text-left text-[11px] transition-colors hover:bg-raised/40',
                     f.id === selectedId && 'bg-accent/[0.05]',
                   )}
                 >

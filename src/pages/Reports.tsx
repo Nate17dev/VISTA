@@ -5,7 +5,7 @@ import { SeverityDonut } from '@/components/SeverityDonut';
 import { isFinishedScan, useActivity, useRemediations, useScanFindings, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
-import { cn, formatDateTime, SCANNER_LABEL, SEVERITIES, SEVERITY_HEX, severityCounts, SEVERITY_LABEL, timeAgo } from '@/lib/format';
+import { cn, formatDateTime, SCANNER_LABEL, SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL, severityCounts, timeAgo, tint } from '@/lib/format';
 import { rank } from '@/lib/priority';
 import type { ActivityEvent, Finding, Remediation, ReportFormat, Scan } from '@/lib/types';
 import { Button, EmptyState, HeaderChip, PageHeader, SkeletonRows, Toggle, useToast } from '@/ui';
@@ -220,7 +220,7 @@ function DeckView({
     {
       id: 'cover',
       title: 'Cover',
-      color: '#22d3ee',
+      color: 'rgb(var(--c-accent))',
       body: (
         <div className="flex h-full flex-col justify-between">
           <div className="mt-[40%]">
@@ -235,7 +235,7 @@ function DeckView({
     {
       id: 'summary',
       title: 'Executive summary',
-      color: '#22d3ee',
+      color: 'rgb(var(--c-accent))',
       body: (
         <div>
           <div className="flex gap-1">
@@ -253,7 +253,7 @@ function DeckView({
     {
       id: 'scope',
       title: 'Scope & method',
-      color: '#3d8bfd',
+      color: 'rgb(var(--sev-low))',
       body: (
         <ul className="space-y-[5px] text-[7px] text-ink-muted">
           {engines.map((j) => (
@@ -271,7 +271,7 @@ function DeckView({
     {
       id: 'findings',
       title: 'Findings',
-      color: '#f0506e',
+      color: 'rgb(var(--sev-critical))',
       body: (
         <ul className="space-y-[4px]">
           {top.map(({ finding: f }) => (
@@ -288,7 +288,7 @@ function DeckView({
     {
       id: 'ai',
       title: 'AI analysis',
-      color: '#8b7bff',
+      color: 'rgb(var(--c-ai))',
       body: (
         <div className="text-[7px] text-ink-muted">
           <span className="inline-block border border-ai/60 px-1 text-ai-soft">AI-generated</span>
@@ -307,7 +307,7 @@ function DeckView({
     {
       id: 'remediation',
       title: 'Remediation',
-      color: '#2ecc8f',
+      color: 'rgb(var(--c-ok))',
       body: (
         <ul className="space-y-[6px] text-[7px]">
           {plans.slice(0, 4).map((r) => (
@@ -322,17 +322,17 @@ function DeckView({
     },
   ];
   const sources = [
-    { title: `Scan ${shortId(scan.id)}`, sub: `${engines.length} engines · ${scan.open_ports} ports`, color: '#22d3ee', feeds: ['cover', 'summary', 'scope'] },
-    { title: 'Findings', sub: `${findings.length} normalized`, color: '#f0506e', feeds: ['summary', 'findings'] },
-    { title: 'AI analyses', sub: `${analysed} · stored`, color: '#8b7bff', feeds: ['ai'], dashed: true },
-    { title: 'Audit log', sub: `${verified} verified fixes`, color: '#2ecc8f', feeds: ['remediation'] },
+    { title: `Scan ${shortId(scan.id)}`, sub: `${engines.length} engines · ${scan.open_ports} ports`, color: 'rgb(var(--c-accent))', feeds: ['cover', 'summary', 'scope'] },
+    { title: 'Findings', sub: `${findings.length} normalized`, color: 'rgb(var(--sev-critical))', feeds: ['summary', 'findings'] },
+    { title: 'AI analyses', sub: `${analysed} · stored`, color: 'rgb(var(--c-ai))', feeds: ['ai'], dashed: true },
+    { title: 'Audit log', sub: `${verified} verified fixes`, color: 'rgb(var(--c-ok))', feeds: ['remediation'] },
   ];
   const sel = pages.find((p) => p.id === selected)!;
 
   return (
     <>
       <div className="grid gap-[13px] xl:grid-cols-[minmax(0,1fr)_310px]">
-        <section className="card starfield relative flex h-[498px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Report deck">
+        <section className="card starfield relative flex min-h-[498px] flex-col overflow-hidden px-[15px] pb-[10px] pt-[11px]" aria-label="Report deck">
           <div className="relative z-10 flex items-start justify-between gap-3">
             <div>
               <h2 className="panel-title">Report deck · {shortId(scan.id)}</h2>
@@ -375,7 +375,7 @@ function DeckView({
                     <span className="mb-[4px] self-start text-[8.5px] font-semibold uppercase text-ink">{p.title}</span>
                     <span
                       className={cn('block h-[230px] w-[112px] overflow-hidden rounded-[2px] border bg-panel/95 p-[8px] text-left shadow-pop transition-transform', selected === p.id && 'ring-1 ring-offset-0')}
-                      style={{ borderColor: `${p.color}aa`, borderTopWidth: 3, transform: 'rotateY(-22deg) skewY(-4deg)', boxShadow: selected === p.id ? `0 0 24px -6px ${p.color}` : undefined }}
+                      style={{ borderColor: `${tint(p.color, 0.67)}`, borderTopWidth: 3, transform: 'rotateY(-22deg) skewY(-4deg)', boxShadow: selected === p.id ? `0 0 24px -6px ${p.color}` : undefined }}
                     >
                       {p.body}
                     </span>
@@ -406,7 +406,7 @@ function DeckView({
 function Fig({ value, label, tone }: { value: number; label: string; tone?: string }): JSX.Element {
   return (
     <span className="flex-1 border border-line-strong px-1 py-[2px]">
-      <span className="block text-[13px] font-semibold" style={{ color: tone ?? '#e6edf7' }}>
+      <span className="block text-[13px] font-semibold" style={{ color: tone ?? 'rgb(var(--c-ink))' }}>
         {value}
       </span>
       <span className="text-[6px] text-ink-faint">{label}</span>
@@ -418,7 +418,7 @@ function SettingsPanel({ scan, findings, analysed, verified, actions, state, onP
   const [format, setFormat] = useState<ReportFormat>('pdf');
   const fmtState = actions.state(format);
   return (
-    <aside className="card flex h-[498px] flex-col overflow-hidden px-[15px] pb-[13px] pt-[13px]" aria-label="Report settings">
+    <aside className="card flex min-h-[498px] flex-col px-[15px] pb-[13px] pt-[13px]" aria-label="Report settings">
       <h2 className="panel-title">Report settings</h2>
       <div className="mt-[10px] inline-flex w-fit rounded-[5px] border border-line-strong bg-canvas/40 p-[2px] text-[11px]" role="radiogroup" aria-label="Format">
         {(['pdf', 'html', 'json'] as const).map((f) => (
@@ -484,14 +484,14 @@ function HistoryTable({ history, scans, actions, onOpen }: { history: HistoryRow
         <span className="th text-right">Actions</span>
       </div>
       {history.length === 0 ? (
-        <p className="border-t border-line/70 py-[14px] text-center text-[11px] text-ink-faint">No report has been generated yet. Generated and exported reports are listed here from the audit log.</p>
+        <p className="border-t border-line py-[14px] text-center text-[11px] text-ink-faint">No report has been generated yet. Generated and exported reports are listed here from the audit log.</p>
       ) : (
         <ul className="max-h-[264px] overflow-y-auto">
           {history.map((h) => {
             const known = scans.some((s) => s.id === h.scanId);
             const fmt = h.format.toLowerCase() as ReportFormat;
             return (
-              <li key={h.id} className={cn('grid h-[28.4px] items-center border-t border-line/70 text-[11px]', cols)}>
+              <li key={h.id} className={cn('grid h-[28.4px] items-center border-t border-line text-[11px]', cols)}>
                 <span className="truncate font-mono text-[10.5px] text-ink" title={h.id}>{shortId(h.id)}</span>
                 <span className="truncate text-ink">
                   {h.target ? `${h.target} · ` : ''}
@@ -523,7 +523,7 @@ function HistoryTable({ history, scans, actions, onOpen }: { history: HistoryRow
 
 /* ── 02 · flat preview ───────────────────────────────────────────── */
 
-const FORMAT_TONE: Record<string, string> = { PDF: '#f0506e', JSON: '#3d8bfd', CSV: '#2ecc8f', SARIF: '#e6c040' };
+const FORMAT_TONE: Record<string, string> = { PDF: 'rgb(var(--sev-critical))', JSON: 'rgb(var(--sev-low))', CSV: 'rgb(var(--c-ok))', SARIF: 'rgb(var(--sev-medium))' };
 
 function FlatView({ scan, findings, plans, history, actions, onDeck, onScan }: { scan: Scan; findings: Finding[]; plans: Remediation[]; history: HistoryRow[]; actions: Actions; onDeck: () => void; onScan: (id: string) => void }): JSX.Element {
   const [only, setOnly] = useState<'all' | 'PDF'>('all');
@@ -555,7 +555,7 @@ function FlatView({ scan, findings, plans, history, actions, onDeck, onScan }: {
                   <span className="block truncate text-[11px] text-ink">{h.target || 'Report'}</span>
                   <span className="block font-mono text-[9px] text-ink-faint">{formatDateTime(h.at)}</span>
                 </span>
-                <span className="rounded-[3px] border px-[5px] text-[8.5px] leading-[14px]" style={{ color: FORMAT_TONE[h.format], borderColor: `${FORMAT_TONE[h.format]}66`, background: `${FORMAT_TONE[h.format]}1a` }}>
+                <span className="rounded-[3px] border px-[5px] text-[8.5px] leading-[14px]" style={{ color: FORMAT_TONE[h.format], borderColor: `${tint(FORMAT_TONE[h.format], 0.40)}`, background: `${tint(FORMAT_TONE[h.format], 0.10)}` }}>
                   {h.format}
                 </span>
               </button>
@@ -582,9 +582,9 @@ function FlatView({ scan, findings, plans, history, actions, onDeck, onScan }: {
             <p className="text-[8px] text-[#5a6478]">
               {scan.environment ?? 'environment'} · {formatDateTime(scan.finished_at ?? scan.started_at)}
             </p>
-            <span className="mt-[8px] block h-[2px] bg-gradient-to-r from-[#2f6fed] to-[#22d3ee]" />
+            <span className="mt-[8px] block h-[2px] bg-gradient-to-r from-[rgb(var(--c-primary))] to-accent" />
             <div className="mt-[14px] grid grid-cols-3 gap-[6px]">
-              <Kpi value={scan.core_score === null ? '—' : String(Math.round(scan.core_score))} label="Core score" color="#c2334f" />
+              <Kpi value={scan.core_score === null ? '—' : String(Math.round(scan.core_score))} label="Core score" color="rgb(var(--sev-critical))" />
               <Kpi value={String(findings.length)} label="Open findings" />
               <Kpi value={String(verified)} label="Verified fixed" color="#14935f" />
             </div>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { plural } from '@/lib/format';
+import { plural, shade } from '@/lib/format';
 import { band, type AssetModel } from './AssetSkyline';
 
 const CW = 58; // screen width of one grid cell
@@ -11,10 +11,6 @@ const SPREAD = 1.7; // grid cells per tower on a plate, so plates read as ground
 const iso = (gx: number, gy: number, z = 0): [number, number] => [(gx - gy) * (CW / 2), (gx + gy) * (CH / 2) - z];
 const pts = (list: [number, number][]): string => list.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
 
-function shade(hex: string, amount: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v * amount)).join(' ')})`;
-}
 
 interface Placed {
   m: AssetModel;
@@ -98,7 +94,7 @@ export function AssetCity({
           <feGaussianBlur stdDeviation="3.5" />
         </filter>
         <pattern id="city-grid" width={CW / 2} height={CH / 2} patternUnits="userSpaceOnUse">
-          <path d={`M0 0 L${CW / 2} ${CH / 2}`} stroke="rgb(34 211 238 / 0.10)" strokeWidth="0.6" />
+          <path d={`M0 0 L${CW / 2} ${CH / 2}`} stroke="rgb(var(--c-accent) / 0.10)" strokeWidth="0.6" />
         </pattern>
       </defs>
 
@@ -111,7 +107,7 @@ export function AssetCity({
         const ly = (d[1] + c[1]) / 2 + 16;
         return (
           <g key={p.label}>
-            <polygon points={pts([a, b, c, d])} fill="rgb(34 211 238 / 0.045)" stroke="rgb(34 211 238 / 0.35)" strokeWidth={1} />
+            <polygon points={pts([a, b, c, d])} fill="rgb(var(--c-accent) / 0.045)" stroke="rgb(var(--c-accent) / 0.35)" strokeWidth={1} />
             <polygon points={pts([a, b, c, d])} fill="url(#city-grid)" />
             <text x={lx} y={ly} textAnchor="middle" className="fill-accent/70 font-mono" fontSize={10.5} letterSpacing={1}>
               {p.label.toUpperCase()}
@@ -126,7 +122,7 @@ export function AssetCity({
         const base = [iso(gx - r, gy - r), iso(gx + r, gy - r), iso(gx + r, gy + r), iso(gx - r, gy + r)];
         const top = base.map(([x, y]) => [x, y - h] as [number, number]);
         const active = m.asset.id === selectedId;
-        const stroke = active ? '#ffffff' : shade(color, 1.15);
+        const stroke = active ? 'rgb(var(--c-ink))' : shade(color, 1.15);
         const [bx, by] = iso(gx, gy, h);
         return (
           <g key={m.asset.id} className="cursor-pointer" onClick={() => onSelect(m.asset.id)} role="button" tabIndex={0}
@@ -146,10 +142,10 @@ export function AssetCity({
             <polygon points={pts(top)} fill={color} stroke={stroke} strokeWidth={active ? 1.4 : 0.5} />
             {m.exposed && (
               <g pointerEvents="none">
-                <ellipse cx={bx} cy={by - 16} rx={14} ry={7} fill="#22d3ee" opacity={0.35} filter="url(#city-beacon)" />
-                <ellipse cx={bx} cy={by - 16} rx={9} ry={4.5} fill="none" stroke="#22d3ee" strokeOpacity={0.8} />
-                <circle cx={bx} cy={by - 16} r={2.6} fill="#a5f3fc" />
-                <line x1={bx} y1={by - 13} x2={bx} y2={by} stroke="#22d3ee" strokeOpacity={0.5} />
+                <ellipse cx={bx} cy={by - 16} rx={14} ry={7} fill="rgb(var(--c-accent))" opacity={0.35} filter="url(#city-beacon)" />
+                <ellipse cx={bx} cy={by - 16} rx={9} ry={4.5} fill="none" stroke="rgb(var(--c-accent))" strokeOpacity={0.8} />
+                <circle cx={bx} cy={by - 16} r={2.6} fill="rgb(var(--c-accent-soft))" />
+                <line x1={bx} y1={by - 13} x2={bx} y2={by} stroke="rgb(var(--c-accent))" strokeOpacity={0.5} />
               </g>
             )}
           </g>
@@ -166,8 +162,8 @@ export function AssetCity({
         const ly = y - 46;
         return (
           <g pointerEvents="none">
-            <line x1={x} y1={y - 6} x2={lx} y2={ly + 18} stroke="#e6edf7" strokeOpacity={0.6} />
-            <rect x={lx} y={ly} width={w} height={36} rx={5} fill="#0b1019" stroke="#22d3ee" strokeOpacity={0.6} />
+            <line x1={x} y1={y - 6} x2={lx} y2={ly + 18} stroke="rgb(var(--c-ink))" strokeOpacity={0.6} />
+            <rect x={lx} y={ly} width={w} height={36} rx={5} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeOpacity={0.6} />
             <text x={lx + 10} y={ly + 15} className="fill-ink" fontSize={11} fontWeight={600}>
               {line1}
             </text>

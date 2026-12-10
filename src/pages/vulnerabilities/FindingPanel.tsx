@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL, cn } from '@/lib/format';
+import { cn, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL, tint } from '@/lib/format';
 import type { Ranked } from '@/lib/priority';
 import type { ScannerName } from '@/lib/types';
 import { exposureLabel, vectorMetrics } from './shared';
@@ -20,13 +20,13 @@ export function FindingPanel({ ranked, index, total, onDetails }: { ranked: Rank
   return (
     <aside
       className={cn('card flex min-h-0 flex-col px-[15px] pb-[13px] pt-[13px]', critical && 'border-sev-critical/70')}
-      style={critical ? { boxShadow: '0 0 0 1px rgb(240 80 110 / 0.25), 0 16px 40px -24px rgb(0 0 0 / 0.9)' } : undefined}
+      style={critical ? { boxShadow: '0 0 0 1px rgb(var(--sev-critical) / 0.25), 0 16px 40px -24px rgb(0 0 0 / 0.9)' } : undefined}
       aria-label="Selected finding"
     >
       <div className="flex items-center justify-between">
         <span
           className="rounded-[3px] border px-[5px] text-[9px] font-medium uppercase leading-[15px] tracking-[0.02em]"
-          style={{ color, borderColor: `${color}66`, background: `${color}1f` }}
+          style={{ color, borderColor: `${tint(color, 0.40)}`, background: `${tint(color, 0.12)}` }}
         >
           {SEVERITY_LABEL[f.severity]}
           {cvss !== null ? ` · ${cvss.toFixed(1)}` : ''}

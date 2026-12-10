@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AttackScenario, firstWords, scenarioSteps, type EvidenceItem } from '@/components/AttackScenario';
 import { CiaTriangleGauge, parseCiaFromVector, type CiaValues } from '@/components/CiaTriangleGauge';
 import { RingGauge } from '@/components/RingGauge';
-import { cn, formatClock, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
+import { cn, formatClock, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL, tint } from '@/lib/format';
 import type { Analysis, Finding, ScannerName } from '@/lib/types';
 import { exposureLabel } from '../vulnerabilities/shared';
 
@@ -36,7 +36,7 @@ export function FindingTitle({ finding: f, kind }: { finding: Finding; kind: str
   return (
     <div className="flex flex-wrap items-center gap-[8px]">
       <span className="rounded-[3px] border border-ai/50 bg-ai/15 px-[6px] text-[9.5px] leading-[16px] text-ai-soft">✦ {kind}</span>
-      <span className="rounded-[3px] border px-[6px] text-[9.5px] uppercase leading-[16px]" style={{ color, borderColor: `${color}66`, background: `${color}1f` }}>
+      <span className="rounded-[3px] border px-[6px] text-[9.5px] uppercase leading-[16px]" style={{ color, borderColor: `${tint(color, 0.40)}`, background: `${tint(color, 0.12)}` }}>
         {SEVERITY_LABEL[f.severity]}
         {cvss !== null ? ` · ${cvss.toFixed(1)}` : ''}
       </span>
@@ -60,7 +60,7 @@ function ImpactRings({ cia }: { cia: CiaValues }): JSX.Element {
     <div className="flex justify-around">
       {items.map(([label, v]) => (
         <div key={label} className="flex flex-col items-center">
-          <RingGauge fraction={v === null ? null : v / 100} value={v === null ? '—' : LETTER[v]} color="#8b7bff" size={74} />
+          <RingGauge fraction={v === null ? null : v / 100} value={v === null ? '—' : LETTER[v]} color="rgb(var(--c-ai))" size={74} />
           <span className="mt-[4px] text-[10px] text-ink-muted">{label}</span>
         </div>
       ))}
@@ -223,13 +223,13 @@ function ReasoningStack({ evidence, steps, cia, selected, onSelect }: { evidence
           </feMerge>
         </filter>
       </defs>
-      <polygon points={plane(L1.cx, L1.cy, L1.w, L1.d)} fill="rgb(34 211 238 / 0.05)" stroke="rgb(34 211 238 / 0.45)" />
-      <polygon points={plane(L2.cx, L2.cy, L2.w, L2.d)} fill="rgb(139 123 255 / 0.06)" stroke="rgb(139 123 255 / 0.45)" />
-      <polygon points={plane(L3.cx, L3.cy, L3.w, L3.d)} fill="rgb(139 123 255 / 0.04)" stroke="rgb(139 123 255 / 0.3)" />
+      <polygon points={plane(L1.cx, L1.cy, L1.w, L1.d)} fill="rgb(var(--c-accent) / 0.05)" stroke="rgb(var(--c-accent) / 0.45)" />
+      <polygon points={plane(L2.cx, L2.cy, L2.w, L2.d)} fill="rgb(var(--c-ai) / 0.06)" stroke="rgb(var(--c-ai) / 0.45)" />
+      <polygon points={plane(L3.cx, L3.cy, L3.w, L3.d)} fill="rgb(var(--c-ai) / 0.04)" stroke="rgb(var(--c-ai) / 0.3)" />
       {[
-        [L1, 'L1 · SCANNER EVIDENCE', 'facts the model was given', '#22d3ee'],
-        [L2, 'L2 · AI REASONING', 'model inference', '#8b7bff'],
-        [L3, 'L3 · IMPACT', 'assessment', '#b4a8fb'],
+        [L1, 'L1 · SCANNER EVIDENCE', 'facts the model was given', 'rgb(var(--c-accent))'],
+        [L2, 'L2 · AI REASONING', 'model inference', 'rgb(var(--c-ai))'],
+        [L3, 'L3 · IMPACT', 'assessment', 'rgb(var(--c-ai-soft))'],
       ].map(([l, t, s, c]) => {
         const p = l as typeof L1;
         return (
@@ -246,17 +246,17 @@ function ReasoningStack({ evidence, steps, cia, selected, onSelect }: { evidence
 
       {/* the inference chain: dashed violet, step to step */}
       {stPts.slice(1).map((p, i) => (
-        <line key={i} x1={stPts[i][0]} y1={stPts[i][1]} x2={p[0]} y2={p[1]} stroke="#8b7bff" strokeWidth={1.6} strokeDasharray="5 4" />
+        <line key={i} x1={stPts[i][0]} y1={stPts[i][1]} x2={p[0]} y2={p[1]} stroke="rgb(var(--c-ai))" strokeWidth={1.6} strokeDasharray="5 4" />
       ))}
       {/* each fact rises to the reasoning layer, not to a particular step */}
       {evPts.map(([x, y], i) => (
-        <line key={i} x1={x} y1={y} x2={x + 40} y2={y - 140} stroke="#22d3ee" strokeOpacity={0.55} strokeWidth={1.2} />
+        <line key={i} x1={x} y1={y} x2={x + 40} y2={y - 140} stroke="rgb(var(--c-accent))" strokeOpacity={0.55} strokeWidth={1.2} />
       ))}
-      {stPts.length > 0 && <line x1={stPts[stPts.length - 1][0]} y1={stPts[stPts.length - 1][1]} x2={tri[0]} y2={tri[1] + 34} stroke="#8b7bff" strokeOpacity={0.6} strokeDasharray="5 4" />}
+      {stPts.length > 0 && <line x1={stPts[stPts.length - 1][0]} y1={stPts[stPts.length - 1][1]} x2={tri[0]} y2={tri[1] + 34} stroke="rgb(var(--c-ai))" strokeOpacity={0.6} strokeDasharray="5 4" />}
 
       {evPts.map(([x, y], i) => (
         <g key={i}>
-          <polygon points={`${x},${y - 7} ${x + 12},${y} ${x},${y + 7} ${x - 12},${y}`} fill="#0b1424" stroke="#22d3ee" strokeWidth={1.4} />
+          <polygon points={`${x},${y - 7} ${x + 12},${y} ${x},${y + 7} ${x - 12},${y}`} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeWidth={1.4} />
           <text x={x} y={y + 22} textAnchor="middle" className="fill-ink-muted font-mono" fontSize={9}>
             {firstWords(`${ev[i].tag} · ${ev[i].text}`, 5)}
           </text>
@@ -267,8 +267,8 @@ function ReasoningStack({ evidence, steps, cia, selected, onSelect }: { evidence
         const active = i === selected;
         return (
           <g key={i} className="cursor-pointer" role="button" tabIndex={0} aria-pressed={active} aria-label={`Step ${i + 1}: ${steps[i].text}`} onClick={() => onSelect(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(i))}>
-            {active && <circle cx={x} cy={y} r={21} fill="#f0506e" opacity={0.25} filter="url(#rs-glow)" />}
-            <circle cx={x} cy={y} r={13} fill="#0b1424" stroke={active ? '#f0506e' : '#8b7bff'} strokeWidth={2} />
+            {active && <circle cx={x} cy={y} r={21} fill="rgb(var(--sev-critical))" opacity={0.25} filter="url(#rs-glow)" />}
+            <circle cx={x} cy={y} r={13} fill="rgb(var(--c-panel))" stroke={active ? 'rgb(var(--sev-critical))' : 'rgb(var(--c-ai))'} strokeWidth={2} />
             <text x={x} y={y + 4} textAnchor="middle" className="fill-ink" fontSize={11} fontWeight={600}>
               {i + 1}
             </text>
@@ -281,7 +281,7 @@ function ReasoningStack({ evidence, steps, cia, selected, onSelect }: { evidence
 
       {/* impact triangle: C top, A left, I right, filled to each letter */}
       <g>
-        <polygon points={`${tri[0]},${tri[1] - 40} ${tri[0] - 46},${tri[1] + 34} ${tri[0] + 46},${tri[1] + 34}`} fill="rgb(139 123 255 / 0.12)" stroke="#8b7bff" strokeWidth={1.6} filter="url(#rs-glow)" />
+        <polygon points={`${tri[0]},${tri[1] - 40} ${tri[0] - 46},${tri[1] + 34} ${tri[0] + 46},${tri[1] + 34}`} fill="rgb(var(--c-ai) / 0.12)" stroke="rgb(var(--c-ai))" strokeWidth={1.6} filter="url(#rs-glow)" />
         {[
           ['C', values[0], tri[0], tri[1] - 48],
           ['A', values[2], tri[0] - 62, tri[1] + 44],

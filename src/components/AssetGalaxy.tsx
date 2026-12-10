@@ -16,14 +16,14 @@ const H = 490;
 
 /** Anchor points measured from the reference, used in order of group size. */
 const ANCHORS: { x: number; y: number; rx: number; ry: number; tint: string }[] = [
-  { x: 208, y: 155, rx: 125, ry: 62, tint: '#22d3ee' },
-  { x: 633, y: 92, rx: 135, ry: 52, tint: '#8b7bff' },
-  { x: 823, y: 228, rx: 105, ry: 52, tint: '#e6c040' },
-  { x: 713, y: 380, rx: 92, ry: 45, tint: '#2ecc8f' },
-  { x: 338, y: 368, rx: 100, ry: 48, tint: '#3d8bfd' },
-  { x: 578, y: 290, rx: 92, ry: 45, tint: '#e6c040' },
-  { x: 470, y: 230, rx: 80, ry: 40, tint: '#8b7bff' },
-  { x: 120, y: 345, rx: 80, ry: 40, tint: '#22d3ee' },
+  { x: 208, y: 155, rx: 125, ry: 62, tint: 'rgb(var(--c-accent))' },
+  { x: 633, y: 92, rx: 135, ry: 52, tint: 'rgb(var(--c-ai))' },
+  { x: 823, y: 228, rx: 105, ry: 52, tint: 'rgb(var(--sev-medium))' },
+  { x: 713, y: 380, rx: 92, ry: 45, tint: 'rgb(var(--c-ok))' },
+  { x: 338, y: 368, rx: 100, ry: 48, tint: 'rgb(var(--sev-low))' },
+  { x: 578, y: 290, rx: 92, ry: 45, tint: 'rgb(var(--sev-medium))' },
+  { x: 470, y: 230, rx: 80, ry: 40, tint: 'rgb(var(--c-ai))' },
+  { x: 120, y: 345, rx: 80, ry: 40, tint: 'rgb(var(--c-accent))' },
 ];
 
 const ROLE_GROUP: Record<Role, string> = {
@@ -121,7 +121,7 @@ export function AssetGalaxy({
               <stop offset="0%" stopColor="#ffffff" stopOpacity={0.85} />
               <stop offset="18%" stopColor={hex} stopOpacity={1} />
               <stop offset="75%" stopColor={hex} stopOpacity={0.85} />
-              <stop offset="100%" stopColor="#05070d" stopOpacity={0.9} />
+              <stop offset="100%" stopColor="rgb(var(--c-canvas))" stopOpacity={0.9} />
             </radialGradient>
           );
         })}
@@ -133,7 +133,7 @@ export function AssetGalaxy({
       {clusters.map((c, i) => (
         <g key={c.label} pointerEvents="none">
           <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx * 1.25} ry={c.anchor.ry * 1.9} fill={`url(#gx-neb-${i})`} />
-          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx} ry={c.anchor.ry} fill="none" stroke="rgb(120 150 200 / 0.3)" strokeDasharray="2 4" />
+          <ellipse cx={c.anchor.x} cy={c.anchor.y} rx={c.anchor.rx} ry={c.anchor.ry} fill="none" stroke="rgb(var(--c-line) / 0.3)" strokeDasharray="2 4" />
           <text x={c.anchor.x} y={c.anchor.y + c.anchor.ry + 16} textAnchor="middle" fill={c.anchor.tint} fontSize={10} fontWeight={600} letterSpacing="0.08em">
             {c.label.toUpperCase()}
           </text>
@@ -158,7 +158,7 @@ export function AssetGalaxy({
           >
             <title>{`${m.asset.name || m.asset.host} · risk ${m.risk}`}</title>
             {m.stale ? (
-              <circle cx={x} cy={y} r={r} fill="rgb(120 150 200 / 0.06)" stroke="rgb(120 150 200 / 0.5)" strokeDasharray="2 2" />
+              <circle cx={x} cy={y} r={r} fill="rgb(var(--c-line) / 0.06)" stroke="rgb(var(--c-line) / 0.5)" strokeDasharray="2 2" />
             ) : (
               <>
                 <circle cx={x} cy={y} r={r * 1.6} fill={colorOf(m)} opacity={active ? 0.55 : 0.28} filter="url(#gx-glow)" />
@@ -178,7 +178,7 @@ export function AssetGalaxy({
           const lx = x - r - w - 4;
           return (
             <g key={`tag-${m.asset.id}`} pointerEvents="none">
-              <rect x={lx} y={y - r - 9} width={w} height={17} rx={3} fill="#0b1424" fillOpacity={0.9} stroke={colorOf(m)} strokeOpacity={0.7} />
+              <rect x={lx} y={y - r - 9} width={w} height={17} rx={3} fill="rgb(var(--c-panel))" fillOpacity={0.9} stroke={colorOf(m)} strokeOpacity={0.7} />
               <text x={lx + w / 2} y={y - r + 3} textAnchor="middle" className="fill-ink font-mono" fontSize={9.5} fontWeight={600}>
                 {label}
               </text>

@@ -73,7 +73,7 @@ export function DashboardPage(): JSX.Element {
         <div className="space-y-6">
           <div>
             <SectionLabel>01 · Security posture</SectionLabel>
-            <HudFrame designation="Live readout" className="relative overflow-hidden p-6">
+            <HudFrame designation="Live readout" className="relative p-6">
               <div className="pointer-events-none absolute inset-0 tech-grid opacity-[0.18] [mask-image:radial-gradient(circle_at_16%_30%,black,transparent_62%)]" aria-hidden />
               <div className="radar-sweep pointer-events-none absolute -left-12 -top-12 h-64 w-64 opacity-70 [mask-image:radial-gradient(circle_at_44%_44%,black,transparent_68%)]" aria-hidden />
               <div className="relative grid gap-8 lg:grid-cols-[auto_1fr] lg:items-center">

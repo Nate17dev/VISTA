@@ -24,11 +24,11 @@ export function TopBar({
   const group = navGroupFor(pathname);
 
   return (
-    <header className="relative z-topbar flex h-[60px] shrink-0 items-center gap-3 px-3 sm:px-5">
+    <header className="relative z-topbar flex h-[64px] shrink-0 items-center gap-3 border-b border-line px-4 sm:px-7">
       <IconButton label="Open navigation" onClick={onOpenNav} className="lg:hidden">
         <Menu className="h-4 w-4" />
       </IconButton>
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-[11.5px]">
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-[12.5px]">
         {group && <span className="text-ink-muted">{group.label} / </span>}
         <span className="text-ink">{item?.label ?? 'VISTA'}</span>
       </nav>
@@ -36,11 +36,11 @@ export function TopBar({
       <button
         onClick={onOpenPalette}
         aria-label="Search (Ctrl+K)"
-        className="mr-[1px] hidden h-[30px] w-[316px] items-center gap-[8px] rounded-[6px] border border-line-strong bg-panel/60 pl-[11px] pr-[9px] text-[11px] text-ink-faint transition-colors hover:border-accent/30 hover:text-ink-muted md:flex"
+        className="mr-[1px] hidden h-[36px] w-[340px] items-center gap-2.5 rounded-lg border border-line-strong bg-panel pl-3.5 pr-2.5 text-[12.5px] text-ink-faint transition-all hover:border-accent/40 hover:text-ink-muted hover:shadow-glow md:flex"
       >
-        <Search className="h-[12px] w-[12px]" />
+        <Search className="h-3.5 w-3.5" />
         <span className="flex-1 truncate whitespace-nowrap text-left">Search assets, CVEs, scans, reports...</span>
-        <kbd className="rounded-[3px] border border-line-strong bg-raised px-[5px] font-sans text-[9.5px] leading-[14px]">Ctrl K</kbd>
+        <kbd className="rounded border border-line-strong bg-raised px-1.5 font-mono text-[10px] leading-[18px]">Ctrl K</kbd>
       </button>
       <IconButton label="Search (Ctrl+K)" onClick={onOpenPalette} className="md:hidden">
         <Search className="h-4 w-4" />

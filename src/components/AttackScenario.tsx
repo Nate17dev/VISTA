@@ -116,9 +116,9 @@ export function AttackScenario({
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="The model's attack scenario, sentence by sentence, above the scanner evidence it was given">
       <defs>
         <linearGradient id={`${gid}-line`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#6d5df0" />
+          <stop offset="0" stopColor="rgb(var(--c-ai))" />
           <stop offset="0.55" stopColor="#c04fd0" />
-          <stop offset="1" stopColor="#f0506e" />
+          <stop offset="1" stopColor="rgb(var(--sev-critical))" />
         </linearGradient>
         <filter id={`${gid}-glow`} x="-20%" y="-50%" width="140%" height="200%">
           <feGaussianBlur stdDeviation="6" />
@@ -140,8 +140,8 @@ export function AttackScenario({
         const cx = x + boxW / 2;
         return (
           <g key={i}>
-            <path d={`M ${cx} 340 Q ${cx} ${(340 + yAt(points, cx)) / 2 + 20} ${cx} ${yAt(points, cx) + 6}`} fill="none" stroke="rgb(148 180 230 / 0.28)" strokeDasharray="3 4" />
-            <rect x={x} y={340} width={boxW} height={40} rx={6} fill="#0b1019" stroke="rgb(148 180 230 / 0.25)" />
+            <path d={`M ${cx} 340 Q ${cx} ${(340 + yAt(points, cx)) / 2 + 20} ${cx} ${yAt(points, cx) + 6}`} fill="none" stroke="rgb(var(--c-line) / 0.28)" strokeDasharray="3 4" />
+            <rect x={x} y={340} width={boxW} height={40} rx={6} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-line) / 0.25)" />
             <text x={x + 10} y={356} className="fill-ink font-mono" fontSize={11}>
               {`${e.tag} · ${e.text}`.slice(0, 26)}
               {`${e.tag} · ${e.text}`.length > 26 ? '…' : ''}
@@ -166,9 +166,9 @@ export function AttackScenario({
         return (
           <g key={i} className="cursor-pointer" onClick={() => onSelect(i)} role="button" tabIndex={0} aria-label={`${s.title}: ${s.text}`} aria-pressed={active}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(i))}>
-            {active && <circle cx={x} cy={y} r={27} fill="none" stroke="#f0506e" strokeOpacity={0.45} strokeDasharray="3 3" />}
-            <circle cx={x} cy={y} r={18} fill="#0b1019" stroke={i === n - 1 ? '#8b7bff' : '#f0506e'} strokeWidth={2.2} />
-            <circle cx={x} cy={y} r={18} fill="none" stroke={i === n - 1 ? '#8b7bff' : '#f0506e'} strokeWidth={8} opacity={0.15} />
+            {active && <circle cx={x} cy={y} r={27} fill="none" stroke="rgb(var(--sev-critical))" strokeOpacity={0.45} strokeDasharray="3 3" />}
+            <circle cx={x} cy={y} r={18} fill="rgb(var(--c-panel))" stroke={i === n - 1 ? 'rgb(var(--c-ai))' : 'rgb(var(--sev-critical))'} strokeWidth={2.2} />
+            <circle cx={x} cy={y} r={18} fill="none" stroke={i === n - 1 ? 'rgb(var(--c-ai))' : 'rgb(var(--sev-critical))'} strokeWidth={8} opacity={0.15} />
             <text x={x} y={y + 5} textAnchor="middle" className="fill-ink font-semibold" fontSize={14}>
               {i + 1}
             </text>

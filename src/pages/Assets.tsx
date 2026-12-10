@@ -7,7 +7,7 @@ import { band, NO_FINDINGS_HEX, ROLE_LABEL, SEV_HEX, useAssetModels, type AssetM
 import { DemoNote } from '@/components/DemoNote';
 import { RingGauge } from '@/components/RingGauge';
 import { useAssets, useCurrentFindings, useScans } from '@/app/data';
-import { cn, SEVERITY_LABEL, timeAgo } from '@/lib/format';
+import { cn, SEVERITY_LABEL, timeAgo, tint } from '@/lib/format';
 import { prioritize } from '@/lib/priority';
 import type { Asset, Severity } from '@/lib/types';
 import { Button, EmptyState, ErrorState, HeaderChip, PageHeader, SkeletonRows } from '@/ui';
@@ -249,7 +249,7 @@ function EmptyAside({ loading }: { loading: boolean }): JSX.Element {
 function SevTag({ m }: { m: AssetModel }): JSX.Element {
   const color = m.worst ? SEV_HEX[m.worst] : NO_FINDINGS_HEX;
   return (
-    <span className="inline-flex items-center gap-[5px] rounded-[3px] border px-[6px] text-[9px] uppercase leading-[15px]" style={{ color, borderColor: `${color}66`, background: `${color}1f` }}>
+    <span className="inline-flex items-center gap-[5px] rounded-[3px] border px-[6px] text-[9px] uppercase leading-[15px]" style={{ color, borderColor: `${tint(color, 0.40)}`, background: `${tint(color, 0.12)}` }}>
       <span className="h-[5px] w-[5px] rounded-full" style={{ background: color }} aria-hidden />
       {m.worst ? `${SEVERITY_LABEL[m.worst]} open` : m.lastScan ? 'No open findings' : 'Not scanned'}
     </span>
@@ -263,7 +263,7 @@ function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX
   return (
     <aside
       className={cn('card flex min-h-0 flex-col px-[15px] pb-[13px] pt-[13px]', critical && 'border-sev-critical/70')}
-      style={critical ? { boxShadow: '0 0 0 1px rgb(240 80 110 / 0.25), 0 16px 40px -24px rgb(0 0 0 / 0.9)' } : undefined}
+      style={critical ? { boxShadow: '0 0 0 1px rgb(var(--sev-critical) / 0.25), 0 16px 40px -24px rgb(0 0 0 / 0.9)' } : undefined}
       aria-label="Selected asset"
     >
       <div className="flex items-center justify-between">
@@ -352,10 +352,10 @@ function Sparkline({ values }: { values: number[] }): JSX.Element {
   const line = p.map(([x, y]) => `${x},${y}`).join(' ');
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="mt-[6px] block h-[50px] w-full" role="img" aria-label={`Findings per scan: ${values.join(', ')}`}>
-      <polygon points={`4,${h} ${line} ${w - 4},${h}`} fill="#f0506e" fillOpacity={0.16} />
-      <polyline points={line} fill="none" stroke="#f0506e" strokeWidth={1.4} />
+      <polygon points={`4,${h} ${line} ${w - 4},${h}`} fill="rgb(var(--sev-critical))" fillOpacity={0.16} />
+      <polyline points={line} fill="none" stroke="rgb(var(--sev-critical))" strokeWidth={1.4} />
       {p.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={2.2} fill="#f0506e" />
+        <circle key={i} cx={x} cy={y} r={2.2} fill="rgb(var(--sev-critical))" />
       ))}
     </svg>
   );
@@ -385,12 +385,12 @@ function GalaxyTable({ models, by, selectedId, onSelect, loading }: { models: As
       {loading ? (
         <SkeletonRows rows={5} />
       ) : rows.length === 0 ? (
-        <p className="border-t border-line/70 py-[14px] text-center text-[11px] text-ink-faint">{models.length ? 'No assets match this filter.' : 'No assets registered yet.'}</p>
+        <p className="border-t border-line py-[14px] text-center text-[11px] text-ink-faint">{models.length ? 'No assets match this filter.' : 'No assets registered yet.'}</p>
       ) : (
         <ul className="max-h-[256px] overflow-y-auto">
           {rows.map((m) => (
             <li key={m.asset.id}>
-              <button onClick={() => onSelect(m.asset.id)} className={cn('grid h-[28.3px] w-full items-center border-t border-line/70 text-left text-[11px] hover:bg-raised/40', cols, m.asset.id === selectedId && 'bg-raised/50')}>
+              <button onClick={() => onSelect(m.asset.id)} className={cn('grid h-[28.3px] w-full items-center border-t border-line text-left text-[11px] hover:bg-raised/40', cols, m.asset.id === selectedId && 'bg-raised/50')}>
                 <span className="truncate text-ink">{m.asset.name || m.asset.host}</span>
                 <span className="font-mono text-[10.5px] text-ink-muted">{m.address ?? '—'}</span>
                 <span className="truncate text-ink-muted">{groupOf(m, by)}</span>
@@ -522,7 +522,7 @@ function CityDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.E
           return (
             <li key={f.id}>
               <Link to={`/vulnerabilities?selected=${f.id}`} className="flex h-[30px] items-center gap-[10px] rounded-[5px] border border-line-strong bg-canvas/30 px-[10px] text-[10.5px] hover:border-accent/40">
-                <span className="rounded-[3px] border px-[5px] font-mono text-[9px]" style={{ color: SEV_HEX[f.severity], borderColor: `${SEV_HEX[f.severity]}66` }}>
+                <span className="rounded-[3px] border px-[5px] font-mono text-[9px]" style={{ color: SEV_HEX[f.severity], borderColor: `${tint(SEV_HEX[f.severity], 0.40)}` }}>
                   {cvss === null ? '—' : cvss.toFixed(1)}
                 </span>
                 <span className="flex-1 truncate text-ink">{f.title}</span>
@@ -576,7 +576,7 @@ function RiskTable({ models, selectedId, onSelect, loading, compact }: { models:
             const { color } = band(m.risk);
             return (
               <li key={m.asset.id}>
-                <button onClick={() => onSelect(m.asset.id)} className={cn('grid h-[32.6px] w-full items-center border-t border-line/70 text-left text-[11px] hover:bg-raised/40', cols, m.asset.id === selectedId && 'bg-raised/50')}>
+                <button onClick={() => onSelect(m.asset.id)} className={cn('grid h-[32.6px] w-full items-center border-t border-line text-left text-[11px] hover:bg-raised/40', cols, m.asset.id === selectedId && 'bg-raised/50')}>
                   <span className="truncate pl-[7px] text-ink">{m.asset.name || m.asset.host}</span>
                   <span className="font-mono text-[10.5px] text-ink-muted">{m.address ?? '—'}</span>
                   <span className="truncate text-ink-muted">{ROLE_LABEL[m.role]}</span>
