@@ -95,7 +95,7 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
     <motion.aside
       // A floating panel: inset from the window edge, rounded, softly lit from the top.
       className={cn(
-        'relative flex shrink-0 flex-col overflow-hidden bg-sidebar',
+        'relative flex shrink-0 flex-col overflow-hidden bg-sidebar font-nav',
         drawer ? 'h-full border-r border-line' : 'card my-3 ml-3 h-[calc(100%-24px)]',
       )}
       initial={false}
@@ -109,7 +109,7 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
         </motion.div>
         {!collapsed && (
           <div className="min-w-0 flex-1 leading-none">
-            <p className="font-display text-[18px] font-bold tracking-[0.12em] text-ink">VISTA</p>
+            <p className="font-brand text-[17px] font-bold tracking-[0.06em] text-ink">VISTA</p>
             <p className="mt-[6px] text-[10.5px] tracking-[0.02em] text-ink-faint">Security intelligence</p>
           </div>
         )}

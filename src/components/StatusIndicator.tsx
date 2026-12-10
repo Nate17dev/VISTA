@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Check, CircleDashed, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { cn } from '@/lib/format';
 
 export type StatusTone = 'ok' | 'warn' | 'bad' | 'accent' | 'ai' | 'idle';
@@ -37,12 +38,41 @@ export function StatusIndicator({
 }): JSX.Element {
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2', className)}>
-      <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
-        {live && <span className={cn('absolute inset-0 animate-ping2 rounded-full', DOT[tone])} />}
-        <span className={cn('relative h-2 w-2 rounded-full', DOT[tone])} />
-      </span>
-      <span className={cn('font-mono text-[10.5px] uppercase tracking-[0.14em]', TEXT[tone])}>{label}</span>
+      <StatusGlyph tone={tone} live={live} />
+      <span className={cn('text-[11.5px] font-semibold', TEXT[tone])}>{label}</span>
       {detail && <span className="truncate text-xs text-ink-faint">{detail}</span>}
+    </span>
+  );
+}
+
+const GLYPH_BG: Record<StatusTone, string> = {
+  ok: 'bg-ok/15 text-ok',
+  warn: 'bg-warn/15 text-warn',
+  bad: 'bg-bad/15 text-bad',
+  accent: 'bg-accent/15 text-accent',
+  ai: 'bg-ai/15 text-ai',
+  idle: 'bg-ink/[0.06] text-ink-faint',
+};
+
+/** A small round badge whose icon says the state: tick, cross, warning, sparkle, idle ring, or a live core. */
+export function StatusGlyph({ tone, live }: { tone: StatusTone; live?: boolean }): JSX.Element {
+  const icon = 'h-[10px] w-[10px]';
+  return (
+    <span className={cn('relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full', GLYPH_BG[tone])} aria-hidden>
+      {live && <span className={cn('absolute inset-0 animate-ping2 rounded-full opacity-40', DOT[tone])} />}
+      {tone === 'ok' ? (
+        <Check className={icon} strokeWidth={3} />
+      ) : tone === 'bad' ? (
+        <X className={icon} strokeWidth={3} />
+      ) : tone === 'warn' ? (
+        <TriangleAlert className={icon} strokeWidth={2.6} />
+      ) : tone === 'ai' ? (
+        <Sparkles className={icon} strokeWidth={2.4} />
+      ) : tone === 'idle' ? (
+        <CircleDashed className={icon} strokeWidth={2.4} />
+      ) : (
+        <span className={cn('h-[7px] w-[7px] rounded-full', DOT[tone])} />
+      )}
     </span>
   );
 }

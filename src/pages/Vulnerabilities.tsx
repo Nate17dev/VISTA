@@ -16,6 +16,7 @@ import { exportCsv, RegisterView } from './vulnerabilities/RegisterView';
 import { exposureLabel } from './vulnerabilities/shared';
 import { findingStatus, StatusPill, type FindingStatus } from './vulnerabilities/status';
 import { TerrainView } from './vulnerabilities/TerrainView';
+import { SeverityMark } from '@/ui/SeverityMark';
 
 /* Vulnerabilities: two approved views (design/references 03 and 04) plus the
  * register table and a per-asset grouping. The view lives in ?view=. */
@@ -166,7 +167,7 @@ export function VulnerabilitiesPage(): JSX.Element {
             <div className="relative mt-auto flex items-center gap-[14px] pl-[1px] text-[10px] text-ink-muted">
               {SEV_CHIPS.map((s) => (
                 <span key={s} className="flex items-center gap-[6px]">
-                  <span className="h-[5px] w-[5px] rounded-full" style={{ background: SEVERITY_HEX[s] }} aria-hidden />
+                  <SeverityMark severity={s} size={8} />
                   {SEVERITY_LABEL[s]}
                 </span>
               ))}
@@ -279,7 +280,7 @@ function FindingsTable({ ranked, plans, selectedId, onSelect, loading }: { ranke
                 >
                   <span className="font-mono text-[10px] text-ink-faint">#{i + 1}</span>
                   <span className="flex min-w-0 items-center gap-[6px]">
-                    <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: SEVERITY_HEX[f.severity] }} aria-hidden />
+                    <SeverityMark severity={f.severity} size={9} />
                     <span className="truncate text-ink">{f.title}</span>
                   </span>
                   <span className="truncate font-mono text-[10.5px] text-ink">{f.target ?? '—'}</span>

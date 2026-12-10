@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import type { Severity } from '@/lib/types';
+import { SeverityMark } from '@/ui/SeverityMark';
 
 const SPECTRUM: Severity[] = ['critical', 'high', 'medium', 'low'];
 
@@ -51,7 +52,7 @@ export function ThreatSpectrum({
               className="group flex items-baseline gap-2"
               aria-label={`${i.count} open ${SEVERITY_LABEL[i.severity].toLowerCase()} findings`}
             >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: SEVERITY_HEX[i.severity], boxShadow: i.count ? `0 0 8px ${SEVERITY_HEX[i.severity]}` : undefined }} aria-hidden />
+              <SeverityMark severity={i.severity} size={10} />
               <span className="font-display text-xl font-semibold leading-none tabular text-ink group-hover:text-accent-soft">{loading ? '—' : i.count}</span>
               <span className="label text-ink-faint group-hover:text-ink-muted">{SEVERITY_LABEL[i.severity]}</span>
             </Link>

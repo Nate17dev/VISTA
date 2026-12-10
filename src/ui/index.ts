@@ -11,3 +11,5 @@ export * from './ErrorBoundary';
 export * from './VirtualList';
 export * from './Drawer';
 export * from './TopBarSlot';
+export * from './SeverityMark';
+export * from './TextFx';

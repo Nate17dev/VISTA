@@ -6,6 +6,7 @@ import { ThreatGlobe } from '@/components/ThreatGlobe';
 import { StatusIndicator } from '@/components/StatusIndicator';
 import { Button, Input, VistaMark } from '@/ui';
 import { useSession } from './session';
+import { ScrambleText } from '@/ui/TextFx';
 
 const BOOTED_KEY = 'vista:booted';
 const BOOT_MS = 1400;
@@ -88,7 +89,7 @@ export function LoginScreen(): JSX.Element {
         : { tone: 'accent' as const, label: 'Engine starting', detail: undefined };
 
   return (
-    <div className="relative flex flex-1 overflow-hidden">
+    <div className="relative flex flex-1 overflow-hidden font-nav">
       {/* stage: a deep two-colour glow, a faint grid, and the globe */}
       <div className="pointer-events-none absolute inset-0 tech-grid opacity-30 [mask-image:radial-gradient(ellipse_at_62%_50%,black_5%,transparent_65%)]" aria-hidden />
       <div className="pointer-events-none absolute right-[8%] top-1/2 h-[720px] w-[720px] -translate-y-1/2 rounded-full bg-primary/[0.12] blur-[140px]" aria-hidden />
@@ -106,7 +107,7 @@ export function LoginScreen(): JSX.Element {
             Vulnerability intelligence &amp; security testing
           </motion.div>
           {/* letters rise one by one; a sheen then sweeps across the word */}
-          <h1 id="hero-title" aria-label="VISTA" className="title-sheen mt-6 flex font-display text-[clamp(72px,9.5vw,132px)] font-bold leading-[0.9] tracking-[0.02em]">
+          <h1 id="hero-title" aria-label="VISTA" className="title-sheen mt-6 flex font-brand text-[clamp(64px,8.5vw,118px)] font-extrabold leading-[0.95] tracking-[-0.01em] [perspective:600px]">
             {'VISTA'.split('').map((ch, i) => (
               <motion.span
                 key={i}
@@ -121,7 +122,7 @@ export function LoginScreen(): JSX.Element {
             ))}
           </h1>
           <motion.p
-            className="mt-5 font-display text-[clamp(16px,1.8vw,21px)] font-semibold tracking-[0.2em] text-ink-muted"
+            className="mt-5 font-brand text-[clamp(14px,1.5vw,18px)] font-medium tracking-[0.18em] text-ink-muted"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3, duration: 0.6 }}
@@ -134,7 +135,7 @@ export function LoginScreen(): JSX.Element {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4 + i * 0.15, duration: 0.5, ease: EASE }}
               >
-                {w}{' '}
+                <ScrambleText text={w} delay={500 + i * 260} duration={520} />{' '}
               </motion.span>
             ))}
           </motion.p>
@@ -168,7 +169,7 @@ export function LoginScreen(): JSX.Element {
               <Fingerprint className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 id="gate-title" className="font-display text-lg font-semibold text-ink">
+              <h2 id="gate-title" className="font-brand text-[17px] font-semibold tracking-[-0.01em] text-ink">
                 Operator check-in
               </h2>
               <p className="text-xs text-ink-faint">Every scan, approval and change is recorded under this name.</p>

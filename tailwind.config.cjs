@@ -54,9 +54,12 @@ module.exports = {
       },
       fontFamily: {
         sans: ['"Geist Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', 'system-ui', 'sans-serif'],
-        // Headings and large figures: Bahnschrift (ships with Windows), a DIN-style
-        // engineering face, so titles read differently from body text.
-        display: ['"Geist Variable"', '"Segoe UI Variable Display"', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        // Headings and large figures: Plus Jakarta Sans, a geometric face that reads apart from the body.
+        display: ['"Plus Jakarta Sans Variable"', '"Geist Variable"', '"Segoe UI Variable Display"', 'system-ui', 'sans-serif'],
+        // Sidebar navigation.
+        nav: ['"Plus Jakarta Sans Variable"', '"Geist Variable"', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        // The VISTA wordmark and the login page: Unbounded, wide and modern.
+        brand: ['"Unbounded Variable"', '"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
         // IDs, IPs and figures: the clean sans with even-width digits (see .font-mono in styles.css).
         mono: ['"Geist Variable"', '"Segoe UI Variable Text"', '"Segoe UI"', 'system-ui', 'sans-serif'],
         // Real code, commands and logs keep a true monospace.

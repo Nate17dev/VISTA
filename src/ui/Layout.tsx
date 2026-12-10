@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { WordReveal } from './TextFx';
 import { motion } from 'framer-motion';
 import { Check, Copy } from 'lucide-react';
 import { cn } from '@/lib/format';
@@ -27,7 +28,7 @@ export function PageHeader({
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-ink">{title}</h1>
+        <h1 className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.025em] text-ink">{typeof title === 'string' ? <WordReveal text={title} /> : title}</h1>
         {description && <p className="mt-1.5 max-w-[80ch] text-[13px] leading-[19px] text-ink-muted">{description}</p>}
       </div>
       {aside && <div className="mb-[1px] flex flex-wrap items-center gap-[6px]">{aside}</div>}

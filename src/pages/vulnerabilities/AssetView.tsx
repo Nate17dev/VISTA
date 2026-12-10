@@ -5,6 +5,7 @@ import type { Remediation } from '@/lib/types';
 import { EmptyState, SkeletonRows } from '@/ui';
 import { findingStatus, StatusPill } from './status';
 import { exposureLabel } from './shared';
+import { SeverityMark } from '@/ui/SeverityMark';
 
 /** The "By asset" view: open findings grouped by the asset they were found on, worst asset first. */
 export function AssetView({ ranked, plans, loading, onSelect }: { ranked: Ranked[]; plans: Map<string, Remediation>; loading: boolean; onSelect: (id: string) => void }): JSX.Element {
@@ -30,7 +31,7 @@ export function AssetView({ ranked, plans, loading, onSelect }: { ranked: Ranked
                 const n = rows.filter((r) => r.finding.severity === s).length;
                 return n ? (
                   <span key={s} className="flex items-center gap-1">
-                    <span className="h-[5px] w-[5px] rounded-full" style={{ background: SEVERITY_HEX[s] }} aria-hidden />
+                    <SeverityMark severity={s} size={8} />
                     {n}
                   </span>
                 ) : null;
@@ -45,7 +46,7 @@ export function AssetView({ ranked, plans, loading, onSelect }: { ranked: Ranked
                 <li key={f.id}>
                   <button onClick={() => onSelect(f.id)} className={cn('grid h-[28px] w-full grid-cols-[minmax(0,1fr)_44px_110px_72px] items-center border-b border-line px-5 text-left text-[11px] hover:bg-raised/40')}>
                     <span className="flex min-w-0 items-center gap-[6px]">
-                      <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: SEVERITY_HEX[f.severity] }} aria-hidden />
+                      <SeverityMark severity={f.severity} size={9} />
                       <span className="truncate text-ink">{f.title}</span>
                     </span>
                     <span className="font-mono text-[10.5px]" style={{ color: SEVERITY_HEX[f.severity] }}>

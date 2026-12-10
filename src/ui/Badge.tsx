@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Sparkles } from 'lucide-react';
 import { cn, SCANNER_LABEL, SEVERITY_LABEL } from '@/lib/format';
 import type { Tier } from '@/lib/priority';
+import { SeverityMark } from './SeverityMark';
 import type { CvssSource, JobStatus, RemediationOutcome, ScannerName, ScanStatus, Severity, VerifyStatus } from '@/lib/types';
 
 export type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'bad' | 'ai';
@@ -19,7 +20,7 @@ export function Badge({ tone = 'neutral', children, className, title }: { tone?:
   return (
     <span
       title={title}
-      className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-[5px] border px-1.5 py-0.5 text-2xs font-medium', TONES[tone] ?? TONES.neutral, className)}
+      className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-2xs font-medium', TONES[tone] ?? TONES.neutral, className)}
     >
       {children}
     </span>
@@ -48,18 +49,16 @@ export function SeverityBadge({ severity, className }: { severity: Severity; cla
   const s = severity in SEVERITY_CLASS ? severity : 'unclassified';
   return (
     <span
-      className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-1.5 py-0.5 text-2xs font-semibold', SEVERITY_CLASS[s], className)}
+      className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-2xs font-semibold', SEVERITY_CLASS[s], className)}
       title={s === 'unclassified' ? 'The scanner reported no severity for this finding' : undefined}
     >
-      <span className={cn('h-1.5 w-1.5 rounded-full', SEVERITY_DOT[s])} aria-hidden />
+      <SeverityMark severity={s} size={9} />
       {SEVERITY_LABEL[s]}
     </span>
   );
 }
 
-export const SeverityDot = ({ severity }: { severity: Severity }): JSX.Element => (
-  <span className={cn('inline-block h-2 w-2 shrink-0 rounded-full', SEVERITY_DOT[severity] ?? SEVERITY_DOT.unclassified)} aria-hidden />
-);
+export const SeverityDot = ({ severity }: { severity: Severity }): JSX.Element => <SeverityMark severity={severity} size={10} />;
 
 export function CvssChip({ score, source, aiScore }: { score: number | null; source: CvssSource | null; aiScore?: number | null }): JSX.Element {
   // The scanner's score wins; an AI proposal is shown only when there is none, and marked.

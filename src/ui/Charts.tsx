@@ -18,6 +18,7 @@ import {
 } from 'recharts';
 import { ACCENT_HEX, SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import type { Severity } from '@/lib/types';
+import { SeverityMark } from './SeverityMark';
 
 // One chart language: quiet axes, dashed theme-aware grid, eased draw-in.
 const AXIS = { stroke: 'rgb(var(--c-ink-faint))', fontSize: 11, tickLine: false, axisLine: false, tick: { fill: 'rgb(var(--c-ink-faint))', fontSize: 11 } } as const;
@@ -94,7 +95,7 @@ export function SeverityDonut({ counts, size = 180 }: { counts: Record<Severity,
       <ul className="min-w-[140px] flex-1 space-y-2">
         {SEVERITIES.filter((s) => s !== 'unclassified' || (counts[s] ?? 0) > 0).map((s) => (
           <li key={s} className="flex items-center gap-2.5 text-xs">
-            <span className="h-2 w-2 rounded-full" style={{ background: SEVERITY_HEX[s] }} />
+            <SeverityMark severity={s} size={10} />
             <span className="flex-1 text-ink-muted">{SEVERITY_LABEL[s]}</span>
             <span className="font-semibold text-ink tabular">{counts[s] ?? 0}</span>
           </li>

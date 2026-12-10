@@ -9,6 +9,7 @@ import { cn, plural, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import { buildSurface, LAYER_LABEL, type SurfaceNode } from '@/lib/surface';
 import type { Finding } from '@/lib/types';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, SeverityBadge, SkeletonRows, Stat } from '@/ui';
+import { SeverityMark } from '@/ui/SeverityMark';
 
 const NODE_W = 172;
 const NODE_H = 28;
@@ -311,7 +312,7 @@ function Inspector({ node, findings }: { node: SurfaceNode | null; findings: Fin
             {own(node.findingIds).map((f) => (
               <li key={f.id}>
                 <Link to={`/vulnerabilities/${f.id}`} className="flex items-center gap-2 hover:text-accent-soft">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: SEVERITY_HEX[f.severity] }} />
+                  <SeverityMark severity={f.severity} size={9} />
                   <span className="truncate text-ink-muted">{f.title}</span>
                   <span className="ml-auto text-2xs text-ink-faint">{SEVERITY_LABEL[f.severity]}</span>
                 </Link>
