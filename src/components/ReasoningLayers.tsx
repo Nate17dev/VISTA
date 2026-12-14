@@ -1,6 +1,7 @@
 import { firstWords, type EvidenceItem } from '@/components/AttackScenario';
 import type { CiaValues } from '@/components/CiaTriangleGauge';
 import { easeOut, useFloatClock } from '@/ui/useFloatClock';
+import { COMPACT_BELOW, useWidth } from '@/ui/useWidth';
 
 /* ────────────────────────────────────────────────────────────────────
  * The reasoning stack as three floating planes:
@@ -12,14 +13,9 @@ import { easeOut, useFloatClock } from '@/ui/useFloatClock';
  * pretends it does. Steps are clickable; hovering a fact shows its text.
  * ──────────────────────────────────────────────────────────────────── */
 
-const W = 1040;
-const H = 470;
-const X0 = 250;
-const PW = 540;
-const PD = 100;
-const SKEW = 160;
-const GAP = 138;
-const TOP = 34;
+/** Wide: names left of the planes. Compact (phones): a narrower drawing, names above each plane. */
+const geometry = (compact: boolean) =>
+  compact ? { W: 620, H: 560, X0: 16, PW: 420, PD: 96, SKEW: 130, GAP: 162, TOP: 70 } : { W: 1040, H: 470, X0: 250, PW: 540, PD: 100, SKEW: 160, GAP: 138, TOP: 34 };
 
 const TONE = ['var(--c-ai-soft)', 'var(--c-ai)', 'var(--c-viz)'];
 const TITLE = ['L3 · IMPACT', 'L2 · AI REASONING', 'L1 · SCANNER EVIDENCE'];
@@ -39,6 +35,9 @@ export function ReasoningLayers({
   selected: number;
   onSelect: (i: number) => void;
 }): JSX.Element {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const compact = width > 0 && width < COMPACT_BELOW;
+  const { W, H, X0, PW, PD, SKEW, GAP, TOP } = geometry(compact);
   const { t, reduced, tilt, pointer } = useFloatClock();
   const skew = SKEW + tilt.x * 36;
   const appear = (row: number): number => easeOut((t - (2 - row) * 0.18) / 0.75); // evidence first, impact last
@@ -58,6 +57,7 @@ export function ReasoningLayers({
   const filled = values.filter((v) => v !== null).length;
 
   return (
+    <div ref={box} className="h-full w-full" style={compact ? { aspectRatio: `${W} / ${H}`, height: 'auto' } : undefined}>
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-full w-full select-none" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Scanner evidence, the model's reasoning and the impact, as three floating layers" {...pointer}>
       <defs>
         {TONE.map((tone, row) => (
@@ -97,10 +97,10 @@ export function ReasoningLayers({
             })}
             <line x1={c[0]!.x} y1={c[0]!.y} x2={c[1]!.x} y2={c[1]!.y} stroke={`rgb(${tone})`} strokeWidth={2} strokeOpacity={0.85} />
             {!reduced && <circle cx={c[0]!.x + (c[1]!.x - c[0]!.x) * ((t * 0.13 + row * 0.3) % 1)} cy={c[0]!.y} r={2.4} fill={`rgb(${tone})`} filter="url(#rl-glow)" />}
-            <text x={X0 - 22} y={c[0]!.y - PD / 2 + 2} textAnchor="end" fill={`rgb(${tone})`} fontSize={11.5} fontWeight={700} letterSpacing="0.08em">
+            <text x={compact ? c[3]!.x : X0 - 22} y={compact ? c[3]!.y - 10 : c[0]!.y - PD / 2 + 2} textAnchor={compact ? 'start' : 'end'} fill={`rgb(${tone})`} fontSize={compact ? 15 : 11.5} fontWeight={700} letterSpacing="0.08em" paintOrder="stroke" stroke="rgb(var(--c-panel))" strokeWidth={compact ? 5 : 0} strokeLinejoin="round">
               {TITLE[row]}
             </text>
-            <text x={X0 - 22} y={c[0]!.y - PD / 2 + 17} textAnchor="end" className="fill-ink-faint" fontSize={10}>
+            <text x={X0 - 22} y={c[0]!.y - PD / 2 + 17} textAnchor="end" className="fill-ink-faint" fontSize={10} display={compact ? 'none' : undefined}>
               {NOTE[row]}
             </text>
           </g>
@@ -242,5 +242,6 @@ export function ReasoningLayers({
         ))}
       </g>
     </svg>
+    </div>
   );
 }

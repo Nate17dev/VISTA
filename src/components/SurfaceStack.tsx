@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { SEVERITY_HEX } from '@/lib/format';
 import { type Surface, type SurfaceNode } from '@/lib/surface';
+import { COMPACT_BELOW, useWidth } from '@/ui/useWidth';
 
 /* ────────────────────────────────────────────────────────────────────
  * The attack surface as a stack of floating planes, one per layer:
@@ -13,14 +14,17 @@ import { type Surface, type SurfaceNode } from '@/lib/surface';
  * Same data as the flat map; only the drawing differs.
  * ──────────────────────────────────────────────────────────────────── */
 
-const W = 1000;
-const X0 = 200; // front-left corner of every plane
-const PW = 540; // plane width
-const PD = 104; // plane depth (screen height)
-const SKEW = 210; // how far the back edge sits to the right
-const GAP = 122; // vertical spacing between planes
-const TOP = 46;
-const H = TOP + 4 * GAP + PD + 46;
+/**
+ * Plane geometry. Wide: layer names sit in a column left of the planes.
+ * Compact (narrow containers, phones): a narrower drawing, so everything
+ * renders about twice as large, with each layer's name above its plane.
+ *   X0 front-left corner · PW plane width · PD plane depth (screen height)
+ *   SKEW how far the back edge sits right · GAP spacing between planes
+ */
+function geometry(compact: boolean) {
+  const g = compact ? { W: 600, X0: 14, PW: 400, PD: 92, SKEW: 150, GAP: 132, TOP: 60 } : { W: 1000, X0: 200, PW: 540, PD: 104, SKEW: 210, GAP: 122, TOP: 46 };
+  return { ...g, H: g.TOP + 4 * g.GAP + g.PD + 46 };
+}
 
 const LAYER_TONE = ['var(--c-viz)', 'var(--c-ai)', 'var(--sev-low)', 'var(--c-ok)', 'var(--sev-critical)'];
 const LAYER_SHORT = ['INTERNET', 'DOMAIN', 'HOST', 'PORT · SERVICE', 'TECH · VULN'];
@@ -52,6 +56,9 @@ export function SurfaceStack({
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }): JSX.Element {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const compact = width > 0 && width < COMPACT_BELOW;
+  const { W, X0, PW, PD, SKEW, GAP, TOP, H } = geometry(compact);
   const reduced = useReducedMotion();
   const [t, setT] = useState(reduced ? 10 : 0);
   const mouse = useRef({ x: 0, y: 0 });
@@ -136,6 +143,7 @@ export function SurfaceStack({
   }
 
   return (
+    <div ref={box}>
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="block h-auto w-full select-none"
@@ -206,10 +214,10 @@ export function SurfaceStack({
               <circle cx={c[0]!.x + (c[1]!.x - c[0]!.x) * ((t * 0.12 + l * 0.2) % 1)} cy={c[0]!.y} r={2.4} fill={`rgb(${tone})`} filter="url(#ss-glow)" />
             )}
             {/* layer label, left of the plane */}
-            <text x={X0 - 18} y={c[0]!.y - PD / 2 + 2} textAnchor="end" fill={`rgb(${tone})`} fontSize={12} fontWeight={700} letterSpacing="0.06em">
+            <text x={compact ? c[3]!.x : X0 - 18} y={compact ? c[3]!.y - 9 : c[0]!.y - PD / 2 + 2} textAnchor={compact ? 'start' : 'end'} fill={`rgb(${tone})`} fontSize={compact ? 15 : 12} fontWeight={700} letterSpacing="0.06em" paintOrder="stroke" stroke="rgb(var(--c-panel))" strokeWidth={compact ? 5 : 0} strokeLinejoin="round">
               {`L${l + 1} · ${LAYER_SHORT[l]}`}
             </text>
-            <text x={X0 - 18} y={c[0]!.y - PD / 2 + 18} textAnchor="end" className="fill-ink-faint" fontSize={10.5}>
+            <text x={X0 - 18} y={c[0]!.y - PD / 2 + 18} textAnchor="end" className="fill-ink-faint" fontSize={10.5} display={compact ? 'none' : undefined}>
               {LAYER_NOTE[l]}
             </text>
           </g>
@@ -360,6 +368,7 @@ export function SurfaceStack({
         });
       })()}
     </svg>
+    </div>
   );
 }
 

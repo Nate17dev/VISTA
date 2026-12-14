@@ -399,6 +399,10 @@ html[data-motion='reduced'] .gx-twinkle, html[data-motion='reduced'] .gx-orbit {
 :root[data-theme='light'] svg [filter*='soft'] { opacity: 0.55; }
 :root[data-theme='light'] .animate-flow { animation-duration: 2s; }
 :root[data-theme='light'] .gx-twinkle { fill: rgb(var(--c-viz)); }
+/* skeleton rows fade in one after another */
+@keyframes skeleton-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+html[data-motion='reduced'] [class*='skeleton-in'] { animation: none !important; opacity: 1 !important; }
+
 /* a ready tool's health orb sweeps like a radar */
 .orb-sweep { animation: orb-spin 2.8s linear infinite; mask: radial-gradient(circle, transparent 55%, black 56%); -webkit-mask: radial-gradient(circle, transparent 55%, black 56%); }
 @keyframes orb-spin { to { transform: rotate(360deg); } }
@@ -434,7 +438,9 @@ html[data-motion='reduced'] .track-runner { animation: none; display: none; }
 /* Phone widths: top-bar action buttons collapse to their icon (the text stays as their accessible name). */
 @media (max-width: 640px) {
   .topbar-actions { gap: 6px; }
-  .topbar-actions button { font-size: 0; gap: 0; padding-left: 10px; padding-right: 10px; }
+  /* only buttons that carry an icon collapse to it; text-only buttons stay readable */
+  .topbar-actions button:has(svg) { font-size: 0; gap: 0; padding-left: 10px; padding-right: 10px; }
+  .topbar-actions button:not(:has(svg)) { font-size: 12px; padding-left: 10px; padding-right: 10px; }
 }
 html[data-motion='reduced'] .svg-draw { stroke-dasharray: none; }
 

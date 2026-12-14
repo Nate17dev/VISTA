@@ -1,3 +1,4 @@
+import { COMPACT_BELOW, useWidth } from '@/ui/useWidth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { NO_FINDINGS_HEX, SEV_HEX, criticality, type AssetModel, type Role } from './AssetSkyline';
@@ -12,11 +13,10 @@ import { NO_FINDINGS_HEX, SEV_HEX, criticality, type AssetModel, type Role } fro
 
 export type GalaxyGroup = 'role' | 'subnet' | 'exposure';
 
-const W = 1040;
-const H = 490;
+type Anchor = { x: number; y: number; rx: number; ry: number; tint: string };
 
 /** Anchor points measured from the reference, used in order of group size. */
-const ANCHORS: { x: number; y: number; rx: number; ry: number; tint: string }[] = [
+const ANCHORS: Anchor[] = [
   { x: 208, y: 155, rx: 125, ry: 62, tint: 'rgb(var(--c-viz))' },
   { x: 633, y: 92, rx: 135, ry: 52, tint: 'rgb(var(--c-viz-2))' },
   { x: 823, y: 228, rx: 105, ry: 52, tint: 'rgb(var(--sev-medium))' },
@@ -26,6 +26,18 @@ const ANCHORS: { x: number; y: number; rx: number; ry: number; tint: string }[] 
   { x: 470, y: 230, rx: 80, ry: 40, tint: 'rgb(var(--c-viz-2))' },
   { x: 120, y: 345, rx: 80, ry: 40, tint: 'rgb(var(--c-viz))' },
 ];
+
+/** Narrow boxes (phones): a tall canvas, clusters in two columns of four, same order and tints. */
+const ANCHORS_COMPACT: Anchor[] = ANCHORS.map((a, i) => ({
+  x: i % 2 ? 380 : 140,
+  y: 110 + Math.floor(i / 2) * 180,
+  rx: 108,
+  ry: 50,
+  tint: a.tint,
+}));
+
+const geometry = (compact: boolean): { W: number; H: number; anchors: Anchor[] } =>
+  compact ? { W: 520, H: 760, anchors: ANCHORS_COMPACT } : { W: 1040, H: 490, anchors: ANCHORS };
 
 const ROLE_GROUP: Record<Role, string> = {
   web: 'Web tier',
@@ -54,7 +66,7 @@ const STARS = Array.from({ length: 70 }, (_, i) => {
     const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453;
     return x - Math.floor(x);
   };
-  return { x: r(1) * W, y: r(2) * H, s: 0.4 + r(3) * 1.1, d: r(4) * 4 };
+  return { fx: r(1), fy: r(2), s: 0.4 + r(3) * 1.1, d: r(4) * 4 }; // fractions of the canvas
 });
 
 export function AssetGalaxy({
@@ -70,6 +82,9 @@ export function AssetGalaxy({
   onSelect: (id: string) => void;
   tagged?: number;
 }): JSX.Element {
+  const [box, width] = useWidth<HTMLDivElement>();
+  const compact = width > 0 && width < COMPACT_BELOW;
+  const { W, H, anchors: ANCHORS } = geometry(compact);
   const reduced = useReducedMotion();
   const [spin, setSpin] = useState(0);
   const [hover, setHover] = useState<string | null>(null);
@@ -104,7 +119,7 @@ export function AssetGalaxy({
         const slot = c.slot >= 0 ? c.slot : free[all.filter((x) => x.slot < 0).indexOf(c)];
         return { label: c.label, items: c.items, anchor: ANCHORS[slot] };
       });
-  }, [models, by]);
+  }, [models, by, ANCHORS]);
 
   const tags = useMemo(() => new Set([...models].sort((a, b) => b.risk - a.risk).slice(0, tagged).filter((m) => m.risk > 0).map((m) => m.asset.id)), [models, tagged]);
 
@@ -122,6 +137,7 @@ export function AssetGalaxy({
   placed.sort((a, b) => a.depth - b.depth);
 
   return (
+    <div ref={box} className="w-full">
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="block h-auto w-full cursor-grab touch-none select-none active:cursor-grabbing"
@@ -166,7 +182,7 @@ export function AssetGalaxy({
 
       {/* star specks */}
       {STARS.map((st, i) => (
-        <circle key={i} cx={st.x} cy={st.y} r={st.s} fill="rgb(var(--c-ink))" opacity={0.18} className={reduced ? undefined : 'gx-twinkle'} style={{ animationDelay: `${st.d}s` }} />
+        <circle key={i} cx={st.fx * W} cy={st.fy * H} r={st.s} fill="rgb(var(--c-ink))" opacity={0.18} className={reduced ? undefined : 'gx-twinkle'} style={{ animationDelay: `${st.d}s` }} />
       ))}
 
       {/* clusters: nebula, two orbit rings, a glowing core */}
@@ -265,5 +281,6 @@ export function AssetGalaxy({
           );
         })}
     </svg>
+    </div>
   );
 }

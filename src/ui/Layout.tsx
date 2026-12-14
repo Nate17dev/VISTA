@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CountUp, WordReveal } from './TextFx';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { Check, Copy } from 'lucide-react';
@@ -25,9 +25,31 @@ export function PageHeader({
   eyebrow?: ReactNode;
   aside?: ReactNode;
 }): JSX.Element {
+  // once the title scrolls away, a slim bar keeps the page name and its chips in reach
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e!.isIntersecting && e!.boundingClientRect.top < 0), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
+    <>
+    <div className="pointer-events-none sticky top-0 z-30 h-0" aria-hidden={!stuck}>
+      <div
+        className={cn(
+          'absolute inset-x-0 top-2 flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-xl border border-line bg-panel/80 px-4 py-2 shadow-pop backdrop-blur-xl transition-all duration-300',
+          stuck ? 'pointer-events-auto translate-y-0 opacity-100' : '-translate-y-3 opacity-0',
+        )}
+      >
+        <span className="min-w-0 truncate font-display text-[14px] font-semibold text-ink">{title}</span>
+        {aside && <div className="hidden min-w-0 items-center gap-[6px] overflow-hidden md:flex">{aside}</div>}
+      </div>
+    </div>
     <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
+      <div className="min-w-0" ref={titleRef}>
         <h1 className="font-display text-[28px] font-semibold leading-[34px] tracking-[-0.025em] text-ink">{typeof title === 'string' ? <WordReveal text={title} /> : title}</h1>
         {description && <p className="mt-1.5 max-w-[80ch] text-[13px] leading-[19px] text-ink-muted">{description}</p>}
       </div>
@@ -38,6 +60,7 @@ export function PageHeader({
         </TopBarActions>
       )}
     </header>
+    </>
   );
 }
 

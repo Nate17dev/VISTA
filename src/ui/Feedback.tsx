@@ -4,10 +4,10 @@ import { ApiError, errorMessage, isOffline } from '@/lib/api';
 import { cn } from '@/lib/format';
 import { Button } from './Button';
 
-export function Skeleton({ className }: { className?: string }): JSX.Element {
+export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }): JSX.Element {
   return (
-    <div className={cn('relative overflow-hidden rounded-md bg-raised', className)} aria-hidden>
-      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/[0.04] to-transparent" />
+    <div className={cn('relative overflow-hidden rounded-md bg-ink/[0.06]', className)} style={style} aria-hidden>
+      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-ink/[0.07] to-transparent" />
     </div>
   );
 }
@@ -15,8 +15,16 @@ export function Skeleton({ className }: { className?: string }): JSX.Element {
 export function SkeletonRows({ rows = 5, className }: { rows?: number; className?: string }): JSX.Element {
   return (
     <div className={cn('space-y-2.5 p-5', className)} role="status" aria-label="Loading">
+      {/* rows shaped like content: an icon block, a title, a shorter detail, a value */}
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-9 w-full" />
+        <div key={i} className="flex h-9 items-center gap-3 opacity-0 [animation:skeleton-in_0.4s_ease-out_forwards]" style={{ animationDelay: `${i * 60}ms` }}>
+          <Skeleton className="h-7 w-7 shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Skeleton className="h-2.5" style={{ width: `${[62, 48, 75, 55, 68, 42][i % 6]}%` } } />
+            <Skeleton className="h-2" style={{ width: `${[34, 28, 40, 30, 36, 24][i % 6]}%` } } />
+          </div>
+          <Skeleton className="h-5 w-12 shrink-0 rounded-full" />
+        </div>
       ))}
     </div>
   );

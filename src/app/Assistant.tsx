@@ -226,8 +226,11 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
             <span className="float-soft flex h-[42px] w-[42px] items-center justify-center rounded-full bg-gradient-to-br from-ai/25 to-[rgb(var(--c-viz)/0.2)]">
               <RobotFace size={30} />
             </span>
-            <span className="max-w-0 overflow-hidden whitespace-nowrap text-[13px] font-semibold text-ink opacity-0 transition-all duration-300 group-hover:max-w-[140px] group-hover:opacity-100">
+            <span className="flex max-w-0 items-center gap-2 overflow-hidden whitespace-nowrap text-[13px] font-semibold text-ink opacity-0 transition-all duration-300 group-hover:max-w-[220px] group-hover:opacity-100">
               Ask AI analyst
+              <kbd className="rounded border border-line-strong bg-raised px-1.5 font-code text-[10px] font-normal text-ink-muted" aria-hidden>
+                Ctrl J
+              </kbd>
             </span>
           </motion.button>
         )}

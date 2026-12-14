@@ -171,13 +171,13 @@ export function AssetsPage(): JSX.Element {
     body = (
       <>
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
-          <section className="card relative flex h-[490px] flex-col overflow-hidden px-5 pb-[11px] pt-[11px]" aria-label="Asset galaxy">
-            <div className="relative z-10 flex items-start justify-between gap-3">
+          <section className="card relative flex h-[720px] flex-col overflow-hidden px-5 pb-[11px] pt-[11px] sm:h-[490px]" aria-label="Asset galaxy">
+            <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="panel-title">Asset galaxy</h2>
                 <p className="panel-sub mt-[3px]">Sphere size = environment · ring = worst open severity · drag to orbit</p>
               </div>
-              <div className="flex gap-[6px]">
+              <div className="flex flex-wrap gap-[6px]">
                 <HeaderChip onClick={() => set({ view: 'city' })} title="Switch to the city view">
                   City
                 </HeaderChip>
@@ -195,7 +195,7 @@ export function AssetsPage(): JSX.Element {
                 )}
               </div>
             </div>
-            <div className="absolute inset-0">
+            <div className="absolute inset-x-0 bottom-[52px] top-[118px] flex items-center sm:inset-0 sm:block">
               {loading ? (
                 <SkeletonRows rows={6} />
               ) : shown.length === 0 ? (
@@ -204,7 +204,7 @@ export function AssetsPage(): JSX.Element {
                 <AssetGalaxy models={shown} by={by} selectedId={selected?.asset.id ?? null} onSelect={select} />
               )}
             </div>
-            <div className="relative z-10 mt-auto flex items-center gap-[14px] text-[10px] text-ink-muted">
+            <div className="relative z-10 mt-auto flex flex-wrap items-center gap-x-[14px] gap-y-1 text-[10px] text-ink-muted">
               {(['critical', 'high', 'medium', 'low'] as Severity[]).map((s) => (
                 <span key={s} className="flex items-center gap-[6px]">
                   <span className="h-[5px] w-[5px] rounded-full" style={{ background: SEV_HEX[s] }} aria-hidden />

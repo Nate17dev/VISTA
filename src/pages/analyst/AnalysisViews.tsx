@@ -205,7 +205,7 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
   const sel = steps[step];
   return (
     <>
-      <section className="card relative grid h-[531px] overflow-hidden px-[17px] pb-[12px] pt-[14px] xl:grid-cols-[minmax(0,1fr)_282px]" aria-label="Reasoning stack">
+      <section className="card relative grid overflow-hidden xl:h-[531px] px-[17px] pb-[12px] pt-[14px] xl:grid-cols-[minmax(0,1fr)_282px]" aria-label="Reasoning stack">
         <div className="flex min-h-0 flex-col">
           <FindingTitle finding={f} kind="Reasoning stack" />
           <div className="min-h-0 flex-1">

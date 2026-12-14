@@ -141,9 +141,20 @@ export function CommandPalette({ open, onClose, onOpenAssistant }: { open: boole
                 </li>
               ))}
             </ul>
+            {/* how to drive it from the keyboard */}
+            <div className="flex items-center gap-4 border-t border-line px-4 py-2 text-2xs text-ink-faint" aria-hidden>
+              <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
+              <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> open</span>
+              <span className="flex items-center gap-1.5"><Kbd>Esc</Kbd> close</span>
+              <span className="ml-auto flex items-center gap-1.5"><Kbd>Ctrl</Kbd><Kbd>J</Kbd> AI analyst</span>
+            </div>
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
   );
+}
+
+function Kbd({ children }: { children: React.ReactNode }): JSX.Element {
+  return <kbd className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-line-strong bg-raised px-1 font-code text-[10px] text-ink-muted shadow-[0_1px_0_rgb(var(--c-line-solid))]">{children}</kbd>;
 }
