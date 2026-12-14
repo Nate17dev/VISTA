@@ -1,3 +1,4 @@
+import { StageTrack } from '@/components/StageTrack';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -355,7 +356,7 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
           />
 
           <div className="space-y-5">
-            <ScanPipeline stages={pipelineFor(scan, all, remediations, scanners)} />
+            <StageTrack stages={pipelineFor(scan, all, remediations, scanners)} label="Scan pipeline" />
 
             <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
               <div className="space-y-5">

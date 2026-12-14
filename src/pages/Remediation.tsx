@@ -1,10 +1,10 @@
+import { StageTrack } from '@/components/StageTrack';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronRight, Download, FileCode2, Hand, PencilLine, RefreshCw, RotateCcw, ShieldCheck, Sparkles, ThumbsDown, Wrench } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
 import { HudFrame } from '@/components/HudFrame';
-import { ScanPipeline } from '@/components/ScanPipeline';
 import { useActivity, useAiConfig, useCurrentFindings, useFindingRemediation, useFindings, useRemediations } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -288,7 +288,7 @@ function Workspace({ finding }: { finding: Finding }): JSX.Element {
     <div>
       <FindingHeader finding={finding} />
       <div className="space-y-6 p-6">
-        <ScanPipeline stages={remediationStages(finding, r)} label="Remediation pipeline" columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 min-[1800px]:grid-cols-9" />
+        <StageTrack stages={remediationStages(finding, r)} label="Remediation pipeline" />
         <SafetyNote />
 
         {generating ? (

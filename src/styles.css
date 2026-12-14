@@ -399,6 +399,11 @@ html[data-motion='reduced'] .gx-twinkle, html[data-motion='reduced'] .gx-orbit {
 :root[data-theme='light'] svg [filter*='soft'] { opacity: 0.55; }
 :root[data-theme='light'] .animate-flow { animation-duration: 2s; }
 :root[data-theme='light'] .gx-twinkle { fill: rgb(var(--c-viz)); }
+/* the light that runs along a StageTrack beam */
+@keyframes track-run { from { left: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { left: 100%; opacity: 0; } }
+.track-runner { animation: track-run 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; margin-left: -5px; }
+html[data-motion='reduced'] .track-runner { animation: none; display: none; }
+
 /* Phone widths: top-bar action buttons collapse to their icon (the text stays as their accessible name). */
 @media (max-width: 640px) {
   .topbar-actions { gap: 6px; }

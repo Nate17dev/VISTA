@@ -1,10 +1,10 @@
+import { StageTrack } from '@/components/StageTrack';
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, BrainCircuit, FileText, Gauge, Radar, Server, ShieldCheck, Target, Wrench } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
 import { HudFrame } from '@/components/HudFrame';
-import { ScanPipeline } from '@/components/ScanPipeline';
 import { SecurityScore } from '@/components/SecurityScore';
 import { StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
 import { ThreatSpectrum } from '@/components/ThreatSpectrum';
@@ -256,7 +256,7 @@ function LatestPipeline({ scans, findings }: { scans: Scan[] | undefined; findin
         }
       />
       <div className="p-4">
-        <ScanPipeline stages={stages} />
+        <StageTrack stages={stages} label="Pipeline" />
       </div>
     </Card>
   );
