@@ -95,6 +95,14 @@ def _v6_asset_details(conn) -> None:
         _add_columns(conn, "assets", [("owner", "VARCHAR(120)"), ("os", "VARCHAR(120)")])
 
 
+def _v7_report_schedules(conn) -> None:
+    """report_schedules is a new table, which create_all() makes; this step
+    only records the version (and covers a database made without it)."""
+    if "report_schedules" not in set(inspect(conn).get_table_names()):
+        from .models import ReportSchedule
+        ReportSchedule.__table__.create(conn)
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -102,6 +110,7 @@ MIGRATIONS = [
     (4, "scan job progress and completeness warnings", _v4_job_progress),
     (5, "operator edits to proposed remediation plans", _v5_remediation_edits),
     (6, "asset owner and operating system", _v6_asset_details),
+    (7, "scheduled reports", _v7_report_schedules),
 ]
 LATEST = MIGRATIONS[-1][0]
 

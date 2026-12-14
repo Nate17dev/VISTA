@@ -6,6 +6,8 @@ import type {
   Asset,
   AssetImportFormat,
   AssetImportResult,
+  ReportSchedule,
+  ReportScheduleInput,
   ChatReply,
   DatabaseInfo,
   Diagnostics,
@@ -131,6 +133,7 @@ export const paths = {
   remediations: '/api/remediations',
   remediation: (id: string) => `/api/remediations/${id}`,
   aiConfig: '/api/ai/config',
+  reportSchedules: '/api/reports/schedules',
   activity: (limit = 200, kind?: EventKind) => `/api/activity?limit=${limit}${kind ? `&kind=${kind}` : ''}`,
   pdfAnalyses: (q = '') => `/api/pdf/analyses?per_page=100${q ? `&q=${encodeURIComponent(q)}` : ''}`,
   pdfAnalysis: (id: string) => `/api/pdf/analyses/${id}`,
@@ -240,6 +243,12 @@ export const api = {
   // reports
   generateReport: (scanId: string, format: ReportFormat = 'pdf', options?: ReportOptions) =>
     request<{ report: string; format: ReportFormat; download: string; options: ReportOptions }>('POST', `/api/scans/${scanId}/report?format=${format}`, options),
+  reportSchedules: () => request<{ schedules: ReportSchedule[]; scheduler: { running: boolean; last_pass: string | null; last_error: string | null } }>('GET', paths.reportSchedules),
+  createReportSchedule: (input: ReportScheduleInput) => request<ReportSchedule>('POST', paths.reportSchedules, input),
+  updateReportSchedule: (id: string, input: Partial<ReportScheduleInput> & { enabled?: boolean; actor?: string }) =>
+    request<ReportSchedule>('PUT', `${paths.reportSchedules}/${id}`, input),
+  deleteReportSchedule: (id: string, actor?: string) => request<{ ok: true }>('DELETE', `${paths.reportSchedules}/${id}`, { actor }),
+  runReportSchedule: (id: string, actor?: string) => request<ReportSchedule>('POST', `${paths.reportSchedules}/${id}/run`, { actor }),
   saveReport: async (scanId: string, format: ReportFormat = 'pdf'): Promise<SaveResult> => {
     const b = bridge();
     if (!b || mode !== 'live') throw new ApiError(503, 'Saving reports needs the VISTA backend');

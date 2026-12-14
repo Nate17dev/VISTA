@@ -12,13 +12,10 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 
 from .. import audit
 from ..models import db, Scan
-from ..reporting import builder, formats, options as report_options
-from ..reporting.pdf_report import build_pdf_report
+from ..reporting import options as report_options
+from ..reporting.generate import FORMATS, choices as option_choices, render
 
 bp = Blueprint("reports", __name__, url_prefix="/api/scans")
-
-FORMATS = {"pdf": "application/pdf", "json": "application/json", "csv": "text/csv", "html": "text/html",
-           "sarif": "application/sarif+json"}
 
 
 def _format():
@@ -44,18 +41,9 @@ def generate_report(scan_id):
         opts = report_options.parse({**request.args.to_dict(), **(request.get_json(silent=True) or {})})
     except report_options.OptionError as err:
         return jsonify({"error": str(err)}), 400
-    data = report_options.apply(builder.build(scan), opts)
-    output = _path(scan_id, fmt)
-    if fmt == "pdf":
-        build_pdf_report(data, output)
-    else:
-        render = {"json": builder.to_json, "csv": builder.to_csv, "html": formats.to_html, "sarif": formats.to_sarif}[fmt]
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(render(data), encoding="utf-8", newline="")
+    output = render(scan, fmt, opts, _path(scan_id, fmt))
     # The local audit log keeps the real target, plus any non-default choices after " · ".
-    choices = ([opts.audience] if opts.audience != "technical" else []) + (["redacted"] if opts.redact else []) \
-        + ([f"{len(opts.sections)} of {len(report_options.SECTIONS)} sections"]
-           if opts.sections != report_options.parse({"audience": opts.audience}).sections else [])
+    choices = option_choices(opts)
     audit.record("report", "generated", f"{fmt.upper()} report generated for {scan.requested_target or scan.target}"
                  + (f" · {', '.join(choices)}" if choices else ""), ref_type="scan", ref_id=scan.id, commit=True)
     # The filename only - the absolute path on this machine is nobody's business.

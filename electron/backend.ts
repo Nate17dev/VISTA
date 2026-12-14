@@ -164,14 +164,21 @@ const FINDINGS_QUERY: QuerySpec = {
  * match. Anything else never leaves the main process.
  */
 const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
-  ['GET', re(`/api/assets(/${ID})?`)],
+  ['GET', re(`/api/assets(/(?!import$)${ID})?`)], // "import" is a POST-only route, never an asset id
   ['POST', re('/api/assets')],
-  ['PUT', re(`/api/assets/${ID}/authorization`)],
+  ['PUT', re(`/api/assets/${ID}/(authorization|details)`)],
+  ['POST', re('/api/assets/import')],
   ['GET', re(`/api/scans(/${ID}(/findings)?)?`)],
   ['POST', re('/api/scans')],
   ['DELETE', re(`/api/scans/${ID}`)],
   ['DELETE', re(`/api/scans/jobs/${ID}`)],
-  ['POST', re(`/api/scans/${ID}/report`), { format: /^(pdf|json|csv)$/ }],
+  ['POST', re(`/api/scans/${ID}/report`), { format: /^(pdf|json|csv|html|sarif)$/ }],
+  // scheduled reports (files are written by the backend into its reports folder)
+  ['GET', re('/api/reports/schedules')],
+  ['POST', re('/api/reports/schedules')],
+  ['PUT', re(`/api/reports/schedules/${ID}`)],
+  ['DELETE', re(`/api/reports/schedules/${ID}`)],
+  ['POST', re(`/api/reports/schedules/${ID}/run`)],
   ['GET', re('/api/findings'), FINDINGS_QUERY],
   ['GET', re(`/api/findings/${ID}`)],
   ['POST', re(`/api/findings/${ID}/verify`)],
@@ -258,6 +265,10 @@ export interface ApiResult {
 }
 
 const MAX_BODY_BYTES = 16_384;
+/** Asset import carries a whole CSV or nmap XML file (the backend accepts up to 2 MB of it). */
+const IMPORT_BODY_BYTES = 2_600_000;
+export const maxBodyFor = (method: ApiMethod, apiPath: string): number =>
+  method === 'POST' && apiPath === '/api/assets/import' ? IMPORT_BODY_BYTES : MAX_BODY_BYTES;
 const REQUEST_TIMEOUT_MS = 15_000;
 /** AI generation waits on the provider: the backend allows up to 120s plus one retry. */
 const AI_TIMEOUT_MS = 150_000;
@@ -403,7 +414,7 @@ export async function callBackend(method: ApiMethod, apiPath: string, body?: unk
     return { ok: false, status: 503, data: null, error: status.detail ?? 'Backend is not running' };
   }
   const payload = body === undefined ? undefined : JSON.stringify(body);
-  if (payload && payload.length > MAX_BODY_BYTES) {
+  if (payload && Buffer.byteLength(payload, 'utf-8') > maxBodyFor(method, apiPath)) {
     return { ok: false, status: 413, data: null, error: 'Request body too large' };
   }
   try {

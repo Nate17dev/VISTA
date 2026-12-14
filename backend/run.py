@@ -45,6 +45,9 @@ def main():
     # tools that disappear or appear. Self-tests stay operator-initiated.
     from app.ops import service as vaoc
     vaoc.start_monitor(app)
+    # Scheduled reports: checks once a minute; it only renders finished scans.
+    from app.reporting import schedules as report_schedules
+    report_schedules.start(app)
 
     print(f"VISTA backend starting on http://{Config.HOST}:{port}", flush=True)
     print(f"VISTA_READY port={port}", flush=True)  # the desktop shell waits for this line

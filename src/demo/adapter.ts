@@ -168,6 +168,8 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
     if (route === '/api/pdf/analyses') return { items: [], total: 0, page: 1, per_page: 100 };
     if (/^\/api\/pdf\/analyses\/[^/]+$/.test(route)) return notFound();
     if (route === '/api/recon/ranges') return MOCK_RECON_RANGES;
+    // The demo workspace has no schedules (it writes no files).
+    if (route === '/api/reports/schedules') return { schedules: [], scheduler: { running: false, last_pass: null, last_error: null } };
     if ((m = /^\/api\/recon\/ranges\/([^/]+)$/.exec(route))) return MOCK_RECON_VIEWS[m[1]] ?? notFound();
     if ((m = /^\/api\/recon\/ranges\/([^/]+)\/sweeps$/.exec(route))) return MOCK_RECON_SWEEPS[m[1]] ?? notFound();
   }

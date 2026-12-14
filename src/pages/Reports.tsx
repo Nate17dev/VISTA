@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DemoNote } from '@/components/DemoNote';
 import { SeverityDonut } from '@/components/SeverityDonut';
-import { isFinishedScan, useActivity, useRemediations, useScanFindings, useScans } from '@/app/data';
+import { isFinishedScan, useActivity, useRemediations, useReportSchedules, useScanFindings, useScans } from '@/app/data';
+import { ScheduleDialog, SchedulesPanel } from './reports/Schedules';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { cn, formatDateTime, SCANNER_LABEL, SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL, severityCounts, timeAgo, tint } from '@/lib/format';
@@ -21,7 +22,6 @@ import { Button, EmptyState, HeaderChip, PageHeader, SkeletonRows, Toggle, useTo
  * ──────────────────────────────────────────────────────────────────── */
 
 type ReportState = 'idle' | 'generating' | 'ready' | 'saving';
-const NOT_YET = 'Not available yet: the VISTA backend does not offer this option';
 
 export const SECTION_LABEL: Record<ReportSection, string> = {
   scanners: 'Scanners & configuration',
@@ -111,6 +111,9 @@ export function ReportsPage(): JSX.Element {
   const remediations = useRemediations().data;
   const history = useMemo(() => historyOf(activity.data ?? []), [activity.data]);
   const actions = useReportActions(scan);
+  const schedules = useReportSchedules().data?.schedules ?? [];
+  const weekly = schedules.filter((s) => s.enabled && s.cadence === 'weekly').length;
+  const [scheduling, setScheduling] = useState(false);
   const set = (patch: Record<string, string | null>): void => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
@@ -127,7 +130,7 @@ export function ReportsPage(): JSX.Element {
         description="Every section shows which scan, finding or analysis it was built from · AI text is always labelled"
         actions={
           <>
-            <Button disabled title={`Scheduled reports · ${NOT_YET}`}>
+            <Button disabled={!actions.live} title={actions.live ? 'Write this report automatically, daily or weekly' : 'Scheduling needs the VISTA backend'} onClick={() => setScheduling(true)}>
               Schedule
             </Button>
             <Button variant="primary" disabled={!scan || !actions.live} onClick={() => void actions.generate('pdf')}>
@@ -163,8 +166,8 @@ export function ReportsPage(): JSX.Element {
         }
         aside={
           <>
-            <HeaderChip title={`Weekly reports · ${NOT_YET}`}>
-              <span className="opacity-50">Weekly</span>
+            <HeaderChip active={weekly > 0} onClick={actions.live ? () => setScheduling(true) : undefined} title={weekly ? `${weekly} weekly schedule${weekly === 1 ? '' : 's'} active` : 'Schedule a weekly report'}>
+              Weekly{weekly ? ` ${weekly}` : ''}
             </HeaderChip>
             <HeaderChip active>On demand</HeaderChip>
           </>
@@ -180,9 +183,12 @@ export function ReportsPage(): JSX.Element {
         <div className="card">
           <EmptyState title="Awaiting scan" body="A report is built from a finished scan: its findings, AI analyses, remediation and audit trail." />
         </div>
+        <SchedulesPanel live={actions.live} onNew={() => setScheduling(true)} />
+        <ScheduleDialog open={scheduling} onClose={() => setScheduling(false)} options={actions.options} assetId={null} />
       </>
     );
 
+  const scheduleDialog = <ScheduleDialog open={scheduling} onClose={() => setScheduling(false)} options={actions.options} assetId={scan?.asset_id ?? null} />;
   const own = findings.data ?? [];
   const ids = new Set(own.map((f) => f.id));
   const plans = (remediations ?? []).filter((r) => ids.has(r.finding_id) && r.status !== 'rejected');
@@ -194,6 +200,8 @@ export function ReportsPage(): JSX.Element {
       ) : (
         <FlatView scan={scan} findings={own} plans={plans} history={history} actions={actions} onDeck={() => set({ view: null })} onScan={(id) => set({ scan: id })} />
       )}
+      <SchedulesPanel live={actions.live} onNew={() => setScheduling(true)} />
+      {scheduleDialog}
     </>
   );
 }
@@ -564,7 +572,7 @@ function HistoryTable({ history, scans, actions, onOpen }: { history: HistoryRow
                     Open
                   </button>
                   <button
-                    disabled={!known || !actions.live || !['pdf', 'json', 'csv'].includes(fmt)}
+                    disabled={!known || !actions.live || !['pdf', 'json', 'csv', 'html', 'sarif'].includes(fmt)}
                     onClick={() => h.scanId && void actions.save(fmt, h.scanId)}
                     className="rounded-[3px] border border-line-strong px-[6px] text-[9.5px] leading-[16px] text-ink-muted hover:text-ink disabled:opacity-40"
                   >

@@ -8,7 +8,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isAllowedCall, timeoutFor } from '../electron/backend';
+import { isAllowedCall, maxBodyFor, timeoutFor } from '../electron/backend';
 import { sanitizePrefs } from '../electron/store';
 
 describe('backend IPC allowlist', () => {
@@ -95,6 +95,16 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000/sweeps'],
     ['GET', '/api/recon/sweeps/3f2b8c1e-0000-4000-8000-000000000000'],
     ['POST', '/api/recon/sweeps/3f2b8c1e-0000-4000-8000-000000000000/cancel'],
+    // reports in every format, scheduled reports, asset details and import
+    ['POST', '/api/scans/abc/report?format=html'],
+    ['POST', '/api/scans/abc/report?format=sarif'],
+    ['GET', '/api/reports/schedules'],
+    ['POST', '/api/reports/schedules'],
+    ['PUT', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['DELETE', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['POST', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000/run'],
+    ['PUT', '/api/assets/3f2b8c1e-0000-4000-8000-000000000000/details'],
+    ['POST', '/api/assets/import'],
   ];
   for (const [method, path] of allowed) {
     test(`allows ${method} ${path}`, () => assert.ok(isAllowedCall(method, path)));
@@ -130,6 +140,12 @@ describe('backend IPC allowlist', () => {
     ['GET', '/api/findings?constructor=x'], // prototype keys are not parameters
     ['GET', '/api/findings?__proto__=x'],
     ['POST', '/api/scans/abc/report?format=exe'],
+    ['GET', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000/download'], // binary, not through the proxy
+    ['DELETE', '/api/reports/schedules'],
+    ['POST', '/api/reports/schedules/../../scans'],
+    ['PUT', '/api/assets/import'],
+    ['GET', '/api/assets/import'],
+    ['PUT', '/api/assets/3f2b8c1e-0000-4000-8000-000000000000/owner'],
     ['GET', '/api/scans/abc/report/download?format=pdf'], // binary, main-process only
     ['GET', '/api/remediations/abc/export?format=md'], // main-process only
     ['GET', '/api/scanners/openvas'],
@@ -212,5 +228,14 @@ describe('preference sanitizer', () => {
   test('tolerates garbage input', () => {
     assert.deepEqual(sanitizePrefs(null), {});
     assert.deepEqual(sanitizePrefs('theme=dark'), {});
+  });
+});
+
+describe('request body cap', () => {
+  test('only asset import may carry a whole file', () => {
+    assert.equal(maxBodyFor('POST', '/api/assets/import'), 2_600_000);
+    assert.equal(maxBodyFor('PUT', '/api/assets/import'), 16_384);
+    assert.equal(maxBodyFor('POST', '/api/assets'), 16_384);
+    assert.equal(maxBodyFor('PUT', '/api/ai/config'), 16_384);
   });
 });

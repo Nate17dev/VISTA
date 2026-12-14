@@ -665,3 +665,40 @@ export interface RepairResult {
   changes: string[];
   problems: string[];
 }
+
+export type ScheduleCadence = 'daily' | 'weekly';
+
+export interface ReportSchedule {
+  id: string;
+  name: string;
+  /** null: the newest finished scan of any asset */
+  asset_id: string | null;
+  asset: { host: string; name: string } | null;
+  format: ReportFormat;
+  options: ReportOptions;
+  cadence: ScheduleCadence;
+  /** 0 = Monday; null for daily */
+  weekday: number | null;
+  /** this machine's local time, 0-23 */
+  hour: number;
+  enabled: boolean;
+  created_by: string | null;
+  created_at: string | null;
+  last_run_at: string | null;
+  last_status: 'generated' | 'skipped' | 'failed' | null;
+  last_detail: string | null;
+  last_report: string | null;
+  last_scan_id: string | null;
+  next_run_at: string | null;
+}
+
+export interface ReportScheduleInput {
+  name: string;
+  asset_id: string | null;
+  format: ReportFormat;
+  options: ReportOptions;
+  cadence: ScheduleCadence;
+  weekday: number | null;
+  hour: number;
+  actor?: string;
+}

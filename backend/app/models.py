@@ -651,3 +651,43 @@ class IntelUpdate(db.Model):
             "version": self.version, "detail": json.loads(self.detail) if self.detail else None,
             "actor": self.actor, "started_at": _iso(self.started_at), "finished_at": _iso(self.finished_at),
         }
+
+
+class ReportSchedule(db.Model):
+    """A report VISTA writes on a schedule: the newest finished scan of an
+    asset (or of the whole workspace) rendered with saved report options,
+    daily or weekly at an hour of this machine's local time. It only reads
+    scan results; it never starts a scan."""
+
+    __tablename__ = "report_schedules"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    name = db.Column(db.String(120), nullable=False)
+    asset_id = db.Column(db.String(36), db.ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)  # None = any asset
+    format = db.Column(db.String(10), nullable=False, default="pdf")
+    options = db.Column(db.Text, default="{}")                  # JSON: audience, redact, sections
+    cadence = db.Column(db.String(10), nullable=False, default="weekly")   # daily / weekly
+    weekday = db.Column(db.Integer, nullable=True)              # 0 = Monday, for weekly
+    hour = db.Column(db.Integer, nullable=False, default=8)     # local time, 0-23
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
+    created_by = db.Column(db.String(120), nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    last_run_at = db.Column(db.DateTime, nullable=True)
+    last_status = db.Column(db.String(20), nullable=True)      # generated / skipped / failed
+    last_detail = db.Column(db.String(500), nullable=True)
+    last_report = db.Column(db.String(255), nullable=True)     # file name in the scheduled reports folder
+    last_scan_id = db.Column(db.String(36), nullable=True)
+
+    asset = db.relationship("Asset")
+
+    def to_dict(self, next_run=None):
+        return {
+            "id": self.id, "name": self.name, "asset_id": self.asset_id,
+            "asset": {"host": self.asset.host, "name": self.asset.name} if self.asset else None,
+            "format": self.format, "options": json.loads(self.options or "{}"),
+            "cadence": self.cadence, "weekday": self.weekday, "hour": self.hour, "enabled": self.enabled,
+            "created_by": self.created_by, "created_at": _iso(self.created_at),
+            "last_run_at": _iso(self.last_run_at), "last_status": self.last_status, "last_detail": self.last_detail,
+            "last_report": self.last_report, "last_scan_id": self.last_scan_id,
+            "next_run_at": next_run,
+        }
