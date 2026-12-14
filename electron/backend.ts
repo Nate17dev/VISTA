@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { spawn, spawnSync, ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 
 /**
@@ -274,6 +275,129 @@ export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
   return REQUEST_TIMEOUT_MS;
 };
 
+/* ── the HTTP client for the local backend ───────────────────────────
+ * While a scanner sweeps 127.0.0.1 (nmap on a lab target), Windows'
+ * loopback stack now and then drops a new connection's handshake, to any
+ * local port. A dropped handshake used to sit for 10 s or more and the
+ * call failed, so the app showed the backend as unreachable mid-scan.
+ * Here the handshake alone gets CONNECT_TIMEOUT_MS; if it has not
+ * completed by then it is abandoned and retried on a fresh connection.
+ * That is safe for every method: nothing was sent. Once connected, a
+ * failure is never retried, so a POST is never delivered twice.
+ * ──────────────────────────────────────────────────────────────────── */
+
+export const CONNECT_TIMEOUT_MS = 1_500;
+export const CONNECT_ATTEMPTS = 5;
+
+export interface RawResponse {
+  status: number;
+  contentType: string;
+  body: Buffer;
+}
+
+export class LocalRequestError extends Error {
+  constructor(
+    readonly code: string,
+    /** True when the connection never completed, so nothing reached the server. */
+    readonly beforeConnect: boolean,
+  ) {
+    super(code);
+  }
+}
+
+/** Only failures before the connection completed may be retried. */
+export const retryable = (err: unknown): boolean => err instanceof LocalRequestError && err.beforeConnect;
+
+function requestOnce(
+  targetPort: number,
+  method: string,
+  apiPath: string,
+  headers: Record<string, string>,
+  body: Buffer | undefined,
+  timeoutMs: number,
+  connectTimeoutMs: number,
+): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    let connected = false;
+    let settled = false;
+    const finish = (fn: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(connectTimer);
+      clearTimeout(totalTimer);
+      fn();
+    };
+    const fail = (code: string): void => finish(() => reject(new LocalRequestError(code, !connected)));
+
+    // agent: false - a fresh connection per call, so a stale kept-alive socket is never reused
+    const req = http.request({ host: '127.0.0.1', port: targetPort, path: apiPath, method, headers, agent: false });
+    const connectTimer = setTimeout(() => {
+      if (!connected) {
+        fail('CONNECT_TIMEOUT');
+        req.destroy();
+      }
+    }, connectTimeoutMs);
+    const totalTimer = setTimeout(() => {
+      fail('TIMEOUT');
+      req.destroy();
+    }, timeoutMs);
+
+    req.on('socket', (socket) => {
+      const done = (): void => {
+        connected = true;
+        clearTimeout(connectTimer);
+      };
+      if (socket.connecting) socket.once('connect', done);
+      else done();
+    });
+    req.on('error', (err) => fail((err as NodeJS.ErrnoException).code ?? 'ERROR'));
+    req.on('response', (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('error', () => fail('ECONNRESET'));
+      res.on('close', () => {
+        if (!res.complete) fail('ECONNRESET');
+      });
+      res.on('end', () =>
+        finish(() => resolve({ status: res.statusCode ?? 0, contentType: String(res.headers['content-type'] ?? ''), body: Buffer.concat(chunks) })),
+      );
+    });
+    req.end(body);
+  });
+}
+
+/** One call to a server on 127.0.0.1, retrying only handshakes that never completed. */
+export async function requestLocal(
+  targetPort: number,
+  method: string,
+  apiPath: string,
+  opts: { headers?: Record<string, string>; body?: string; timeoutMs: number; connectTimeoutMs?: number },
+): Promise<RawResponse> {
+  const body = opts.body === undefined ? undefined : Buffer.from(opts.body, 'utf-8');
+  const headers = { ...opts.headers, ...(body ? { 'Content-Length': String(body.length) } : {}) };
+  const started = Date.now();
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      // the overall budget covers every attempt, not each one
+      const left = Math.max(1, opts.timeoutMs - (Date.now() - started));
+      return await requestOnce(targetPort, method, apiPath, headers, body, left, opts.connectTimeoutMs ?? CONNECT_TIMEOUT_MS);
+    } catch (err) {
+      if (!retryable(err) || attempt >= CONNECT_ATTEMPTS || Date.now() - started >= opts.timeoutMs) throw err;
+      // refused: the backend prints READY just before it binds, so give it a moment
+      if ((err as LocalRequestError).code === 'ECONNREFUSED') await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
+
+const parseJson = (res: RawResponse): unknown => {
+  if (!res.contentType.includes('application/json')) return null;
+  try {
+    return JSON.parse(res.body.toString('utf-8'));
+  } catch {
+    return null;
+  }
+};
+
 export async function callBackend(method: ApiMethod, apiPath: string, body?: unknown): Promise<ApiResult> {
   if (status.state !== 'ready' || !port) {
     return { ok: false, status: 503, data: null, error: status.detail ?? 'Backend is not running' };
@@ -282,28 +406,19 @@ export async function callBackend(method: ApiMethod, apiPath: string, body?: unk
   if (payload && payload.length > MAX_BODY_BYTES) {
     return { ok: false, status: 413, data: null, error: 'Request body too large' };
   }
-
-  // The backend prints READY just before it binds, so allow a short retry.
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}${apiPath}`, {
-        method,
-        body: payload,
-        headers: { Authorization: `Bearer ${token}`, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
-        signal: AbortSignal.timeout(timeoutFor(method, apiPath)),
-      });
-      const data: unknown = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
-      const error = res.ok ? null : ((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
-      return { ok: res.ok, status: res.status, data, error };
-    } catch (err) {
-      const refused = (err as { cause?: { code?: string } }).cause?.code === 'ECONNREFUSED';
-      if (refused && attempt < 4) {
-        await new Promise((r) => setTimeout(r, 250));
-        continue;
-      }
-      const timedOut = (err as Error).name === 'TimeoutError';
-      return { ok: false, status: 0, data: null, error: timedOut ? 'Backend request timed out' : 'Backend unreachable' };
-    }
+  try {
+    const res = await requestLocal(port, method, apiPath, {
+      body: payload,
+      headers: { Authorization: `Bearer ${token}`, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+      timeoutMs: timeoutFor(method, apiPath),
+    });
+    const data = parseJson(res);
+    const ok = res.status >= 200 && res.status < 300;
+    const error = ok ? null : ((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+    return { ok, status: res.status, data, error };
+  } catch (err) {
+    const code = err instanceof LocalRequestError ? err.code : 'ERROR';
+    return { ok: false, status: 0, data: null, error: code === 'TIMEOUT' ? 'Backend request timed out' : `Backend unreachable (${code})` };
   }
 }
 
@@ -315,11 +430,8 @@ const isId = (value: unknown): value is string => typeof value === 'string' && n
 
 async function fetchBinary(apiPath: string): Promise<Buffer | null> {
   if (status.state !== 'ready' || !port) return null;
-  const res = await fetch(`http://127.0.0.1:${port}${apiPath}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+  const res = await requestLocal(port, 'GET', apiPath, { headers: { Authorization: `Bearer ${token}` }, timeoutMs: REQUEST_TIMEOUT_MS });
+  return res.status >= 200 && res.status < 300 ? res.body : null;
 }
 
 /** A generated report's bytes (binary, so not through callBackend). */

@@ -311,14 +311,15 @@ await step('scans: live progress until the scan finishes', async () => {
     const res = await api('GET', `/api/scans/${scanId}`);
     // A failed poll is recorded and polled again; the scan itself must still finish below.
     if (!res.ok || !res.data) {
-      results.pollErrors = [...(results.pollErrors ?? []), { status: res.status, error: res.error }];
-      log(`poll failed (${res.status}): ${res.error}`);
+      const at = new Date().toISOString();
+      results.pollErrors = [...(results.pollErrors ?? []), { at, status: res.status, error: res.error }];
+      log(`poll failed at ${at} (${res.status}): ${res.error}`);
       return null;
     }
     const s = res.data;
     return ['pending', 'running'].includes(s.status) ? null : s;
   }, SCAN_TIMEOUT_MS, 5000);
-  results.scan = { status: final.status, findings: final.finding_count, score: final.core_score, jobs: final.jobs.map((j) => ({ scanner: j.scanner, status: j.status, findings: j.findings_count, error: j.error })) };
+  results.scan = { status: final.status, findings: final.finding_count, score: final.core_score, jobs: final.jobs.map((j) => ({ scanner: j.scanner, status: j.status, findings: j.findings_count, error: j.error, started: j.started_at, finished: j.finished_at })) };
   log(`scan ${final.status}: ${final.finding_count} findings; ${final.jobs.map((j) => `${j.scanner}=${j.status}`).join(' ')}`);
   await page.waitForTimeout(3500);
   await shot('scan-detail');
