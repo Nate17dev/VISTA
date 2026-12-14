@@ -47,7 +47,7 @@ export function TopBar({
       </IconButton>
 
       <Notifications />
-      <div ref={slotRef} className="flex items-center gap-3" />
+      <div ref={slotRef} className="topbar-actions flex min-w-0 items-center gap-3" />
     </header>
   );
 }

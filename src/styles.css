@@ -399,6 +399,11 @@ html[data-motion='reduced'] .gx-twinkle, html[data-motion='reduced'] .gx-orbit {
 :root[data-theme='light'] svg [filter*='soft'] { opacity: 0.55; }
 :root[data-theme='light'] .animate-flow { animation-duration: 2s; }
 :root[data-theme='light'] .gx-twinkle { fill: rgb(var(--c-viz)); }
+/* Phone widths: top-bar action buttons collapse to their icon (the text stays as their accessible name). */
+@media (max-width: 640px) {
+  .topbar-actions { gap: 6px; }
+  .topbar-actions button { font-size: 0; gap: 0; padding-left: 10px; padding-right: 10px; }
+}
 html[data-motion='reduced'] .svg-draw { stroke-dasharray: none; }
 
 html[data-motion='reduced'] *,

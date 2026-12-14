@@ -308,7 +308,14 @@ await step('scans: live progress until the scan finishes', async () => {
   await shot('dashboard-live-pipeline');
   await go(`#/scans/${scanId}`);
   const final = await waitFor(async () => {
-    const s = (await api('GET', `/api/scans/${scanId}`)).data;
+    const res = await api('GET', `/api/scans/${scanId}`);
+    // A failed poll is recorded and polled again; the scan itself must still finish below.
+    if (!res.ok || !res.data) {
+      results.pollErrors = [...(results.pollErrors ?? []), { status: res.status, error: res.error }];
+      log(`poll failed (${res.status}): ${res.error}`);
+      return null;
+    }
+    const s = res.data;
     return ['pending', 'running'].includes(s.status) ? null : s;
   }, SCAN_TIMEOUT_MS, 5000);
   results.scan = { status: final.status, findings: final.finding_count, score: final.core_score, jobs: final.jobs.map((j) => ({ scanner: j.scanner, status: j.status, findings: j.findings_count, error: j.error })) };
@@ -652,5 +659,5 @@ fs.rmSync(HOME, { recursive: true, force: true });
 
 const failed = results.steps.filter((s) => !s.ok);
 fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(results, null, 2));
-log(`${results.steps.length - failed.length}/${results.steps.length} steps passed · ${results.consoleErrors.length} console errors · ${results.pageErrors.length} page errors · ${results.a11y.length} pages with unnamed controls · ${results.overflow.length} overflow`);
+log(`${results.steps.length - failed.length}/${results.steps.length} steps passed · ${results.consoleErrors.length} console errors · ${results.pageErrors.length} page errors · ${results.a11y.length} pages with unnamed controls · ${results.overflow.length} overflow · ${(results.pollErrors ?? []).length} failed scan polls`);
 process.exit(failed.length || results.pageErrors.length ? 1 : 0);

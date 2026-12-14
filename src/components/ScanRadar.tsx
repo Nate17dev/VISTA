@@ -91,9 +91,9 @@ export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findi
           {totalFindings} found
         </text>
       </svg>
-      <ul className="min-w-0 flex-1 space-y-1.5">
+      <ul className="min-w-[180px] flex-1 space-y-1.5">
         {rings.map((ring) => (
-          <li key={ring.scanner} className="flex items-center gap-2 text-xs">
+          <li key={ring.scanner} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
             <span
               className={cn(
                 'h-2 w-2 shrink-0 rounded-full',
@@ -105,7 +105,7 @@ export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findi
               )}
               aria-hidden
             />
-            <span className="w-16 text-ink-muted">{SCANNER_LABEL[ring.scanner] ?? ring.scanner}</span>
+            <span className="w-16 shrink-0 text-ink-muted">{SCANNER_LABEL[ring.scanner] ?? ring.scanner}</span>
             <span className="font-mono text-2xs text-ink-faint tabular">
               {ring.state === 'unavailable' ? 'unavailable' : ring.state === 'waiting' ? 'not run' : ring.state === 'done' ? '100%' : ring.percent !== null ? `${ring.percent}%` : 'running'}
             </span>
