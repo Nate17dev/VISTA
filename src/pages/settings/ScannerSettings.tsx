@@ -18,13 +18,26 @@ interface PathField {
   scanner: ScannerName;
 }
 
+/** Example paths shown as placeholders, for the operating system VISTA runs on. */
+const OS: 'win' | 'mac' | 'linux' =
+  typeof navigator === 'undefined' || /Windows/i.test(navigator.userAgent) ? 'win' : /Mac OS X|Macintosh/i.test(navigator.userAgent) ? 'mac' : 'linux';
+
+const EXAMPLE: Record<string, Record<typeof OS, string>> = {
+  nmap: { win: 'C:\Program Files (x86)\Nmap\nmap.exe', mac: '/opt/homebrew/bin/nmap', linux: '/usr/bin/nmap' },
+  nuclei: { win: 'C:\Tools\nuclei.exe', mac: '/opt/homebrew/bin/nuclei', linux: '/usr/local/bin/nuclei' },
+  nikto: { win: 'C:\Tools\nikto  (the folder, or program\nikto.pl)', mac: '/opt/homebrew/bin/nikto  (or a nikto folder)', linux: '/usr/bin/nikto  (or a nikto folder)' },
+  perl: { win: 'C:\Strawberry\perl\bin\perl.exe', mac: '/usr/bin/perl', linux: '/usr/bin/perl' },
+  zap: { win: 'C:\Program Files\ZAP\Zed Attack Proxy\zap-2.17.0.jar', mac: '/Applications/ZAP.app/Contents/Java/zap-2.17.0.jar', linux: '/usr/share/zaproxy/zap-2.17.0.jar' },
+  java: { win: 'C:\Program Files\Eclipse Adoptium\jdk-21\bin\java.exe', mac: '/usr/bin/java', linux: '/usr/bin/java' },
+};
+
 const PATHS: PathField[] = [
-  { section: 'nmap', key: 'path', label: 'nmap', placeholder: 'C:\\Program Files (x86)\\Nmap\\nmap.exe', scanner: 'nmap' },
-  { section: 'nuclei', key: 'path', label: 'Nuclei', placeholder: 'C:\\Tools\\nuclei.exe', scanner: 'nuclei' },
-  { section: 'nikto', key: 'script_path', label: 'Nikto script', placeholder: 'C:\\Tools\\nikto\\program\\nikto.pl', scanner: 'nikto' },
-  { section: 'nikto', key: 'perl_path', label: 'Perl (for Nikto)', placeholder: 'C:\\Strawberry\\perl\\bin\\perl.exe', scanner: 'nikto' },
-  { section: 'zap', key: 'path', label: 'OWASP ZAP jar', placeholder: 'C:\\Program Files\\ZAP\\Zed Attack Proxy\\zap-2.17.0.jar', scanner: 'zap' },
-  { section: 'zap', key: 'java_path', label: 'Java 17+ (for ZAP)', placeholder: 'C:\\Program Files\\Eclipse Adoptium\\jdk-21\\bin\\java.exe', scanner: 'zap' },
+  { section: 'nmap', key: 'path', label: 'nmap', placeholder: EXAMPLE.nmap![OS], scanner: 'nmap' },
+  { section: 'nuclei', key: 'path', label: 'Nuclei', placeholder: EXAMPLE.nuclei![OS], scanner: 'nuclei' },
+  { section: 'nikto', key: 'script_path', label: 'Nikto', placeholder: EXAMPLE.nikto![OS], scanner: 'nikto' },
+  { section: 'nikto', key: 'perl_path', label: 'Perl (for Nikto)', placeholder: EXAMPLE.perl![OS], scanner: 'nikto' },
+  { section: 'zap', key: 'path', label: 'OWASP ZAP jar', placeholder: EXAMPLE.zap![OS], scanner: 'zap' },
+  { section: 'zap', key: 'java_path', label: 'Java 17+ (for ZAP)', placeholder: EXAMPLE.java![OS], scanner: 'zap' },
 ];
 
 const valueOf = (s: ScannerSettings, f: PathField): string => ((s[f.section] as Record<string, unknown>)[f.key] as string | null) ?? '';

@@ -252,3 +252,65 @@ def test_template_update_watchdog_does_not_clobber_a_finished_update(monkeypatch
     assert _wait_for(lambda: registry.template_update_state()["state"] == "succeeded")
     # give the (long-sleeping) watchdog no chance to run again in this test's lifetime
     assert registry.template_update_state()["state"] == "succeeded"
+
+
+# ── Nikto discovery on every platform ────────────────────────────────
+def _checkout(root, with_script=True):
+    (root / "program").mkdir(parents=True)
+    if with_script:
+        (root / "program" / "nikto.pl").write_text("")
+    return root
+
+
+def test_nikto_folder_resolves_to_its_script(tmp_path):
+    root = _checkout(tmp_path / "nikto-2.5.0")
+    script = str(root / "program" / "nikto.pl")
+    assert registry.nikto_script_in(str(root)) == script                 # checkout root
+    assert registry.nikto_script_in(str(root / "program")) == script     # its program folder
+    assert registry.nikto_script_in(script) == script                    # the script itself
+    assert registry.nikto_script_in(str(tmp_path / "empty")) == str(tmp_path / "empty")  # not a folder: unchanged
+    assert registry.nikto_script_in(None) is None
+
+
+def test_nikto_found_in_a_common_folder_and_removed_script_reported(monkeypatch, cfg, tmp_path):
+    good = _checkout(tmp_path / "nikto")
+    gone = _checkout(tmp_path / "nikto-main", with_script=False)
+    monkeypatch.setattr(registry, "_nikto_roots", lambda: [str(good), str(gone)])
+    monkeypatch.setattr(registry.shutil, "which", lambda name: None)
+    monkeypatch.delenv("VISTA_NIKTO_PATH", raising=False)
+    cfg["nikto"]["script_path"] = None
+    found, missing = registry.nikto_candidates(cfg)
+    assert os.path.normpath(str(good / "program" / "nikto.pl")) in found
+    assert missing == [os.path.join(str(gone), "program")]
+
+
+def test_configured_nikto_folder_is_used(monkeypatch, cfg, tmp_path):
+    root = _checkout(tmp_path / "somewhere" / "nikto")
+    monkeypatch.setattr(registry, "_nikto_roots", lambda: [])
+    monkeypatch.setattr(registry.shutil, "which", lambda name: None)
+    cfg["nikto"]["script_path"] = str(root)
+    found, _ = registry.nikto_candidates(cfg)
+    assert found and found[0] == os.path.normpath(str(root / "program" / "nikto.pl"))
+
+
+def test_settings_accept_a_nikto_folder(monkeypatch, tmp_path):
+    root = _checkout(tmp_path / "nikto")
+    monkeypatch.setattr(registry, "probe", lambda args, timeout=30, cwd=None: (True, "Nikto 2.5.0 (LW 2.5)"))
+    stored = registry.validate_path("nikto", str(root), perl_path=r"C:\Strawberry\perl\bin\perl.exe")
+    assert stored == os.path.normpath(str(root / "program" / "nikto.pl"))
+
+
+def test_settings_reject_a_folder_without_nikto(tmp_path):
+    root = _checkout(tmp_path / "nikto", with_script=False)
+    with pytest.raises(scan_settings.SettingsError, match="antivirus may have removed it"):
+        registry.validate_path("nikto", str(root), perl_path="perl")
+
+
+def test_install_hint_names_this_platform():
+    hint = registry.NIKTO_INSTALL_HINT
+    assert "github.com/sullo/nikto" in hint
+    assert ("Strawberry Perl" in hint) if registry._WINDOWS else ("brew" in hint or "package manager" in hint)
+
+
+def test_install_hint_is_one_line():
+    assert "\n" not in registry.NIKTO_INSTALL_HINT

@@ -117,25 +117,64 @@ def nmap_candidates(cfg: dict) -> list[str]:
     return _existing([cfg["nmap"].get("path"), _env_path("VISTA_NMAP_PATH"), shutil.which("nmap"), *extra])
 
 
+def _perl_extra() -> list[str]:
+    """Where Perl is usually installed when it is not on PATH. A packaged app
+    started from Finder or a desktop launcher gets a minimal PATH, so the
+    common package-manager locations are listed explicitly."""
+    if _WINDOWS:
+        return [r"C:\Strawberry\perl\bin\perl.exe", r"C:\Program Files\Strawberry\perl\bin\perl.exe",
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Strawberry", "perl", "bin", "perl.exe"),
+                r"C:\Perl64\bin\perl.exe", r"C:\Perl\bin\perl.exe"]
+    return ["/usr/bin/perl", "/usr/local/bin/perl", "/opt/homebrew/bin/perl"]
+
+
 def perl_candidates(cfg: dict) -> tuple[list[str], list[str]]:
     """Returns (usable candidates, skipped Git-for-Windows perls)."""
-    extra = [r"C:\Strawberry\perl\bin\perl.exe", r"C:\Perl64\bin\perl.exe", r"C:\Perl\bin\perl.exe"] if _WINDOWS else ["/usr/bin/perl"]
-    found = _existing([cfg["nikto"].get("perl_path"), _env_path("VISTA_PERL_PATH"), *extra, shutil.which("perl")])
+    found = _existing([cfg["nikto"].get("perl_path"), _env_path("VISTA_PERL_PATH"), *_perl_extra(), shutil.which("perl")])
     configured = cfg["nikto"].get("perl_path")
     skipped = [p for p in found if _is_git_perl(p) and p != configured]
     return [p for p in found if p not in skipped], skipped
 
 
+def nikto_script_in(path: str | None) -> str | None:
+    """A configured Nikto path may be the script, a launcher, or the install
+    folder (the checkout root or its program/ folder)."""
+    if not path:
+        return None
+    path = os.path.normpath(os.path.expandvars(os.path.expanduser(str(path))))
+    if os.path.isdir(path):
+        for inner in (os.path.join(path, "program", "nikto.pl"), os.path.join(path, "nikto.pl")):
+            if os.path.isfile(inner):
+                return inner
+        return None
+    return path
+
+
+def _nikto_roots() -> list[str]:
+    """Folders a Nikto checkout or download usually lands in, per platform."""
+    home = str(_home())
+    if _WINDOWS:
+        local = os.environ.get("LOCALAPPDATA", "")
+        bases = [r"C:\Tools", os.path.join(home, "Tools"), home, os.path.join(home, "Downloads"),
+                 os.path.join(local, "Programs") if local else "", r"C:\Program Files", "C:\\"]
+    else:
+        bases = [home, os.path.join(home, "tools"), os.path.join(home, "Tools"), "/opt", "/usr/local/share", "/usr/share"]
+    return sorted({r for b in bases if b for r in glob.glob(os.path.join(b, "nikto*")) if os.path.isdir(r)})
+
+
 def nikto_candidates(cfg: dict) -> tuple[list[str], list[str]]:
     """Returns (existing scripts, install folders whose nikto.pl is missing)."""
-    patterns = [r"C:\Tools\nikto\program\nikto.pl", r"C:\Tools\nikto*\program\nikto.pl", r"C:\Tools\nikto*\nikto.pl",
-                str(_home() / "nikto" / "program" / "nikto.pl")] if _WINDOWS else ["/usr/share/nikto/nikto.pl", "/opt/nikto/program/nikto.pl"]
-    globbed = [p for pattern in patterns for p in sorted(glob.glob(pattern))]
+    roots = _nikto_roots()
+    in_roots = [nikto_script_in(r) for r in roots]
+    # package-manager launchers (Kali/Debian, Homebrew on Intel and Apple Silicon)
+    launchers = [] if _WINDOWS else ["/usr/bin/nikto", "/usr/local/bin/nikto", "/opt/homebrew/bin/nikto"]
     env = os.environ.get("VISTA_NIKTO_PATH")
     env = env if env and os.path.basename(env) != env else None
-    found = _existing([cfg["nikto"].get("script_path"), env, shutil.which("nikto.pl"), shutil.which("nikto"), *globbed])
-    folders = sorted(glob.glob(r"C:\Tools\nikto*\program")) if _WINDOWS else []
-    missing = [f for f in folders if not os.path.exists(os.path.join(f, "nikto.pl"))]
+    found = _existing([nikto_script_in(cfg["nikto"].get("script_path")), nikto_script_in(env),
+                       shutil.which("nikto.pl"), shutil.which("nikto"), *launchers, *in_roots])
+    # a checkout whose program/ folder survived but nikto.pl did not: antivirus usually removed it
+    missing = [os.path.join(r, "program") for r in roots
+               if os.path.isdir(os.path.join(r, "program")) and not os.path.exists(os.path.join(r, "program", "nikto.pl"))]
     return found, missing
 
 
@@ -262,6 +301,17 @@ def nikto_output_formats(version: str | None) -> list[str]:
     return ["csv"]
 
 
+if _WINDOWS:
+    NIKTO_INSTALL_HINT = ("Nikto was not found. Install Strawberry Perl (https://strawberryperl.com), download Nikto from "
+                          "https://github.com/sullo/nikto, then set its folder (or program\\nikto.pl) in Settings → Scanners.")
+elif sys.platform == "darwin":
+    NIKTO_INSTALL_HINT = ("Nikto was not found. Install it with Homebrew (brew install nikto), or download it from "
+                          "https://github.com/sullo/nikto and set its folder in Settings → Scanners.")
+else:
+    NIKTO_INSTALL_HINT = ("Nikto was not found. Install it from your package manager (e.g. sudo apt install nikto), or "
+                          "download it from https://github.com/sullo/nikto and set its folder in Settings → Scanners.")
+
+
 def detect_nikto(cfg: dict) -> dict:
     perl = detect_perl(cfg)
     info = {"name": "nikto", "label": "Nikto", "installed": False, "path": None, "version": None,
@@ -270,8 +320,7 @@ def detect_nikto(cfg: dict) -> dict:
     if not scripts:
         hint = (f" A Nikto folder exists at {missing_folders[0]} but nikto.pl is missing - it may have been "
                 "quarantined by antivirus." if missing_folders else "")
-        info["message"] = ("Nikto was not found. Download it from https://github.com/sullo/nikto and set the path to "
-                           "program\\nikto.pl in Settings → Scanners." + hint)
+        info["message"] = NIKTO_INSTALL_HINT + hint
         return info
     script = scripts[0]
     info["path"] = script
@@ -464,7 +513,7 @@ def validate_path(kind: str, path: str, perl_path: str | None = None) -> str:
         raise scan_settings.SettingsError("path is required")
     p = os.path.normpath(path.strip().strip('"'))
     if not os.path.isabs(p):
-        raise scan_settings.SettingsError("use a full path, e.g. C:\\Tools\\nuclei.exe")
+        raise scan_settings.SettingsError("use a full path, e.g. " + (r"C:\Tools\nuclei.exe" if _WINDOWS else "/usr/local/bin/nuclei"))
     if kind == "zap":
         # The jar is not executed here: the name and readability are the check,
         # and Java (validated separately) is what runs it.
@@ -476,6 +525,13 @@ def validate_path(kind: str, path: str, perl_path: str | None = None) -> str:
         if not readable:
             raise scan_settings.SettingsError(why)
         return p
+    if kind == "nikto" and os.path.isdir(p):
+        # the install folder is accepted; the script inside it is what gets stored
+        script = nikto_script_in(p)
+        if not script:
+            raise scan_settings.SettingsError("that folder has no nikto.pl (in it or in its program folder); "
+                                              "if it was there before, antivirus may have removed it")
+        p = script
     if os.path.basename(p).lower() not in EXPECTED_NAMES[kind]:
         raise scan_settings.SettingsError(f"expected a file named {' or '.join(sorted(EXPECTED_NAMES[kind]))}")
     if not os.path.isfile(p):
