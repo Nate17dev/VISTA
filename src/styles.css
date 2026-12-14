@@ -399,6 +399,16 @@ html[data-motion='reduced'] .gx-twinkle, html[data-motion='reduced'] .gx-orbit {
 :root[data-theme='light'] svg [filter*='soft'] { opacity: 0.55; }
 :root[data-theme='light'] .animate-flow { animation-duration: 2s; }
 :root[data-theme='light'] .gx-twinkle { fill: rgb(var(--c-viz)); }
+/* the top line of a live operations tile breathes */
+.ops-live { animation: ops-breathe 1.8s ease-in-out infinite; }
+@keyframes ops-breathe { 50% { opacity: 0.35; } }
+html[data-motion='reduced'] .ops-live { animation: none; }
+
+/* a light sweeping across the threat spectrum */
+.spectrum-shine::after { content: ''; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent); transform: translateX(-120%); animation: spectrum-sweep 4.5s ease-in-out 1s infinite; }
+@keyframes spectrum-sweep { 0% { transform: translateX(-120%); } 45%, 100% { transform: translateX(380%); } }
+html[data-motion='reduced'] .spectrum-shine::after { animation: none; display: none; }
+
 /* the light that runs along a StageTrack beam */
 @keyframes track-run { from { left: 0%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { left: 100%; opacity: 0; } }
 .track-runner { animation: track-run 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; margin-left: -5px; }

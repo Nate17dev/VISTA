@@ -213,26 +213,42 @@ function OperationsStrip(): JSX.Element {
   ];
 
   return (
-    <Card className="overflow-hidden">
-      <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="Operational status">
-        {rows.map((r) => (
-          <li key={r.label} className="bg-panel">
-            <Link to={r.to} className="block h-full px-4 py-3 transition-colors hover:bg-raised/40">
-              <p className="flex items-center gap-1.5 text-ink-faint">
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="Operational status">
+      {rows.map((r, i) => (
+        <motion.li key={r.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05, type: 'spring', stiffness: 260, damping: 24 }}>
+          <Link
+            to={r.to}
+            className="group card relative block h-full overflow-hidden px-4 pb-3.5 pt-4 transition-transform duration-200 hover:-translate-y-0.5"
+            style={{ '--tone': OPS_TONE[r.tone] } as React.CSSProperties}
+          >
+            {/* a tone-coloured line along the top, brighter while live */}
+            <span className={cn('absolute inset-x-0 top-0 h-[2px]', r.live && 'ops-live')} style={{ background: `linear-gradient(90deg, transparent, rgb(var(--tone) / ${r.tone === 'idle' ? 0.25 : 0.9}), transparent)` }} aria-hidden />
+            <span className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100" style={{ background: 'rgb(var(--tone) / 0.25)' }} aria-hidden />
+            <p className="flex items-center gap-2 text-ink-faint">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-110" style={{ background: 'rgb(var(--tone) / 0.14)', color: 'rgb(var(--tone))' }}>
                 {r.icon}
-                <span className="label">{r.label}</span>
-              </p>
-              <div className="mt-1.5">
-                <StatusIndicator tone={r.tone} label={r.state} live={r.live} />
-              </div>
-              <p className="mt-1 truncate text-2xs text-ink-faint">{r.detail}</p>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+              </span>
+              <span className="label">{r.label}</span>
+            </p>
+            <div className="mt-2.5">
+              <StatusIndicator tone={r.tone} label={r.state} live={r.live} />
+            </div>
+            <p className="mt-1 truncate text-2xs text-ink-faint">{r.detail}</p>
+          </Link>
+        </motion.li>
+      ))}
+    </ul>
   );
 }
+
+const OPS_TONE: Record<StatusTone, string> = {
+  ok: 'var(--c-ok)',
+  warn: 'var(--c-warn)',
+  bad: 'var(--c-bad)',
+  accent: 'var(--c-accent)',
+  ai: 'var(--c-ai)',
+  idle: 'var(--c-ink-faint)',
+};
 
 function LatestPipeline({ scans, findings }: { scans: Scan[] | undefined; findings: Finding[] | undefined }): JSX.Element | null {
   const remediations = useRemediations().data;
