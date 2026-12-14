@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { AttackScenario, firstWords, scenarioSteps, type EvidenceItem } from '@/components/AttackScenario';
 import { CiaTriangleGauge, parseCiaFromVector, type CiaValues } from '@/components/CiaTriangleGauge';
+import { ReasoningLayers } from '@/components/ReasoningLayers';
 import { RingGauge } from '@/components/RingGauge';
 import { cn, formatClock, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL, tint } from '@/lib/format';
 import type { Analysis, Finding, ScannerName } from '@/lib/types';
@@ -188,114 +190,6 @@ export function ScenarioView({ finding: f, analysis: a }: { finding: Finding; an
 
 /* ── 11 · reasoning stack ────────────────────────────────────────── */
 
-const SW = 1040;
-const SH = 470;
-
-/** An isometric plane: a parallelogram centred at (cx, cy). */
-function plane(cx: number, cy: number, w: number, d: number): string {
-  return [
-    [cx - w / 2 + d, cy - d / 2],
-    [cx + w / 2 + d, cy - d / 2],
-    [cx + w / 2 - d, cy + d / 2],
-    [cx - w / 2 - d, cy + d / 2],
-  ]
-    .map((p) => p.join(','))
-    .join(' ');
-}
-
-function ReasoningStack({ evidence, steps, cia, selected, onSelect }: { evidence: EvidenceItem[]; steps: { title: string; text: string }[]; cia: CiaValues; selected: number; onSelect: (i: number) => void }): JSX.Element {
-  const L1 = { cx: 600, cy: 385, w: 560, d: 150 };
-  const L2 = { cx: 600, cy: 245, w: 560, d: 150 };
-  const L3 = { cx: 640, cy: 110, w: 560, d: 120 };
-  const ev = evidence.slice(0, 5);
-  const evPts = ev.map((_, i) => [L1.cx - 220 + (i * 440) / Math.max(1, ev.length - 1 || 1) + (ev.length === 1 ? 220 : 0), L1.cy + (i % 2 ? 30 : -10)] as [number, number]);
-  const stPts = steps.map((_, i) => [L2.cx - 200 + (i * 400) / Math.max(1, steps.length - 1) + (steps.length === 1 ? 200 : 0), L2.cy - 30 + (i % 2) * 35] as [number, number]);
-  const tri = [L3.cx, L3.cy - 30];
-  const values = [cia.confidentiality, cia.integrity, cia.availability];
-  return (
-    <svg viewBox={`0 0 ${SW} ${SH}`} className="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Scanner evidence, the model's reasoning and the impact, as three stacked layers">
-      <defs>
-        <filter id="rs-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="4" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <polygon points={plane(L1.cx, L1.cy, L1.w, L1.d)} fill="rgb(var(--c-accent) / 0.05)" stroke="rgb(var(--c-accent) / 0.45)" />
-      <polygon points={plane(L2.cx, L2.cy, L2.w, L2.d)} fill="rgb(var(--c-ai) / 0.06)" stroke="rgb(var(--c-ai) / 0.45)" />
-      <polygon points={plane(L3.cx, L3.cy, L3.w, L3.d)} fill="rgb(var(--c-ai) / 0.04)" stroke="rgb(var(--c-ai) / 0.3)" />
-      {[
-        [L1, 'L1 · SCANNER EVIDENCE', 'facts the model was given', 'rgb(var(--c-accent))'],
-        [L2, 'L2 · AI REASONING', 'model inference', 'rgb(var(--c-ai))'],
-        [L3, 'L3 · IMPACT', 'assessment', 'rgb(var(--c-ai-soft))'],
-      ].map(([l, t, s, c]) => {
-        const p = l as typeof L1;
-        return (
-          <g key={t as string}>
-            <text x={Math.max(175, p.cx - p.w / 2 - p.d - 10)} y={p.cy - 2} textAnchor="end" fill={c as string} fontSize={9.5} fontWeight={600} letterSpacing="0.12em">
-              {t as string}
-            </text>
-            <text x={Math.max(175, p.cx - p.w / 2 - p.d - 10)} y={p.cy + 12} textAnchor="end" className="fill-ink-faint" fontSize={8.5}>
-              {s as string}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* the inference chain: dashed violet, step to step */}
-      {stPts.slice(1).map((p, i) => (
-        <line key={i} x1={stPts[i][0]} y1={stPts[i][1]} x2={p[0]} y2={p[1]} stroke="rgb(var(--c-ai))" strokeWidth={1.6} strokeDasharray="5 4" />
-      ))}
-      {/* each fact rises to the reasoning layer, not to a particular step */}
-      {evPts.map(([x, y], i) => (
-        <line key={i} x1={x} y1={y} x2={x + 40} y2={y - 140} stroke="rgb(var(--c-accent))" strokeOpacity={0.55} strokeWidth={1.2} />
-      ))}
-      {stPts.length > 0 && <line x1={stPts[stPts.length - 1][0]} y1={stPts[stPts.length - 1][1]} x2={tri[0]} y2={tri[1] + 34} stroke="rgb(var(--c-ai))" strokeOpacity={0.6} strokeDasharray="5 4" />}
-
-      {evPts.map(([x, y], i) => (
-        <g key={i}>
-          <polygon points={`${x},${y - 7} ${x + 12},${y} ${x},${y + 7} ${x - 12},${y}`} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeWidth={1.4} />
-          <text x={x} y={y + 22} textAnchor="middle" className="fill-ink-muted font-mono" fontSize={9}>
-            {firstWords(`${ev[i].tag} · ${ev[i].text}`, 5)}
-          </text>
-        </g>
-      ))}
-
-      {stPts.map(([x, y], i) => {
-        const active = i === selected;
-        return (
-          <g key={i} className="cursor-pointer" role="button" tabIndex={0} aria-pressed={active} aria-label={`Step ${i + 1}: ${steps[i].text}`} onClick={() => onSelect(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(i))}>
-            {active && <circle cx={x} cy={y} r={21} fill="rgb(var(--sev-critical))" opacity={0.25} filter="url(#rs-glow)" />}
-            <circle cx={x} cy={y} r={13} fill="rgb(var(--c-panel))" stroke={active ? 'rgb(var(--sev-critical))' : 'rgb(var(--c-ai))'} strokeWidth={2} />
-            <text x={x} y={y + 4} textAnchor="middle" className="fill-ink" fontSize={11} fontWeight={600}>
-              {i + 1}
-            </text>
-            <text x={x} y={y - 22} textAnchor="middle" className="fill-ink" fontSize={10} fontWeight={600}>
-              {firstWords(steps[i].text, 3)}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* impact triangle: C top, A left, I right, filled to each letter */}
-      <g>
-        <polygon points={`${tri[0]},${tri[1] - 40} ${tri[0] - 46},${tri[1] + 34} ${tri[0] + 46},${tri[1] + 34}`} fill="rgb(var(--c-ai) / 0.12)" stroke="rgb(var(--c-ai))" strokeWidth={1.6} filter="url(#rs-glow)" />
-        {[
-          ['C', values[0], tri[0], tri[1] - 48],
-          ['A', values[2], tri[0] - 62, tri[1] + 44],
-          ['I', values[1], tri[0] + 62, tri[1] + 44],
-        ].map(([k, v, x, y]) => (
-          <text key={k as string} x={x as number} y={y as number} textAnchor="middle" className="fill-ink" fontSize={10} fontWeight={600}>
-            {k as string} {v === null ? '—' : LETTER[v as number]}
-          </text>
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 export function StackView({ finding: f, analysis: a }: { finding: Finding; analysis: Analysis }): JSX.Element {
   const [step, setStep] = useState(0);
   const steps = stepsOf(a);
@@ -315,24 +209,26 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
         <div className="flex min-h-0 flex-col">
           <FindingTitle finding={f} kind="Reasoning stack" />
           <div className="min-h-0 flex-1">
-            <ReasoningStack evidence={evidence} steps={steps} cia={cia} selected={step} onSelect={setStep} />
+            <ReasoningLayers evidence={evidence} steps={steps} cia={cia} selected={step} onSelect={setStep} />
           </div>
           <div className="flex items-center gap-[14px] text-[10px] text-ink-muted">
             <span className="flex items-center gap-[6px]">
-              <span className="w-[22px] border-t border-accent" /> observed
+              <span className="w-[22px] border-t" style={{ borderColor: 'rgb(var(--c-viz))' }} /> observed
             </span>
             <span className="flex items-center gap-[6px]">
               <span className="w-[22px] border-t border-dashed border-ai" /> AI inference
             </span>
-            <span className="text-ink-faint">violet = AI only · cyan = scanner fact · no claim is labelled speculative by the record</span>
+            <span className="text-ink-faint">solid = scanner fact · dashed = AI inference · facts rise to the reasoning layer, not to a step · no claim is labelled speculative by the record</span>
           </div>
         </div>
         <aside className="my-[38px] ml-[20px] flex flex-col rounded-[8px] border border-ai/40 bg-ai/[0.05] px-5 py-[14px]" aria-label="Selected step">
           <p className="panel-title text-ai-soft">
             Selected · step {steps.length ? step + 1 : 0} of {steps.length}
           </p>
-          <h3 className="mt-[8px] text-[14px] font-semibold text-ink">{sel ? firstWords(sel.text, 4) : 'No scenario'}</h3>
-          <p className="mt-[8px] text-[10.5px] leading-[16px] text-ink-muted">{sel?.text ?? 'The model described no attack scenario.'}</p>
+          <motion.div key={step} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+            <h3 className="mt-[8px] text-[14px] font-semibold text-ink">{sel ? firstWords(sel.text, 4) : 'No scenario'}</h3>
+            <p className="mt-[8px] text-[10.5px] leading-[16px] text-ink-muted">{sel?.text ?? 'The model described no attack scenario.'}</p>
+          </motion.div>
           <p className="panel-title mt-[14px]">Evidence given to the model</p>
           <ul className="mt-[7px] space-y-[6px]">
             {evidence.slice(0, 3).map((e, i) => (

@@ -90,6 +90,13 @@ for (let i = 0; i < 60; i++) {
 await page.getByPlaceholder('e.g. Priya Raman').waitFor({ timeout: 40_000 });
 await page.getByPlaceholder('e.g. Priya Raman').fill('Analyst'); // not "Neo": that name opens the demo workspace
 await page.getByRole('button', { name: 'Enter command center' }).click();
+// UI_THEME=light shoots the light theme (files get a -light suffix)
+const THEME = process.env.UI_THEME === 'light' ? 'light' : 'dark';
+await page.waitForTimeout(1500);
+await page.evaluate((t) => window.vista?.prefs.set({ theme: t }), THEME);
+if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== THEME) {
+  await page.getByRole('button', { name: `Switch to ${THEME} theme` }).click();
+}
 
 const f = { id: findingId };
 
@@ -99,9 +106,11 @@ const shots = [
 ];
 for (const [hash, name, ref] of shots) {
   await page.evaluate((h) => (window.location.hash = h), hash);
-  await page.waitForTimeout(2500);
+  // wait for the view itself, then for its entrance animation
+  await page.locator('section[aria-label="Reasoning stack"], section[aria-label="Attack scenario"]').first().waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(2000);
   await page.mouse.move(1598, 998);
-  const file = path.join(OUT, `${name}.png`);
+  const file = path.join(OUT, `${name}${THEME === 'light' ? '-light' : ''}.png`);
   await page.screenshot({ path: file });
   console.log('shot', name);
   const [a, b] = [fs.readFileSync(file).toString('base64'), fs.readFileSync(path.join(ROOT, 'design', 'references-1600', `${ref}.png`)).toString('base64')];
