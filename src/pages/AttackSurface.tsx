@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Globe, Minus, Network, Plus, Route, Scan, Server } from 'lucide-react';
+import { GitBranch, Globe, Layers, Minus, Network, Plus, Route, Scan, Server } from 'lucide-react';
 import { HudFrame } from '@/components/HudFrame';
 import { StatusIndicator } from '@/components/StatusIndicator';
+import { SurfaceStack } from '@/components/SurfaceStack';
 import { useAssets, useCurrentFindings, useScans } from '@/app/data';
 import { cn, plural, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import { buildSurface, LAYER_LABEL, type SurfaceNode } from '@/lib/surface';
@@ -33,6 +34,7 @@ export function AttackSurfacePage(): JSX.Element {
   const [hovered, setHovered] = useState<string | null>(null);
   const [pathsOnly, setPathsOnly] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [view, setView] = useState<'layers' | 'map'>('layers');
 
   const surface = useMemo(
     () => (assets.data && findings.data && scans.data ? buildSurface(assets.data, findings.data, scans.data) : null),
@@ -83,12 +85,38 @@ export function AttackSurfacePage(): JSX.Element {
         <HudFrame designation="Live map" className="min-w-0">
           <CardHeader
             title="Surface map"
-            subtitle="Hover to trace a chain, click to inspect"
+            subtitle={view === 'layers' ? 'Each layer floats on its own plane · hover to trace a chain, click to inspect' : 'Hover to trace a chain, click to inspect'}
             actions={
               <div className="flex items-center gap-1">
+                <div className="mr-1 flex rounded-full bg-ink/[0.05] p-0.5" role="tablist" aria-label="Surface view">
+                  {(
+                    [
+                      ['layers', 'Layers', <Layers key="l" className="h-3.5 w-3.5" />],
+                      ['map', 'Map', <GitBranch key="m" className="h-3.5 w-3.5" />],
+                    ] as const
+                  ).map(([v, label, icon]) => (
+                    <button
+                      key={v}
+                      role="tab"
+                      aria-selected={view === v}
+                      onClick={() => setView(v)}
+                      className={cn(
+                        'relative flex h-[26px] items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors',
+                        view === v ? 'text-canvas' : 'text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      {view === v && <motion.span layoutId="surface-view" className="absolute inset-0 rounded-full bg-ink" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
+                      <span className="relative flex items-center gap-1.5">
+                        {icon}
+                        {label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
                 <Button size="sm" variant={pathsOnly ? 'primary' : 'ghost'} icon={<Route className="h-3.5 w-3.5" />} onClick={() => setPathsOnly((p) => !p)} aria-pressed={pathsOnly}>
                   Exposure paths
                 </Button>
+                {view === 'map' && (<>
                 <Button size="sm" variant="ghost" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.15).toFixed(2)))}>
                   <Minus className="h-3.5 w-3.5" />
                 </Button>
@@ -96,6 +124,7 @@ export function AttackSurfacePage(): JSX.Element {
                 <Button size="sm" variant="ghost" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.15).toFixed(2)))}>
                   <Plus className="h-3.5 w-3.5" />
                 </Button>
+                </>)}
               </div>
             }
           />
@@ -105,6 +134,17 @@ export function AttackSurfacePage(): JSX.Element {
             <ErrorState error={error} />
           ) : !surface || hosts.length === 0 ? (
             <EmptyState icon={<Network className="h-5 w-5" />} title="Awaiting scan" body="Register an asset and scan it; its hosts, ports and findings are mapped here." />
+          ) : view === 'layers' ? (
+            <div className="relative overflow-hidden px-3 pb-2 pt-1" style={{ backgroundImage: 'radial-gradient(ellipse at 60% 40%, rgb(var(--c-viz) / 0.06), transparent 65%)' }}>
+              <SurfaceStack
+                surface={surface}
+                visible={visible}
+                related={related}
+                selected={selected}
+                onSelect={(id) => setSelected(id === selected ? null : id)}
+                onHover={setHovered}
+              />
+            </div>
           ) : (
             <div
               className="relative overflow-auto p-3"
