@@ -23,3 +23,6 @@ backend/dist/
 
 # Old copies kept for reference, never committed
 _archive/
+
+# graphify: the cache is rebuilt locally; graph.json and the report are committed
+graphify-out/cache/
