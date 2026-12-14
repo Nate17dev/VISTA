@@ -19,7 +19,6 @@ import { AiUnavailable, Button, Card, CardHeader, Detail, HeaderChip, PageHeader
  * and Scanners / Authorized targets / Safety panels. Every status is a real
  * check result; options VISTA does not have are disabled and say so. */
 
-const NOT_YET = 'Not available yet: VISTA does not offer this option';
 
 const SECTIONS = [
   { id: 'ai', label: 'AI provider' },
@@ -456,7 +455,7 @@ function SafetyPanel(): JSX.Element {
     ['AI never applies changes', 'Remediation stays advisory', true, 'Built in: VISTA has no code path that applies a fix'],
     ['Demo workspace isolated', 'No demo rows reach live data', true, 'Built in: the demo workspace is read-only and separate'],
     ['Confirm before every scan', 'Authorization is confirmed first', true, 'Built in: every scan and re-test asks for confirmation'],
-    ['Auto-verify after fix', 'Re-scan to confirm closure', false, NOT_YET],
+    ['Auto-verify after fix', 'Re-scan to confirm closure', true, 'Built in: marking an approved fix applied starts a re-scan of that finding'],
   ];
   return (
     <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Safety and workspace">

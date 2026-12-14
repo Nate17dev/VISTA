@@ -12,7 +12,7 @@ import { cn, SEVERITY_LABEL, timeAgo, tint } from '@/lib/format';
 import { prioritize } from '@/lib/priority';
 import type { Asset, Severity } from '@/lib/types';
 import { Button, EmptyState, ErrorState, HeaderChip, PageHeader, SkeletonRows } from '@/ui';
-import { AuthorizeDialog, InventoryView, RegisterAsset } from './assets/Inventory';
+import { AuthorizeDialog, EditAssetDetails, ImportAssets, InventoryView, osLabel, RegisterAsset } from './assets/Inventory';
 
 /* Assets: two approved views (design/references 05 Galaxy and 06 City),
  * plus the full inventory (Table) and a risk-ordered list. ?view= holds the
@@ -22,14 +22,12 @@ import { AuthorizeDialog, InventoryView, RegisterAsset } from './assets/Inventor
 type View = 'galaxy' | 'city' | 'table' | 'risk';
 type Filter = 'all' | 'exposed' | 'unscanned' | 'production';
 
-const NOT_STORED = 'VISTA does not store this field yet';
-
 function exportAssets(models: AssetModel[]): void {
   const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [
-    ['host', 'name', 'address', 'environment', 'role', 'authorized', 'authorization_ref', 'risk', 'critical', 'high', 'medium', 'low', 'last_scan'].join(','),
+    ['host', 'name', 'address', 'environment', 'owner', 'os', 'role', 'authorized', 'authorization_ref', 'risk', 'critical', 'high', 'medium', 'low', 'last_scan'].join(','),
     ...models.map((m) =>
-      [m.asset.host, m.asset.name, m.address, m.asset.environment, ROLE_LABEL[m.role], m.asset.authorized, m.asset.authorization_ref, m.risk, m.counts.critical, m.counts.high, m.counts.medium, m.counts.low, m.lastScan?.started_at]
+      [m.asset.host, m.asset.name, m.address, m.asset.environment, m.asset.owner, m.asset.os?.source === 'operator' ? m.asset.os.name : m.asset.os ? `${m.asset.os.name} (nmap guess)` : '', ROLE_LABEL[m.role], m.asset.authorized, m.asset.authorization_ref, m.risk, m.counts.critical, m.counts.high, m.counts.medium, m.counts.low, m.lastScan?.started_at]
         .map(esc)
         .join(','),
     ),
@@ -49,11 +47,13 @@ export function AssetsPage(): JSX.Element {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [registering, setRegistering] = useState(false);
+  const [importing, setImporting] = useState(false);
   const models = useAssetModels(assets.data, findings.data, scans.data);
 
   const v = params.get('view');
   const view: View = v === 'city' || v === 'table' || v === 'risk' ? v : 'galaxy';
-  const by: GalaxyGroup = params.get('group') === 'subnet' ? 'subnet' : params.get('group') === 'exposure' ? 'exposure' : 'role';
+  const g = params.get('group');
+  const by: GalaxyGroup = g === 'subnet' || g === 'exposure' || g === 'owner' ? g : 'role';
   const f = params.get('filter');
   const filter: Filter = f === 'exposed' || f === 'unscanned' || f === 'production' ? f : 'all';
 
@@ -110,7 +110,7 @@ export function AssetsPage(): JSX.Element {
         description={`${models.length} assets · grouped by ${by} · colour = worst open finding · faded = not scanned in 14 days`}
         actions={
           <>
-            <Button disabled title="Importing assets is not available yet">
+            <Button onClick={() => setImporting(true)} title="Add hosts from a CSV file or an nmap XML report">
               Import
             </Button>
             <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setRegistering(true)}>
@@ -141,6 +141,9 @@ export function AssetsPage(): JSX.Element {
         description={`${models.length} registered · ${counts.exposed} with an exposure signal · towers are assets: height = risk score, glowing beacon = exposure signal`}
         actions={
           <>
+            <Button onClick={() => setImporting(true)} title="Add hosts from a CSV file or an nmap XML report">
+              Import
+            </Button>
             <Button disabled={!models.length} onClick={() => exportAssets(byRisk)}>
               Export
             </Button>
@@ -182,17 +185,11 @@ export function AssetsPage(): JSX.Element {
                   City
                 </HeaderChip>
                 <span className="mx-[2px] w-px bg-line-strong" aria-hidden />
-                {(['role', 'subnet', 'owner', 'exposure'] as const).map((g) =>
-                  g === 'owner' ? (
-                    <HeaderChip key={g} title={`Owner: ${NOT_STORED}`}>
-                      <span className="opacity-50">Owner</span>
-                    </HeaderChip>
-                  ) : (
-                    <HeaderChip key={g} active={by === g} onClick={() => set({ group: g === 'role' ? null : g })}>
-                      {g[0].toUpperCase() + g.slice(1)}
-                    </HeaderChip>
-                  ),
-                )}
+                {(['role', 'subnet', 'owner', 'exposure'] as const).map((g) => (
+                  <HeaderChip key={g} active={by === g} onClick={() => set({ group: g === 'role' ? null : g })}>
+                    {g[0].toUpperCase() + g.slice(1)}
+                  </HeaderChip>
+                ))}
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-[52px] top-[118px] flex items-center sm:inset-0 sm:block">
@@ -237,6 +234,7 @@ export function AssetsPage(): JSX.Element {
       {header}
       {body}
       <RegisterAsset open={registering} onClose={() => setRegistering(false)} onCreated={(a: Asset) => set({ asset: a.id })} />
+      <ImportAssets open={importing} onClose={() => setImporting(false)} />
     </>
   );
 }
@@ -259,6 +257,8 @@ function SevTag({ m }: { m: AssetModel }): JSX.Element {
 
 function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.Element {
   const [authorizing, setAuthorizing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const os = osLabel(m.asset);
   const critical = m.worst === 'critical';
   const history = m.scans.filter((s) => s.status === 'completed' || s.status === 'partial');
   return (
@@ -307,8 +307,11 @@ function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX
 
       <dl className="mt-[10px] space-y-[5px] text-[10px]">
         <Meta label="Criticality">{m.asset.environment}</Meta>
-        <Meta label="Owner" title={NOT_STORED}>
-          —
+        <Meta label="Owner" title={m.asset.owner ? undefined : 'Not recorded'}>
+          {m.asset.owner ?? '—'}
+        </Meta>
+        <Meta label="OS" title={os.title}>
+          {os.text}
         </Meta>
         <Meta label="Authorization">{m.asset.authorized ? `${m.asset.authorization_ref} · ${m.asset.authorized_by}` : 'not authorized'}</Meta>
         <Meta label="Last scan">{m.lastScan ? `${m.lastScan.id} · ${timeAgo(m.lastScan.started_at)} · ${m.lastScan.scanners.length} engines` : 'never'}</Meta>
@@ -328,7 +331,11 @@ function GalaxyDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX
           Open findings
         </Link>
       </div>
+      <button onClick={() => setEditing(true)} className="mt-[8px] self-start text-[10px] text-accent hover:underline">
+        Edit details
+      </button>
       <AuthorizeDialog asset={m.asset} open={authorizing} onClose={() => setAuthorizing(false)} />
+      <EditAssetDetails asset={m.asset} open={editing} onClose={() => setEditing(false)} />
     </aside>
   );
 }
@@ -458,6 +465,8 @@ function CityPanel({ models, total, selectedId, onSelect, loading }: { models: A
 function CityDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.Element {
   const { color } = band(m.risk);
   const linked = [...m.findings].sort((a, b) => prioritize(b).score - prioritize(a).score);
+  const [editing, setEditing] = useState(false);
+  const os = osLabel(m.asset);
   return (
     <aside className="card flex min-h-0 flex-col px-5 pb-[13px] pt-[15px]" aria-label="Selected asset">
       <div className="flex items-start justify-between">
@@ -486,11 +495,16 @@ function CityDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.E
 
       <dl className="mt-[14px] space-y-[8px] text-[10.5px]">
         <Row label="Type">{ROLE_LABEL[m.role]}</Row>
-        <Row label="OS" title={NOT_STORED}>
-          —
+        <Row label="OS" title={os.title}>
+          {os.text}
         </Row>
-        <Row label="Owner" title={NOT_STORED}>
-          —
+        <Row label="Owner" title={m.asset.owner ? undefined : 'Not recorded'}>
+          {m.asset.owner ?? '—'}
+        </Row>
+        <Row label="Details">
+          <button onClick={() => setEditing(true)} className="text-[10px] text-accent hover:underline">
+            Edit
+          </button>
         </Row>
         <Row label="Authorization">
           <span className={cn('rounded-[3px] border px-[6px] text-[9px] leading-[15px]', m.asset.authorized ? 'border-ok/40 bg-ok/10 text-ok' : 'border-line-strong text-ink-muted')}>
@@ -542,6 +556,7 @@ function CityDetail({ m, onScan }: { m: AssetModel; onScan: () => void }): JSX.E
           View on graph
         </Link>
       </div>
+      <EditAssetDetails asset={m.asset} open={editing} onClose={() => setEditing(false)} />
     </aside>
   );
 }

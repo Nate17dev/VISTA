@@ -90,12 +90,18 @@ def _v5_remediation_edits(conn) -> None:
                                             ("modified_at", "DATETIME")])
 
 
+def _v6_asset_details(conn) -> None:
+    if "assets" in set(inspect(conn).get_table_names()):
+        _add_columns(conn, "assets", [("owner", "VARCHAR(120)"), ("os", "VARCHAR(120)")])
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
     (3, "remediation validation and export trail", _v3_remediation_review),
     (4, "scan job progress and completeness warnings", _v4_job_progress),
     (5, "operator edits to proposed remediation plans", _v5_remediation_edits),
+    (6, "asset owner and operating system", _v6_asset_details),
 ]
 LATEST = MIGRATIONS[-1][0]
 

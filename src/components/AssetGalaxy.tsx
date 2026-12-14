@@ -11,7 +11,7 @@ import { NO_FINDINGS_HEX, SEV_HEX, criticality, type AssetModel, type Role } fro
  * cluster's spheres around its centre; positions carry no other meaning.
  * ──────────────────────────────────────────────────────────────────── */
 
-export type GalaxyGroup = 'role' | 'subnet' | 'exposure';
+export type GalaxyGroup = 'role' | 'subnet' | 'owner' | 'exposure';
 
 type Anchor = { x: number; y: number; rx: number; ry: number; tint: string };
 
@@ -54,6 +54,7 @@ const ROLE_SLOT: Record<string, number> = { 'Web tier': 0, Network: 1, 'File ser
 
 export function groupOf(m: AssetModel, by: GalaxyGroup): string {
   if (by === 'subnet') return m.address ? `${m.address.split('.').slice(0, 3).join('.')}.0/24` : 'No address yet';
+  if (by === 'owner') return m.asset.owner?.trim() || 'No owner recorded';
   if (by === 'exposure') return m.exposed ? 'Exposure signal' : m.findings.length ? 'No exposure signal' : 'No open findings';
   return ROLE_GROUP[m.role];
 }

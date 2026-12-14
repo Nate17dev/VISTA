@@ -4,6 +4,8 @@ import type {
   AIConfig,
   Analysis,
   Asset,
+  AssetImportFormat,
+  AssetImportResult,
   ChatReply,
   DatabaseInfo,
   Diagnostics,
@@ -199,6 +201,8 @@ export const api = {
     host: string;
     name?: string;
     environment: Environment;
+    owner?: string;
+    os?: string;
     authorized: boolean;
     authorization_ref?: string;
     authorized_by?: string;
@@ -206,6 +210,10 @@ export const api = {
   }) => request<Asset>('POST', paths.assets, input),
   setAuthorization: (id: string, input: { authorized: boolean; authorization_ref?: string; authorized_by?: string; actor?: string }) =>
     request<Asset>('PUT', `/api/assets/${id}/authorization`, input),
+  updateAssetDetails: (id: string, input: { name?: string; owner?: string | null; os?: string | null; environment?: Environment; actor?: string }) =>
+    request<Asset>('PUT', `/api/assets/${id}/details`, input),
+  importAssets: (input: { format: AssetImportFormat; content: string; environment: Environment; preview: boolean; actor?: string }) =>
+    request<AssetImportResult>('POST', '/api/assets/import', input),
 
   // scans
   scans: () => request<Scan[]>('GET', paths.scans),

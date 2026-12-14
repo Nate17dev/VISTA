@@ -9,7 +9,7 @@ import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { cn, plural, severityCounts, timeAgo } from '@/lib/format';
 import { invalidate } from '@/lib/query';
-import type { Asset, Environment, Scan } from '@/lib/types';
+import type { Asset, AssetImportFormat, AssetImportResult, Environment, Scan } from '@/lib/types';
 import {
   Badge,
   Button,
@@ -223,6 +223,8 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
   const [host, setHost] = useState('');
   const [name, setName] = useState('');
   const [environment, setEnvironment] = useState<Environment>('lab');
+  const [owner, setOwner] = useState('');
+  const [os, setOs] = useState('');
   const [authorized, setAuthorized] = useState(true);
   const [reference, setReference] = useState('');
   const [approver, setApprover] = useState(operator ?? '');
@@ -234,6 +236,8 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
     setHost('');
     setName('');
     setEnvironment('lab');
+    setOwner('');
+    setOs('');
     setAuthorized(true);
     setReference('');
     setApprover(operator ?? '');
@@ -251,6 +255,8 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
         host: host.trim(),
         name: name.trim() || undefined,
         environment,
+        owner: owner.trim() || undefined,
+        os: os.trim() || undefined,
         authorized,
         authorization_ref: authorized ? reference.trim() : undefined,
         authorized_by: authorized ? approver.trim() : undefined,
@@ -300,6 +306,14 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
             </Select>
           )}
         </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Owner (optional)" hint="Team or person responsible">
+            {(id) => <Input id={id} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Platform team" maxLength={120} />}
+          </Field>
+          <Field label="Operating system (optional)" hint="Left empty, nmap's guess is shown when a sweep has one">
+            {(id) => <Input id={id} value={os} onChange={(e) => setOs(e.target.value)} placeholder="Ubuntu 22.04" maxLength={120} />}
+          </Field>
+        </div>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
           <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-accent" />
           <span className="text-xs leading-relaxed text-ink-muted">
@@ -380,6 +394,239 @@ export function AuthorizeDialog({ asset, open, onClose }: { asset: Asset; open: 
           {error}
         </p>
       )}
+    </Modal>
+  );
+}
+
+/** The OS as VISTA knows it: the operator's entry, or nmap's guess labelled as one. */
+export function osLabel(asset: Asset): { text: string; title: string } {
+  const os = asset.os;
+  if (!os) return { text: '—', title: 'Not recorded, and no reconnaissance sweep has guessed it' };
+  if (os.source === 'operator') return { text: os.name, title: 'Recorded by an operator' };
+  return { text: `${os.name} · nmap guess`, title: `nmap OS guess${os.accuracy !== null ? ` (${os.accuracy}% accuracy)` : ''}${os.seen_at ? `, ${timeAgo(os.seen_at)}` : ''}: an inference from fingerprints, not a fact` };
+}
+
+export function EditAssetDetails({ asset, open, onClose }: { asset: Asset; open: boolean; onClose: () => void }): JSX.Element {
+  const { operator } = useSession();
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [owner, setOwner] = useState('');
+  const [os, setOs] = useState('');
+  const [environment, setEnvironment] = useState<Environment>('lab');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(asset.name);
+    setOwner(asset.owner ?? '');
+    setOs(asset.os?.source === 'operator' ? asset.os.name : '');
+    setEnvironment(asset.environment);
+    setError(null);
+  }, [open, asset]);
+
+  const submit = async (): Promise<void> => {
+    setPending(true);
+    setError(null);
+    try {
+      await api.updateAssetDetails(asset.id, { name: name.trim(), owner: owner.trim() || null, os: os.trim() || null, environment, actor: operator ?? undefined });
+      toast.success(`${asset.host} updated`);
+      await invalidate('/api/assets', '/api/activity');
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const guess = asset.os?.source === 'nmap' ? asset.os : null;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={`Edit ${asset.host}`}
+      description="Name, environment, owner and operating system. Authorization is changed separately."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!name.trim()} loading={pending} onClick={() => void submit()}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Display name">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />}</Field>
+          <Field label="Environment">
+            {(id) => (
+              <Select id={id} value={environment} onChange={(e) => setEnvironment(e.target.value as Environment)}>
+                <option value="lab">Lab</option>
+                <option value="staging">Staging</option>
+                <option value="production">Production</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="Owner" hint="Empty clears it">
+            {(id) => <Input id={id} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Platform team" maxLength={120} />}
+          </Field>
+          <Field label="Operating system" hint={guess ? `Empty shows nmap's guess: ${guess.name}` : 'Empty clears it'}>
+            {(id) => <Input id={id} value={os} onChange={(e) => setOs(e.target.value)} placeholder={guess?.name ?? 'Ubuntu 22.04'} maxLength={120} />}
+          </Field>
+        </div>
+        {error && (
+          <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+export function ImportAssets({ open, onClose }: { open: boolean; onClose: () => void }): JSX.Element {
+  const { operator } = useSession();
+  const toast = useToast();
+  const [file, setFile] = useState<{ name: string; content: string; format: AssetImportFormat } | null>(null);
+  const [environment, setEnvironment] = useState<Environment>('lab');
+  const [preview, setPreview] = useState<AssetImportResult | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setFile(null);
+    setPreview(null);
+    setError(null);
+    setEnvironment('lab');
+  }, [open]);
+
+  const check = async (f: NonNullable<typeof file>, env: Environment): Promise<void> => {
+    setPending(true);
+    setError(null);
+    setPreview(null);
+    try {
+      setPreview(await api.importAssets({ format: f.format, content: f.content, environment: env, preview: true }));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const choose = async (picked: File | undefined): Promise<void> => {
+    if (!picked) return;
+    if (picked.size > MAX_IMPORT_BYTES) {
+      setError('The file is larger than 2 MB.');
+      return;
+    }
+    const content = await picked.text();
+    const format: AssetImportFormat = /\.xml$/i.test(picked.name) || content.includes('<nmaprun') ? 'nmap' : 'csv';
+    const next = { name: picked.name, content, format };
+    setFile(next);
+    await check(next, environment);
+  };
+
+  const submit = async (): Promise<void> => {
+    if (!file) return;
+    setPending(true);
+    setError(null);
+    try {
+      const r = await api.importAssets({ format: file.format, content: file.content, environment, preview: false, actor: operator ?? undefined });
+      toast.success(`${plural(r.added.length, 'host')} imported`, 'Not authorized yet: record the permission for each before scanning.');
+      await invalidate('/api/assets', '/api/activity');
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const count = preview?.would_add.length ?? 0;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Import assets"
+      description="A CSV with a host column (name, environment, owner and os are optional), or an nmap XML report (nmap -oX). Imported hosts are registered as not authorized."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!count} loading={pending && Boolean(preview)} onClick={() => void submit()}>
+            {count ? `Import ${plural(count, 'host')}` : 'Import'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="File" hint={file ? `${file.name} · read as ${file.format === 'nmap' ? 'nmap XML' : 'CSV'}` : '.csv or .xml, up to 2 MB'}>
+            {(id) => <input id={id} type="file" accept=".csv,.xml,text/csv,text/xml,application/xml" onChange={(e) => void choose(e.target.files?.[0])} className="block w-full text-xs text-ink-muted file:mr-3 file:rounded-md file:border file:border-line-strong file:bg-panel file:px-3 file:py-1.5 file:text-xs file:text-ink" />}
+          </Field>
+          <Field label="Environment" hint="For rows that do not name one">
+            {(id) => (
+              <Select
+                id={id}
+                value={environment}
+                onChange={(e) => {
+                  const env = e.target.value as Environment;
+                  setEnvironment(env);
+                  if (file) void check(file, env);
+                }}
+              >
+                <option value="lab">Lab</option>
+                <option value="staging">Staging</option>
+                <option value="production">Production</option>
+              </Select>
+            )}
+          </Field>
+        </div>
+        {pending && !preview && <SkeletonRows rows={3} />}
+        {preview && (
+          <div className="space-y-2 text-xs" aria-live="polite">
+            <p className="text-ink">
+              {plural(count, 'new host')} · {preview.skipped.length} skipped · {plural(preview.problems.length, 'problem')}
+            </p>
+            {count > 0 && (
+              <ul className="max-h-[160px] overflow-y-auto rounded-lg border border-line">
+                {preview.would_add.map((r) => (
+                  <li key={r.host} className="flex items-center gap-3 border-t border-line px-3 py-1.5 first:border-t-0">
+                    <span className="font-mono text-ink">{r.host}</span>
+                    <span className="truncate text-ink-muted">{r.name !== r.host ? r.name : ''}</span>
+                    <span className="ml-auto text-ink-faint">{[r.environment, r.owner].filter(Boolean).join(' · ')}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {[...preview.problems, ...preview.skipped].length > 0 && (
+              <ul className="max-h-[110px] space-y-0.5 overflow-y-auto text-ink-muted">
+                {[...preview.problems.map((p) => ({ ...p, bad: true })), ...preview.skipped.map((p) => ({ ...p, bad: false }))].map((p, i) => (
+                  <li key={i} className={p.bad ? 'text-warn' : undefined}>
+                    {p.line ? `Line ${p.line}: ` : ''}
+                    {p.host ? <span className="font-mono">{p.host}</span> : null}
+                    {p.host ? ' - ' : ''}
+                    {p.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-ink-faint">{preview.note}</p>
+          </div>
+        )}
+        {error && (
+          <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     </Modal>
   );
 }

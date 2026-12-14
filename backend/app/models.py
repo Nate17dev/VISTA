@@ -48,6 +48,20 @@ class Asset(db.Model):
     authorized_by = db.Column(db.String(120), nullable=True)
     authorized_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow)
+    owner = db.Column(db.String(120), nullable=True)   # who is responsible for the host, as an operator recorded it
+    os = db.Column(db.String(120), nullable=True)      # operating system, as an operator recorded it
+
+    def observed_os(self) -> dict | None:
+        """The operator's entry wins; otherwise nmap's newest OS guess for
+        this host from a reconnaissance sweep, with its stated accuracy."""
+        if self.os:
+            return {"name": self.os, "source": "operator", "accuracy": None, "seen_at": None}
+        guess = (ReconHost.query.filter(db.or_(ReconHost.address == self.host, ReconHost.hostname == self.host),
+                                        ReconHost.os_name.isnot(None))
+                 .order_by(ReconHost.seen_at.desc()).first())
+        if not guess:
+            return None
+        return {"name": guess.os_name, "source": "nmap", "accuracy": guess.os_accuracy, "seen_at": _iso(guess.seen_at)}
 
     def to_dict(self):
         return {
@@ -55,6 +69,8 @@ class Asset(db.Model):
             "host": self.host,
             "name": self.name,
             "environment": self.environment,
+            "owner": self.owner,
+            "os": self.observed_os(),
             "authorized": self.authorized,
             "authorization_ref": self.authorization_ref,
             "authorized_by": self.authorized_by,

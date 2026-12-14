@@ -16,6 +16,34 @@ export interface Asset {
   authorized_by: string | null;
   authorized_at: string | null;
   created_at: string | null;
+  /** who is responsible for the host, as an operator recorded it */
+  owner?: string | null;
+  /** the operator's entry, or nmap's newest OS guess from a reconnaissance sweep */
+  os?: AssetOS | null;
+}
+
+export interface AssetOS {
+  name: string;
+  source: 'operator' | 'nmap';
+  accuracy: number | null;
+  seen_at: string | null;
+}
+
+export type AssetImportFormat = 'csv' | 'nmap';
+
+export interface AssetImportRow {
+  line: number | null;
+  host: string | null;
+  reason: string;
+}
+
+export interface AssetImportResult {
+  preview: boolean;
+  added: Asset[];
+  would_add: { host: string; name: string; environment: Environment; owner: string | null; os: string | null }[];
+  skipped: AssetImportRow[];
+  problems: AssetImportRow[];
+  note: string;
 }
 
 /** 'partial': some scanners completed, others failed or were cancelled. */
