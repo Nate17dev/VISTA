@@ -508,6 +508,14 @@ function Preferences(): JSX.Element {
             description="Turns off page transitions, chart animation and the boot animation."
           />
           <Toggle checked={prefs.assistant} onChange={(v) => setPrefs({ assistant: v })} label="Show the VISTA assistant" description="The docked robot in the corner. Also Ctrl+J." />
+          {bridge() && (
+            <Toggle
+              checked={prefs.runInBackground}
+              onChange={(v) => setPrefs({ runInBackground: v })}
+              label="Keep running in the background"
+              description="Closing the window keeps VISTA in the system tray, so scheduled reports still run. Quit from the tray icon."
+            />
+          )}
         </div>
       </Card>
       <Card>

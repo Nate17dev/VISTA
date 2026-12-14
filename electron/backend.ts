@@ -451,6 +451,21 @@ export async function downloadReport(scanId: unknown, format: unknown): Promise<
   return fetchBinary(`/api/scans/${scanId}/report/download?format=${format}`);
 }
 
+/** The schedule's last report file: its bytes, format, file name and source scan. */
+export async function downloadScheduledReport(
+  id: unknown,
+): Promise<{ bytes: Buffer; format: ReportFormat; name: string; scanId: string | null } | null> {
+  if (!isId(id)) return null;
+  const list = await callBackend('GET', '/api/reports/schedules');
+  const rows = (list.data as { schedules?: { id: string; format: string; last_report: string | null; last_scan_id: string | null }[] } | null)?.schedules ?? [];
+  const row = rows.find((r) => r.id === id);
+  if (!row || !row.last_report || !REPORT_FORMATS.includes(row.format as ReportFormat)) return null;
+  // The backend names these files itself; anything else is not offered as a file name.
+  const name = /^[a-z0-9-]{1,60}\.(pdf|json|csv|html|sarif)$/.test(row.last_report) ? row.last_report : `vista-scheduled-report.${row.format}`;
+  const bytes = await fetchBinary(`/api/reports/schedules/${id}/download`);
+  return bytes ? { bytes, format: row.format as ReportFormat, name, scanId: row.last_scan_id && isId(row.last_scan_id) ? row.last_scan_id : null } : null;
+}
+
 /** An approved remediation plan as Markdown or a patch. */
 export async function downloadRemediation(id: unknown, format: unknown, actor: string | null): Promise<Buffer | null> {
   if (!isId(id) || (format !== 'md' && format !== 'patch')) return null;

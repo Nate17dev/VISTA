@@ -81,7 +81,9 @@ const app = await electron.launch({
 const page = await app.firstWindow();
 page.on('pageerror', (e) => console.log('PAGEERROR', String(e)));
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 1000));
-await page.setViewportSize({ width: 1600, height: 1000 });
+// UI_PHONE=1: phone width, full-page shots and an overflow check instead of the reference diff
+const PHONE = process.env.UI_PHONE === '1';
+await page.setViewportSize(PHONE ? { width: 375, height: 812 } : { width: 1600, height: 1000 });
 const api = (m, p, b) => page.evaluate(([mm, pp, bb]) => window.vista.backend.request(mm, pp, bb), [m, p, b]);
 for (let i = 0; i < 60; i++) {
   if ((await page.evaluate(() => window.vista?.backend.status?.().then((s) => s.state))) === 'ready') break;
@@ -109,6 +111,26 @@ for (const [hash, name, ref] of shots) {
   // wait for the view itself, then for its entrance animation
   await page.locator('section[aria-label="Reasoning stack"], section[aria-label="Attack scenario"]').first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(2000);
+  if (PHONE) {
+    // the page scrolls inside <main>, so check every scroller, not just the document
+    const width = await page.evaluate(() => [
+      Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main, main *')].filter((e) => /(auto|scroll)/.test(getComputedStyle(e).overflowX)).map((e) => e.scrollWidth - e.clientWidth + window.innerWidth)),
+      window.innerWidth,
+    ]);
+    const phoneFile = path.join(OUT, `${name}-phone${THEME === 'light' ? '-light' : ''}.png`);
+    await page.screenshot({ path: phoneFile, fullPage: true });
+    const culprit = width[0] > width[1]
+      ? await page.evaluate(() => {
+          const wide = [...document.querySelectorAll('main *')]
+            .map((e) => ({ e, r: e.getBoundingClientRect() }))
+            .filter(({ r }) => r.right > window.innerWidth + 1 && r.width > 0)
+            .sort((a, b) => a.r.width - b.r.width)[0];
+          return wide ? `${wide.e.tagName.toLowerCase()}.${String(wide.e.className?.baseVal ?? wide.e.className).slice(0, 90)} right=${Math.round(wide.r.right)} w=${Math.round(wide.r.width)}` : 'unknown';
+        })
+      : '';
+    console.log('shot', name, 'phone', width[0] > width[1] ? `OVERFLOW ${width[0]}px > ${width[1]}px · ${culprit}` : 'no overflow');
+    continue;
+  }
   await page.mouse.move(1598, 998);
   const file = path.join(OUT, `${name}${THEME === 'light' ? '-light' : ''}.png`);
   await page.screenshot({ path: file });

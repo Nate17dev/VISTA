@@ -42,7 +42,7 @@ export function AnalystPage(): JSX.Element {
 
 function ViewChips({ view, onChange }: { view: View; onChange: (v: View) => void }): JSX.Element {
   return (
-    <div className="flex gap-[6px]" role="group" aria-label="AI Analysis views">
+    <div className="flex flex-wrap gap-[6px] [&>*]:whitespace-nowrap" role="group" aria-label="AI Analysis views">
       {(
         [
           ['scenario', 'Attack scenario'],

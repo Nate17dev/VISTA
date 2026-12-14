@@ -32,6 +32,7 @@ export interface DesktopPrefs {
   cursor: boolean;
   assistant: boolean;
   focusMode: boolean;
+  runInBackground: boolean;
   operator: string | null;
 }
 
@@ -65,6 +66,8 @@ export interface Bridge {
     onStatus: (cb: (status: BackendStatus) => void) => () => void;
     /** Opens the OS save dialog; the main process records the export. */
     saveReport: (scanId: string, format?: ReportFormat) => Promise<SaveResult>;
+    /** A scheduled report's last file, via the save dialog; the main process records the export. */
+    saveScheduledReport: (scheduleId: string) => Promise<SaveResult>;
     /** An approved plan as Markdown instructions or its patch, via the save dialog. */
     exportRemediation: (id: string, format?: 'md' | 'patch') => Promise<SaveResult>;
     /** Static PDF analysis of file bytes read in the renderer (picked or dropped). */

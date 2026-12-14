@@ -64,9 +64,30 @@ const ASSET_SEEDS: AssetSeed[] = [
 export const DEMO_ASSET_ROLE: Record<string, string> = Object.fromEntries(ASSET_SEEDS.map((a) => [a.name, a.role]));
 export const DEMO_ASSET_IP: Record<string, string> = Object.fromEntries(ASSET_SEEDS.map((a) => [a.name, a.ip]));
 
+/* Illustrative owners and operating systems for the demo workspace only. */
+const DEMO_OWNER: Record<string, string | null> = {
+  'Web tier': 'Platform team',
+  Databases: 'Data team',
+  'File servers': 'IT operations',
+  Network: 'Network team',
+  Endpoints: 'IT operations',
+  Unknown: null,
+};
+const DEMO_OS: Record<string, Asset['os']> = {
+  'Web tier': { name: 'Ubuntu 22.04', source: 'operator', accuracy: null, seen_at: null },
+  Databases: { name: 'Linux 5.x', source: 'nmap', accuracy: 94, seen_at: null },
+  'File servers': { name: 'Windows Server 2019', source: 'operator', accuracy: null, seen_at: null },
+  Network: { name: 'Cisco IOS', source: 'nmap', accuracy: 88, seen_at: null },
+  Endpoints: { name: 'Windows 11', source: 'nmap', accuracy: 91, seen_at: null },
+  Unknown: null,
+};
+
 export const DEMO_ASSETS: Asset[] = ASSET_SEEDS.map((a, i) => {
   const authorized = a.authorized ?? true;
+  const os = DEMO_OS[a.role] ?? null;
   return {
+    owner: DEMO_OWNER[a.role] ?? null,
+    os: os && os.source === 'nmap' ? { ...os, seen_at: daysAgo(3) } : os,
     id: `ast-${String(i + 1).padStart(3, '0')}`,
     host: a.name,
     name: a.name,

@@ -12,9 +12,9 @@ import { invalidate } from '@/lib/query';
  * desktop shell holds.
  * ──────────────────────────────────────────────────────────────────── */
 
-type Prefs = Pick<DesktopPrefs, 'theme' | 'sidebarCollapsed' | 'motion' | 'assistant' | 'operator'>;
+type Prefs = Pick<DesktopPrefs, 'theme' | 'sidebarCollapsed' | 'motion' | 'assistant' | 'operator' | 'runInBackground'>;
 
-const DEFAULT_PREFS: Prefs = { theme: initialTheme(), sidebarCollapsed: false, motion: 'full', assistant: true, operator: null };
+const DEFAULT_PREFS: Prefs = { theme: initialTheme(), sidebarCollapsed: false, motion: 'full', assistant: true, operator: null, runInBackground: false };
 const LOCAL_KEY = 'vista:prefs';
 /** A copy of the theme the renderer can read synchronously, so the first paint is already right. */
 export const THEME_KEY = 'vista:theme';
@@ -98,7 +98,7 @@ export function SessionProvider({ children }: { children: ReactNode }): JSX.Elem
     void api.prefs
       .get()
       .then((p) => {
-        const next: Prefs = { theme: p.theme === 'light' ? 'light' : 'dark', sidebarCollapsed: p.sidebarCollapsed, motion: p.motion, assistant: p.assistant, operator: p.operator ?? null };
+        const next: Prefs = { theme: p.theme === 'light' ? 'light' : 'dark', sidebarCollapsed: p.sidebarCollapsed, motion: p.motion, assistant: p.assistant, operator: p.operator ?? null, runInBackground: p.runInBackground === true };
         setPrefsState(next);
         setOperator((current) => current ?? next.operator);
       })

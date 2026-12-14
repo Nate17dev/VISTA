@@ -15,6 +15,8 @@ export interface VistaPrefs {
   cursor: boolean;
   assistant: boolean;
   focusMode: boolean;
+  /** Closing the window keeps VISTA in the tray, so scheduled reports still run. */
+  runInBackground: boolean;
   /** Name of the local operator, recorded on approvals and authorizations. */
   operator: string | null;
 }
@@ -28,6 +30,7 @@ const DEFAULTS: VistaPrefs = {
   cursor: true,
   assistant: true,
   focusMode: false,
+  runInBackground: false,
   operator: null,
 };
 
@@ -66,7 +69,7 @@ const ENUMS = {
   environment: ['production', 'staging', 'lab'],
   motion: ['full', 'reduced'],
 } as const;
-const FLAGS = ['sidebarCollapsed', 'cursor', 'assistant', 'focusMode'] as const;
+const FLAGS = ['sidebarCollapsed', 'cursor', 'assistant', 'focusMode', 'runInBackground'] as const;
 const OPERATOR = /^[\p{L}\p{N} .'_-]{1,60}$/u;
 
 /**

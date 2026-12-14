@@ -112,7 +112,10 @@ export function SurfaceStack({
   const skew = SKEW + tilt.current.x * 40;
   const layerY = (l: number): number => {
     const appear = ease((t - l * 0.14) / 0.7);
-    const bob = reduced ? 0 : Math.sin(t * 0.9 + l * 1.1) * 3.5;
+    // The float settles within 4 s, so nodes hold still to be read and clicked (moving content
+    // should not run on indefinitely); packets and glows keep animating.
+    const settle = Math.max(0, 1 - t / 4);
+    const bob = reduced ? 0 : Math.sin(t * 0.9 + l * 1.1) * 3.5 * settle * settle;
     return TOP + l * GAP + bob + (1 - appear) * 60 + tilt.current.y * l * 4;
   };
   const layerAlpha = (l: number): number => ease((t - l * 0.14) / 0.7);

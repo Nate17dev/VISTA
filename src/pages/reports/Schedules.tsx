@@ -173,7 +173,7 @@ export function SchedulesPanel({ onNew, live }: { onNew: () => void; live: boole
     }
   };
 
-  const cols = 'grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_60px_150px_minmax(0,1.4fr)_120px]';
+  const cols = 'grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_60px_150px_minmax(0,1.4fr)_160px]';
   return (
     <section className="card mt-5 overflow-hidden px-5" aria-label="Scheduled reports">
       <div className="flex items-center justify-between pt-[11px]">
@@ -224,6 +224,19 @@ export function SchedulesPanel({ onNew, live }: { onNew: () => void; live: boole
                 )}
               </span>
               <span className="flex justify-end gap-[6px]">
+                <IconButton
+                  label={s.last_report ? `Save ${s.last_report}` : 'No report file yet'}
+                  disabled={!s.last_report || busy === s.id}
+                  onClick={() =>
+                    void act(s.id, async () => {
+                      const r = await api.saveScheduledReport(s.id);
+                      if (r.error) throw new Error(r.error);
+                      if (r.saved) toast.success('Report saved');
+                    })
+                  }
+                >
+                  Save
+                </IconButton>
                 <IconButton label={`Run ${s.name} now`} disabled={busy === s.id} onClick={() => void act(s.id, () => api.runReportSchedule(s.id, operator ?? undefined), 'Report written')}>
                   Run now
                 </IconButton>

@@ -134,6 +134,11 @@ results.events = [];
 let gone = null;
 page.on('crash', () => (gone = 'renderer crashed'));
 page.on('close', () => (gone ??= 'window closed'));
+// Every route change, with its time, for diagnosing a step that ends up on the wrong page.
+results.navigations = [];
+page.on('framenavigated', (frame) => {
+  if (frame === page.mainFrame()) results.navigations.push(`${new Date().toISOString()} ${frame.url().replace(/^.*?#/, '#')}`);
+});
 const shellLog = fs.createWriteStream(path.join(OUT, 'electron.log'));
 app.process().stdout?.pipe(shellLog);
 app.process().stderr?.pipe(shellLog);
@@ -168,7 +173,12 @@ async function step(name, fn) {
     results.steps.push({ name, ok: true, ms: Date.now() - t });
     log(`✓ ${name}`);
   } catch (err) {
-    results.steps.push({ name, ok: false, ms: Date.now() - t, error: String(err).slice(0, 2500) });
+    // Where the app actually was when the step failed (route, heading, windows), for diagnosis.
+    const where = await page
+      .evaluate(() => `hash=${window.location.hash} h1=${document.querySelector('h1')?.textContent ?? 'none'} dialogs=${document.querySelectorAll('[role=dialog]').length}`)
+      .catch((e) => `page unavailable: ${String(e).slice(0, 120)}`);
+    const windows = app.windows().length;
+    results.steps.push({ name, ok: false, ms: Date.now() - t, error: `${String(err).slice(0, 2500)}\n[at failure] ${where} windows=${windows}` });
     log(`✗ ${name}: ${String(err).slice(0, 300)}`);
     await shot(`FAILED-${name.replace(/\W+/g, '-')}`).catch(() => undefined);
   }
@@ -655,6 +665,14 @@ if (PACKAGED) {
   const alive = /vista-backend\.exe/i.test(left);
   results.steps.push({ name: 'clean shutdown: no backend process left', ok: !alive, ms: 0, error: alive ? left.trim() : undefined });
   log(`${alive ? '✗' : '✓'} clean shutdown: no backend process left`);
+}
+// Keep the backend's own log when something failed: the temporary home is deleted next.
+if (results.steps.some((s) => !s.ok)) {
+  try {
+    fs.copyFileSync(path.join(HOME, 'logs', 'backend.log'), path.join(OUT, 'backend.log'));
+  } catch {
+    /* no backend log */
+  }
 }
 fs.rmSync(HOME, { recursive: true, force: true });
 

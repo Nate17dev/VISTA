@@ -218,6 +218,12 @@ describe('preference sanitizer', () => {
     );
   });
 
+  test('run-in-background is a true/false choice only', () => {
+    assert.deepEqual(sanitizePrefs({ runInBackground: true }), { runInBackground: true });
+    assert.deepEqual(sanitizePrefs({ runInBackground: false }), { runInBackground: false });
+    assert.deepEqual(sanitizePrefs({ runInBackground: 'yes' }), {});
+  });
+
   test('accepts a plain operator name and rejects anything else', () => {
     assert.deepEqual(sanitizePrefs({ operator: '  Priya N. ' }), { operator: 'Priya N.' });
     assert.deepEqual(sanitizePrefs({ operator: null }), { operator: null });

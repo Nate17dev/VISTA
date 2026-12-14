@@ -249,6 +249,11 @@ export const api = {
     request<ReportSchedule>('PUT', `${paths.reportSchedules}/${id}`, input),
   deleteReportSchedule: (id: string, actor?: string) => request<{ ok: true }>('DELETE', `${paths.reportSchedules}/${id}`, { actor }),
   runReportSchedule: (id: string, actor?: string) => request<ReportSchedule>('POST', `${paths.reportSchedules}/${id}/run`, { actor }),
+  saveScheduledReport: async (scheduleId: string): Promise<SaveResult> => {
+    const b = bridge();
+    if (!b || mode !== 'live') throw new ApiError(503, 'Saving reports needs the VISTA desktop app');
+    return b.backend.saveScheduledReport(scheduleId);
+  },
   saveReport: async (scanId: string, format: ReportFormat = 'pdf'): Promise<SaveResult> => {
     const b = bridge();
     if (!b || mode !== 'live') throw new ApiError(503, 'Saving reports needs the VISTA backend');

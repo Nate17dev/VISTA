@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, nativeTheme, Menu, dialog, session, IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, nativeTheme, Menu, Tray, dialog, session, IpcMainInvokeEvent } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +12,7 @@ import {
   uploadPdf,
   isAllowedCall,
   REPORT_FORMATS,
+  downloadScheduledReport,
   type ReportFormat,
   onBackendStatus,
   startBackend,
@@ -34,11 +35,39 @@ const APP_URL = pathToFileURL(path.join(__dirname, '../dist/')).href;
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  });
+  app.on('second-instance', () => showWindow());
+}
+
+/* Run in background (opt-in): closing the window hides VISTA to the tray so
+ * the backend - and its report scheduler - keep running. Quit from the tray. */
+let quitting = false;
+let tray: Tray | null = null;
+app.on('before-quit', () => {
+  quitting = true;
+});
+
+function showWindow(): void {
+  if (!mainWindow) {
+    if (app.isReady()) createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function ensureTray(): void {
+  if (tray) return;
+  tray = new Tray(path.join(__dirname, '../build/icon.ico'));
+  tray.setToolTip('VISTA - running in the background for scheduled reports');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Open VISTA', click: () => showWindow() },
+      { type: 'separator' },
+      { label: 'Quit VISTA', click: () => { quitting = true; app.quit(); } },
+    ]),
+  );
+  tray.on('click', () => showWindow());
 }
 
 function createWindow(): void {
@@ -105,7 +134,14 @@ function createWindow(): void {
   };
   mainWindow.on('resize', scheduleBoundsSave);
   mainWindow.on('move', scheduleBoundsSave);
-  mainWindow.on('close', persistBounds);
+  mainWindow.on('close', (event) => {
+    persistBounds();
+    if (!quitting && readPrefs().runInBackground) {
+      event.preventDefault();
+      ensureTray();
+      mainWindow?.hide();
+    }
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -221,6 +257,23 @@ ipcMain.handle('vista:report:save', async (event, scanId: unknown, format: unkno
   await fs.promises.writeFile(choice.filePath, bytes);
   // Recorded by the main process itself, so the renderer cannot skip it.
   await callBackend('POST', `/api/scans/${scanId}/report/exported`, { format: fmt, actor: readPrefs().operator ?? null });
+  return { saved: true, error: null };
+});
+
+ipcMain.handle('vista:report:save-scheduled', async (event, scheduleId: unknown) => {
+  if (!fromApp(event) || !mainWindow) return { saved: false, error: 'Not permitted' };
+  const file = await downloadScheduledReport(scheduleId);
+  if (!file) return { saved: false, error: 'This schedule has no report file yet' };
+  const choice = await dialog.showSaveDialog(mainWindow, {
+    title: 'Save scheduled VISTA report',
+    defaultPath: file.name,
+    filters: [REPORT_FILTERS[file.format]],
+  });
+  if (choice.canceled || !choice.filePath) return { saved: false, error: null };
+  await fs.promises.writeFile(choice.filePath, file.bytes);
+  if (file.scanId) {
+    await callBackend('POST', `/api/scans/${file.scanId}/report/exported`, { format: file.format, actor: readPrefs().operator ?? null });
+  }
   return { saved: true, error: null };
 });
 

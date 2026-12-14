@@ -211,17 +211,17 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
           <div className="min-h-0 flex-1">
             <ReasoningLayers evidence={evidence} steps={steps} cia={cia} selected={step} onSelect={setStep} />
           </div>
-          <div className="flex items-center gap-[14px] text-[10px] text-ink-muted">
+          <div className="flex flex-wrap items-center gap-x-[14px] gap-y-1 text-[10px] text-ink-muted">
             <span className="flex items-center gap-[6px]">
               <span className="w-[22px] border-t" style={{ borderColor: 'rgb(var(--c-viz))' }} /> observed
             </span>
             <span className="flex items-center gap-[6px]">
               <span className="w-[22px] border-t border-dashed border-ai" /> AI inference
             </span>
-            <span className="text-ink-faint">solid = scanner fact · dashed = AI inference · facts rise to the reasoning layer, not to a step · no claim is labelled speculative by the record</span>
+            <span className="min-w-0 basis-full text-ink-faint sm:basis-auto">solid = scanner fact · dashed = AI inference · facts rise to the reasoning layer, not to a step · no claim is labelled speculative by the record</span>
           </div>
         </div>
-        <aside className="my-[38px] ml-[20px] flex flex-col rounded-[8px] border border-ai/40 bg-ai/[0.05] px-5 py-[14px]" aria-label="Selected step">
+        <aside className="mt-4 flex min-w-0 flex-col rounded-[8px] border border-ai/40 bg-ai/[0.05] px-5 py-[14px] xl:my-[38px] xl:ml-[20px]" aria-label="Selected step">
           <p className="panel-title text-ai-soft">
             Selected · step {steps.length ? step + 1 : 0} of {steps.length}
           </p>
@@ -251,7 +251,7 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
           </p>
         </aside>
       </section>
-      <div className="mt-5 grid gap-5 xl:h-[300px] xl:grid-cols-[580px_minmax(0,1fr)_400px]">
+      <div className="mt-5 grid gap-5 xl:h-[300px] xl:grid-cols-[580px_minmax(0,1fr)_400px] [&>*]:min-w-0">
         <section className="card px-5 pb-[12px] pt-[12px]" aria-label="Claims and evidence">
           <h2 className="panel-title text-ai-soft">✦ Claims ↔ evidence</h2>
           <ul className="mt-[9px] space-y-[6px]">
@@ -261,7 +261,7 @@ export function StackView({ finding: f, analysis: a }: { finding: Finding; analy
                 <span className="min-w-0 flex-1 truncate text-ink" title={c.text}>
                   {c.text}
                 </span>
-                <span className="shrink-0 font-mono text-[8.5px] text-ink-faint">{c.source}</span>
+                <span className="max-w-[38%] shrink-0 truncate font-mono text-[8.5px] text-ink-faint" title={c.source}>{c.source}</span>
                 <span className={cn('shrink-0 rounded-[3px] border px-[5px] text-[8.5px] leading-[14px]', c.label === 'observed' ? 'border-ok/40 bg-ok/10 text-ok' : 'border-sev-medium/40 bg-sev-medium/10 text-sev-medium')}>{c.label}</span>
               </li>
             ))}
