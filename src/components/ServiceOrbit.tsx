@@ -7,7 +7,7 @@ const OK = 'rgb(var(--c-ok))';
 const WARN = 'rgb(var(--c-warn))';
 const IDLE = 'rgb(var(--c-ink-faint))';
 const AI = 'rgb(var(--c-ai))';
-const CYAN = 'rgb(var(--c-accent))';
+const CYAN = 'rgb(var(--c-viz))';
 
 const W = 1000;
 const H = 560;
@@ -195,7 +195,7 @@ export function ServiceOrbit({
         </g>
 
         <g>
-          <ellipse cx={CX} cy={CY} rx={60} ry={24} fill="rgb(var(--c-accent) / 0.08)" stroke={CYAN} strokeWidth={2} />
+          <ellipse cx={CX} cy={CY} rx={60} ry={24} fill="rgb(var(--c-viz) / 0.08)" stroke={CYAN} strokeWidth={2} />
           <ellipse cx={CX} cy={CY} rx={44} ry={16} fill="none" stroke={CYAN} strokeOpacity={0.5} />
           <circle cx={CX} cy={CY} r={22} fill="rgb(var(--c-panel))" stroke={CYAN} strokeWidth={2} />
           <path d={`M ${CX - 8} ${CY - 8} L ${CX} ${CY + 8} L ${CX + 8} ${CY - 8}`} fill="none" stroke={CYAN} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />

@@ -58,9 +58,9 @@ export function NetworkField({ className, density = 34 }: { className?: string; 
           <rect width="1000" height="600" fill="url(#nf-fade)" />
         </mask>
         <linearGradient id="nf-sweep" x1="0" x2="1">
-          <stop offset="0%" stopColor="rgb(var(--c-accent))" stopOpacity="0" />
-          <stop offset="50%" stopColor="rgb(var(--c-accent))" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="rgb(var(--c-accent))" stopOpacity="0" />
+          <stop offset="0%" stopColor="rgb(var(--c-viz))" stopOpacity="0" />
+          <stop offset="50%" stopColor="rgb(var(--c-viz))" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="rgb(var(--c-viz))" stopOpacity="0" />
         </linearGradient>
       </defs>
       <g mask="url(#nf-mask)">
@@ -78,7 +78,7 @@ export function NetworkField({ className, density = 34 }: { className?: string; 
                 y1={nodes[a].y}
                 x2={nodes[b].x}
                 y2={nodes[b].y}
-                stroke="rgb(var(--c-accent))"
+                stroke="rgb(var(--c-viz))"
                 strokeOpacity={0.55}
                 strokeWidth={1}
                 strokeDasharray="2 22"
@@ -106,7 +106,7 @@ export function NetworkField({ className, density = 34 }: { className?: string; 
               cx={n.x}
               cy={n.y}
               r={n.r}
-              fill={n.kind === 'vuln' ? 'rgb(var(--sev-critical))' : n.kind === 'host' ? 'rgb(var(--c-accent))' : 'rgb(255 255 255 / 0.5)'}
+              fill={n.kind === 'vuln' ? 'rgb(var(--sev-critical))' : n.kind === 'host' ? 'rgb(var(--c-viz))' : 'rgb(255 255 255 / 0.5)'}
               fillOpacity={n.kind === 'service' ? 0.55 : 0.9}
             />
           </g>

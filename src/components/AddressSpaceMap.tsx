@@ -12,7 +12,7 @@ const MIN_W = 420;
 const MAX_SCALE = 2;
 const MAX_CALLOUTS = 5;
 
-const AUTH = { hue: 'var(--c-accent)', label: 'rgb(var(--c-accent))' };
+const AUTH = { hue: 'var(--c-viz)', label: 'rgb(var(--c-viz))' };
 const OUT = { hue: 'var(--sev-medium)', label: 'rgb(var(--sev-medium))' };
 
 export type BlockScope = 'authorized' | 'unverified';
@@ -101,9 +101,9 @@ export function AddressSpaceMap({
           <polygon points={plane} />
         </clipPath>
         <linearGradient id="asm-beam" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="rgb(var(--c-accent))" stopOpacity="0" />
-          <stop offset="0.85" stopColor="rgb(var(--c-accent))" stopOpacity="0.28" />
-          <stop offset="1" stopColor="rgb(var(--c-accent))" stopOpacity="0.9" />
+          <stop offset="0" stopColor="rgb(var(--c-viz))" stopOpacity="0" />
+          <stop offset="0.85" stopColor="rgb(var(--c-viz))" stopOpacity="0.28" />
+          <stop offset="1" stopColor="rgb(var(--c-viz))" stopOpacity="0.9" />
         </linearGradient>
         {[AUTH, OUT].map((c, i) => (
           <g key={i}>
@@ -120,7 +120,7 @@ export function AddressSpaceMap({
       </defs>
 
       {/* the plane: a soft base glow, then tiles that ripple outward from the corner */}
-      <polygon points={plane} fill="rgb(var(--c-accent) / 0.05)" filter="url(#asm-soft)" />
+      <polygon points={plane} fill="rgb(var(--c-viz) / 0.05)" filter="url(#asm-soft)" />
       {ordered.map((b) => {
         const [cx, cy] = center(b);
         const pts = [`${cx},${cy - CELL_H / 2 + 1}`, `${cx + CELL_W / 2 - 2},${cy}`, `${cx},${cy + CELL_H / 2 - 1}`, `${cx - CELL_W / 2 + 2},${cy}`].join(' ');

@@ -208,8 +208,8 @@ export function LoginScreen(): JSX.Element {
           aria-hidden
         >
           <ThreatGlobe size={640} className="h-auto w-full max-w-[680px]" />
-          <div className="pointer-events-none absolute bottom-[12%] right-[6%] rounded-lg border border-line-strong bg-panel/70 px-3 py-2 font-mono text-[10.5px] leading-[16px] text-ink-muted backdrop-blur">
-            <span className="text-accent">●</span> attack paths · <span className="text-ai">●</span> scanners in orbit
+          <div className="pointer-events-none absolute bottom-[12%] right-[6%] rounded-full border border-line-strong bg-panel/70 px-3.5 py-1.5 text-[11px] leading-[16px] text-ink-muted backdrop-blur">
+            <span className="text-[rgb(var(--c-viz))]">●</span> attack paths · <span className="text-ai">●</span> scanners in orbit · drag to spin, click to pulse
           </div>
         </motion.div>
       </div>

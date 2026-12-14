@@ -86,7 +86,7 @@ export function PriorityWheel({
     >
       <defs>
         <radialGradient id="pw-glow">
-          <stop offset="0%" stopColor="rgb(var(--c-accent))" stopOpacity={0.1} />
+          <stop offset="0%" stopColor="rgb(var(--c-viz))" stopOpacity={0.1} />
           <stop offset="60%" stopColor="rgb(var(--c-ai))" stopOpacity={0.04} />
           <stop offset="100%" stopColor="rgb(var(--c-panel))" stopOpacity={0} />
         </radialGradient>
@@ -154,7 +154,7 @@ export function PriorityWheel({
               </title>
             </path>
             {exposed ? (
-              <circle cx={dx} cy={dy} r={2.4} fill="rgb(var(--c-accent))" />
+              <circle cx={dx} cy={dy} r={2.4} fill="rgb(var(--c-viz))" />
             ) : (
               <circle cx={dx} cy={dy} r={1.6} fill="rgb(var(--c-line) / 0.35)" />
             )}
@@ -173,7 +173,7 @@ export function PriorityWheel({
 
       {/* the centre dial: a clean disc with a thin accent ring */}
       <circle r={CORE_R} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-line) / 0.18)" filter="url(#pw-shadow)" />
-      <circle r={CORE_R - 7} fill="none" stroke="rgb(var(--c-accent) / 0.35)" strokeWidth={1.5} strokeDasharray="1 5" strokeLinecap="round" />
+      <circle r={CORE_R - 7} fill="none" stroke="rgb(var(--c-viz) / 0.35)" strokeWidth={1.5} strokeDasharray="1 5" strokeLinecap="round" />
       <text y={2} textAnchor="middle" className="fill-ink font-display" fontSize={30} fontWeight={700}>
         {findings.length}
       </text>

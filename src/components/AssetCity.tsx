@@ -94,7 +94,7 @@ export function AssetCity({
           <feGaussianBlur stdDeviation="3.5" />
         </filter>
         <pattern id="city-grid" width={CW / 2} height={CH / 2} patternUnits="userSpaceOnUse">
-          <path d={`M0 0 L${CW / 2} ${CH / 2}`} stroke="rgb(var(--c-accent) / 0.10)" strokeWidth="0.6" />
+          <path d={`M0 0 L${CW / 2} ${CH / 2}`} stroke="rgb(var(--c-viz) / 0.10)" strokeWidth="0.6" />
         </pattern>
       </defs>
 
@@ -107,7 +107,7 @@ export function AssetCity({
         const ly = (d[1] + c[1]) / 2 + 16;
         return (
           <g key={p.label}>
-            <polygon points={pts([a, b, c, d])} fill="rgb(var(--c-accent) / 0.045)" stroke="rgb(var(--c-accent) / 0.35)" strokeWidth={1} />
+            <polygon points={pts([a, b, c, d])} fill="rgb(var(--c-viz) / 0.045)" stroke="rgb(var(--c-viz) / 0.35)" strokeWidth={1} />
             <polygon points={pts([a, b, c, d])} fill="url(#city-grid)" />
             <text x={lx} y={ly} textAnchor="middle" className="fill-accent/70 font-mono" fontSize={10.5} letterSpacing={1}>
               {p.label.toUpperCase()}
@@ -142,10 +142,10 @@ export function AssetCity({
             <polygon points={pts(top)} fill={color} stroke={stroke} strokeWidth={active ? 1.4 : 0.5} />
             {m.exposed && (
               <g pointerEvents="none">
-                <ellipse cx={bx} cy={by - 16} rx={14} ry={7} fill="rgb(var(--c-accent))" opacity={0.35} filter="url(#city-beacon)" />
-                <ellipse cx={bx} cy={by - 16} rx={9} ry={4.5} fill="none" stroke="rgb(var(--c-accent))" strokeOpacity={0.8} />
-                <circle cx={bx} cy={by - 16} r={2.6} fill="rgb(var(--c-accent-soft))" />
-                <line x1={bx} y1={by - 13} x2={bx} y2={by} stroke="rgb(var(--c-accent))" strokeOpacity={0.5} />
+                <ellipse cx={bx} cy={by - 16} rx={14} ry={7} fill="rgb(var(--c-viz))" opacity={0.35} filter="url(#city-beacon)" />
+                <ellipse cx={bx} cy={by - 16} rx={9} ry={4.5} fill="none" stroke="rgb(var(--c-viz))" strokeOpacity={0.8} />
+                <circle cx={bx} cy={by - 16} r={2.6} fill="rgb(var(--c-viz))" />
+                <line x1={bx} y1={by - 13} x2={bx} y2={by} stroke="rgb(var(--c-viz))" strokeOpacity={0.5} />
               </g>
             )}
           </g>
@@ -163,7 +163,7 @@ export function AssetCity({
         return (
           <g pointerEvents="none">
             <line x1={x} y1={y - 6} x2={lx} y2={ly + 18} stroke="rgb(var(--c-ink))" strokeOpacity={0.6} />
-            <rect x={lx} y={ly} width={w} height={36} rx={5} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeOpacity={0.6} />
+            <rect x={lx} y={ly} width={w} height={36} rx={5} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-viz))" strokeOpacity={0.6} />
             <text x={lx + 10} y={ly + 15} className="fill-ink" fontSize={11} fontWeight={600}>
               {line1}
             </text>

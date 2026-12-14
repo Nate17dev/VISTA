@@ -17,14 +17,14 @@ const H = 490;
 
 /** Anchor points measured from the reference, used in order of group size. */
 const ANCHORS: { x: number; y: number; rx: number; ry: number; tint: string }[] = [
-  { x: 208, y: 155, rx: 125, ry: 62, tint: 'rgb(var(--c-accent))' },
-  { x: 633, y: 92, rx: 135, ry: 52, tint: 'rgb(var(--c-ai))' },
+  { x: 208, y: 155, rx: 125, ry: 62, tint: 'rgb(var(--c-viz))' },
+  { x: 633, y: 92, rx: 135, ry: 52, tint: 'rgb(var(--c-viz-2))' },
   { x: 823, y: 228, rx: 105, ry: 52, tint: 'rgb(var(--sev-medium))' },
   { x: 713, y: 380, rx: 92, ry: 45, tint: 'rgb(var(--c-ok))' },
   { x: 338, y: 368, rx: 100, ry: 48, tint: 'rgb(var(--sev-low))' },
   { x: 578, y: 290, rx: 92, ry: 45, tint: 'rgb(var(--sev-medium))' },
-  { x: 470, y: 230, rx: 80, ry: 40, tint: 'rgb(var(--c-ai))' },
-  { x: 120, y: 345, rx: 80, ry: 40, tint: 'rgb(var(--c-accent))' },
+  { x: 470, y: 230, rx: 80, ry: 40, tint: 'rgb(var(--c-viz-2))' },
+  { x: 120, y: 345, rx: 80, ry: 40, tint: 'rgb(var(--c-viz))' },
 ];
 
 const ROLE_GROUP: Record<Role, string> = {

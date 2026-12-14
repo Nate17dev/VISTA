@@ -1,230 +1,502 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 
-/**
- * A rotating 3D globe of network nodes for the sign-in screen.
- *
- * Real 3D, no WebGL library: points sit on a sphere (Fibonacci lattice),
- * are rotated with a 3x3 matrix every frame and projected with perspective
- * into SVG. Points on the far side fade and shrink, so depth reads clearly.
- * The mouse tilts the globe. Purely decorative: it shows no data.
- */
+/* ────────────────────────────────────────────────────────────────────
+ * The login globe: a canvas-rendered, lit 3D sphere. Decorative only
+ * (illustrative, not live data). Drag to spin with momentum, the globe
+ * leans toward the cursor, and a click sends a scan pulse from that point
+ * with probe arcs to the nearest hosts.
+ * ──────────────────────────────────────────────────────────────────── */
 
 type V3 = [number, number, number];
 
-const N = 420; // lattice points
-const R = 1;
-const CAMERA = 3.4; // camera distance, in radii
+const fromLatLon = (lat: number, lon: number): V3 => [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+const norm = (v: V3): V3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-// Deterministic pseudo-random, so the globe looks the same every launch.
-function rng(seed: number): () => number {
-  let s = seed;
-  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+function slerp(a: V3, b: V3, t: number): V3 {
+  const d = Math.min(1, Math.max(-1, dot(a, b)));
+  const om = Math.acos(d);
+  if (om < 1e-4) return a;
+  const s = Math.sin(om);
+  const k1 = Math.sin((1 - t) * om) / s;
+  const k2 = Math.sin(t * om) / s;
+  return [a[0] * k1 + b[0] * k2, a[1] * k1 + b[1] * k2, a[2] * k1 + b[2] * k2];
 }
 
-function lattice(n: number): V3[] {
-  const pts: V3[] = [];
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (i / (n - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const t = golden * i;
-    pts.push([Math.cos(t) * r * R, y * R, Math.sin(t) * r * R]);
-  }
-  return pts;
+/** A smooth pseudo-landmass, so the dot globe has continents to read. */
+function land(lat: number, lon: number): number {
+  return Math.sin(3 * lon + 1.3) * Math.cos(2 * lat) + 0.6 * Math.sin(5 * lon - 2 * lat + 0.7) + 0.45 * Math.cos(7 * lat + 2 * lon) + 0.25 * Math.sin(11 * lon + 3 * lat);
 }
 
-/** Points along the great circle between a and b, lifted off the surface in the middle. */
-function arc(a: V3, b: V3, steps = 28): V3[] {
-  const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
-  const omega = Math.acos(dot);
+const N_DOTS = 2400;
+const DOTS: { p: V3; land: boolean }[] = Array.from({ length: N_DOTS }, (_, i) => {
+  const y = 1 - (i / (N_DOTS - 1)) * 2;
+  const r = Math.sqrt(1 - y * y);
+  const th = i * Math.PI * (3 - Math.sqrt(5));
+  const p: V3 = [Math.cos(th) * r, y, Math.sin(th) * r];
+  const lat = Math.asin(y);
+  const lon = Math.atan2(p[0], p[2]);
+  return { p, land: land(lat, lon) > 0.42 && Math.abs(lat) < 1.3 };
+});
+
+// hosts sit on land, spread around the globe
+const HOSTS: V3[] = (() => {
+  const lands = DOTS.filter((d) => d.land);
+  const step = Math.max(1, Math.floor(lands.length / 18));
   const out: V3[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const s = Math.sin(omega) || 1;
-    const k1 = Math.sin((1 - t) * omega) / s;
-    const k2 = Math.sin(t * omega) / s;
-    const lift = 1 + Math.sin(Math.PI * t) * 0.16 * omega;
-    out.push([(a[0] * k1 + b[0] * k2) * lift, (a[1] * k1 + b[1] * k2) * lift, (a[2] * k1 + b[2] * k2) * lift]);
-  }
+  for (let k = 0; out.length < 18 && k < lands.length; k += step) out.push(lands[k]!.p);
   return out;
+})();
+
+// each host links to its two nearest neighbours
+const ARCS: [number, number, number][] = (() => {
+  const seen = new Set<string>();
+  const out: [number, number, number][] = [];
+  HOSTS.forEach((h, i) => {
+    HOSTS.map((o, j) => ({ j, d: dot(h, o) }))
+      .filter((x) => x.j !== i)
+      .sort((a, b) => b.d - a.d)
+      .slice(0, 2)
+      .forEach(({ j }) => {
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push([i, j, (out.length * 0.37) % 1]);
+      });
+  });
+  return out;
+})();
+
+const STARS = Array.from({ length: 140 }, (_, i) => {
+  const r = (n: number): number => {
+    const x = Math.sin(i * 91.17 + n * 47.3) * 9631.7;
+    return x - Math.floor(x);
+  };
+  return { x: r(1), y: r(2), s: 0.3 + r(3) * 1.2, d: 0.2 + r(4) * 0.8, ph: r(5) * 6.28 };
+});
+
+interface Palette {
+  viz: string;
+  ai: string;
+  ink: string;
+  crit: string;
+  body0: string;
+  body1: string;
+  light: boolean;
 }
 
-function rotate(p: V3, yaw: number, pitch: number): V3 {
-  const [x, y, z] = p;
-  const cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const x1 = x * cy + z * sy;
-  const z1 = -x * sy + z * cy;
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
+function readPalette(): Palette {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n: string, fb: string): string => cs.getPropertyValue(n).trim().split(/\s+/).join(',') || fb;
+  const light = document.documentElement.dataset.theme === 'light';
+  return {
+    viz: v('--c-viz', '190,242,100'),
+    ai: v('--c-ai', '167,139,250'),
+    ink: v('--c-ink', '244,244,245'),
+    crit: v('--sev-critical', '251,94,120'),
+    body0: light ? '255,255,255' : '58,66,52',
+    body1: light ? '206,216,232' : '12,14,13',
+    light,
+  };
 }
 
-/** Fractional part in [0, 1), safe for negative input. */
-const frac = (x: number): number => ((x % 1) + 1) % 1;
-
-const SEV = ['var(--sev-critical)', 'var(--sev-high)', 'var(--sev-medium)', 'var(--c-accent)'];
+/** Draws a 3D polyline, lifting the pen wherever a point is hidden. */
+function strokeVisible(ctx: CanvasRenderingContext2D, pts: { x: number; y: number; vis: boolean }[]): void {
+  ctx.beginPath();
+  let pen = false;
+  for (const q of pts) {
+    if (q.vis) {
+      if (pen) ctx.lineTo(q.x, q.y);
+      else ctx.moveTo(q.x, q.y);
+      pen = true;
+    } else pen = false;
+  }
+  ctx.stroke();
+}
 
 export function ThreatGlobe({ size = 560, className }: { size?: number; className?: string }): JSX.Element {
+  const ref = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
-  const svg = useRef<SVGSVGElement>(null);
-  const [t, setT] = useState(0);
-  const tilt = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
-
-  const model = useMemo(() => {
-    const rand = rng(7);
-    const points = lattice(N);
-    // ~22 "hosts": highlighted nodes with a severity colour.
-    const hosts = Array.from({ length: 22 }, () => {
-      const i = Math.floor(rand() * N);
-      const r = rand();
-      return { p: points[i], sev: r < 0.14 ? 0 : r < 0.36 ? 1 : r < 0.6 ? 2 : 3, phase: rand() * Math.PI * 2 };
-    });
-    // Arcs between hosts: the "paths" an attacker could take.
-    // Each arc joins a host to its nearest neighbour, so paths stay short and hug the surface.
-    const dist = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-    const arcs = Array.from({ length: 10 }, (_, k) => {
-      const from = hosts[k * 2];
-      const to = hosts
-        .filter((h) => h !== from && dist(h.p, from.p) > 0.25)
-        .reduce((best, h) => (dist(h.p, from.p) < dist(best.p, from.p) ? h : best));
-      return { pts: arc(from.p, to.p), sev: from.sev, offset: rand() };
-    });
-    // Two orbit rings, tilted.
-    const ring = (tiltA: number, radius: number): V3[] =>
-      Array.from({ length: 96 }, (_, i) => {
-        const a = (i / 96) * Math.PI * 2;
-        return rotate([Math.cos(a) * radius, 0, Math.sin(a) * radius], 0, tiltA);
-      });
-    return { points, hosts, arcs, rings: [ring(0.42, 1.32), ring(-0.9, 1.18)] };
-  }, []);
 
   useEffect(() => {
-    if (reduced) return;
-    let raf = 0;
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let pal = readPalette();
+    const themeWatch = new MutationObserver(() => {
+      pal = readPalette();
+      if (reduced) raf = requestAnimationFrame(frame);
+    });
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    let W = 0;
+    let H = 0;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const fit = (): void => {
+      const r = canvas.getBoundingClientRect();
+      W = r.width;
+      H = r.height;
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (reduced) raf = requestAnimationFrame(frame);
+    };
+    const ro = new ResizeObserver(fit);
+
+    // rotation: yaw spins, pitch tilts; velocity carries momentum after a drag
+    let yaw = 0.6;
+    let pitch = -0.32;
+    let vYaw = 0.0016;
+    const lean = { x: 0, y: 0 };
+    let leanTarget = { x: 0, y: 0 };
+    let drag: { x: number; y: number; yaw: number; pitch: number; t: number; lx: number } | null = null;
+    const pulses: { p: V3; t0: number; targets: number[] }[] = [];
+
+    const rotate = (p: V3, yw: number, pt: number): V3 => {
+      const cy = Math.cos(yw);
+      const sy = Math.sin(yw);
+      const x1 = p[0] * cy + p[2] * sy;
+      const z1 = -p[0] * sy + p[2] * cy;
+      const cp = Math.cos(pt);
+      const sp = Math.sin(pt);
+      return [x1, p[1] * cp - z1 * sp, p[1] * sp + z1 * cp];
+    };
+    const unrotate = (v: V3, yw: number, pt: number): V3 => {
+      const cp = Math.cos(-pt);
+      const sp = Math.sin(-pt);
+      const y1 = v[1] * cp - v[2] * sp;
+      const z1 = v[1] * sp + v[2] * cp;
+      const cy = Math.cos(-yw);
+      const sy = Math.sin(-yw);
+      return [v[0] * cy + z1 * sy, y1, -v[0] * sy + z1 * cy];
+    };
+    const view = (): { cx: number; cy: number; R: number; yw: number; pt: number } => ({
+      cx: W / 2 + lean.x * 14,
+      cy: H / 2 + lean.y * 10,
+      R: Math.min(W, H) * 0.34,
+      yw: yaw + lean.x * 0.15,
+      pt: pitch + lean.y * 0.12,
+    });
+
+    const onDown = (e: PointerEvent): void => {
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      drag = { x: e.clientX, y: e.clientY, yaw, pitch, t: performance.now(), lx: e.clientX };
+    };
+    const onMove = (e: PointerEvent): void => {
+      const r = canvas.getBoundingClientRect();
+      leanTarget = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 };
+      if (!drag) return;
+      const now = performance.now();
+      yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
+      pitch = Math.max(-1.1, Math.min(1.1, drag.pitch + (e.clientY - drag.y) * 0.006));
+      vYaw = (((e.clientX - drag.lx) * 0.008) / Math.max(8, now - drag.t)) * 16;
+      drag.lx = e.clientX;
+      drag.t = now;
+      if (reduced) raf = requestAnimationFrame(frame);
+    };
+    const onUp = (e: PointerEvent): void => {
+      canvas.style.cursor = 'grab';
+      const moved = drag ? Math.hypot(e.clientX - drag.x, e.clientY - drag.y) : 99;
+      drag = null;
+      if (moved > 4) return;
+      // a click: find the point on the globe under the cursor and pulse from it
+      const r = canvas.getBoundingClientRect();
+      const { cx, cy, R, yw, pt } = view();
+      const mx = (e.clientX - r.left - cx) / R;
+      const my = -(e.clientY - r.top - cy) / R;
+      const d2 = mx * mx + my * my;
+      if (d2 > 1) return;
+      const p = norm(unrotate([mx, my, Math.sqrt(1 - d2)], yw, pt));
+      const targets = HOSTS.map((h, i) => ({ i, d: dot(h, p) }))
+        .sort((a, b) => b.d - a.d)
+        .slice(0, 3)
+        .map((x) => x.i);
+      pulses.push({ p, t0: performance.now(), targets });
+      if (pulses.length > 5) pulses.shift();
+      if (reduced) raf = requestAnimationFrame(frame);
+    };
+    const onLeave = (): void => {
+      leanTarget = { x: 0, y: 0 };
+    };
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointerleave', onLeave);
+
     const start = performance.now();
-    const loop = (now: number): void => {
-      const g = tilt.current;
-      g.x += (g.tx - g.x) * 0.06;
-      g.y += (g.ty - g.y) * 0.06;
-      // rAF timestamps can precede the start time on the first frame: never go negative.
-      setT(Math.max(0, now - start) / 1000);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    const move = (e: PointerEvent): void => {
-      const box = svg.current?.getBoundingClientRect();
-      if (!box) return;
-      tilt.current.tx = ((e.clientX - (box.left + box.width / 2)) / window.innerWidth) * 0.9;
-      tilt.current.ty = ((e.clientY - (box.top + box.height / 2)) / window.innerHeight) * 0.6;
-    };
-    window.addEventListener('pointermove', move);
+    let raf = 0;
+    let last = start;
+
+    function frame(now: number): void {
+      if (!ctx || W === 0) return;
+      const dt = Math.min(48, Math.max(0, now - last));
+      last = now;
+      const t = Math.max(0, now - start) / 1000;
+      if (!drag && !reduced) {
+        vYaw += (0.0016 - vYaw) * 0.02; // momentum eases back to a gentle cruise
+        yaw += vYaw * (dt / 16);
+      }
+      lean.x += (leanTarget.x - lean.x) * 0.06;
+      lean.y += (leanTarget.y - lean.y) * 0.06;
+      const { cx, cy, R, yw, pt } = view();
+      const LIGHT = norm([-0.55, 0.5, 0.65]);
+      const P = (p: V3): { x: number; y: number; z: number } => {
+        const v = rotate(p, yw, pt);
+        return { x: cx + v[0] * R, y: cy - v[1] * R, z: v[2] };
+      };
+
+      ctx.clearRect(0, 0, W, H);
+
+      // stars, with a little parallax
+      for (const s of STARS) {
+        const a = (0.25 + 0.35 * Math.sin(t * s.d * 2 + s.ph)) * (pal.light ? 0.6 : 1);
+        ctx.fillStyle = `rgba(${pal.light ? pal.viz : pal.ink},${Math.max(0.05, a)})`;
+        ctx.fillRect(s.x * W - lean.x * 8 * s.d, s.y * H - lean.y * 6 * s.d, s.s, s.s);
+      }
+
+      // atmosphere halo
+      const halo = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.45);
+      halo.addColorStop(0, `rgba(${pal.viz},${pal.light ? 0.3 : 0.35})`);
+      halo.addColorStop(0.35, `rgba(${pal.viz},${pal.light ? 0.1 : 0.12})`);
+      halo.addColorStop(1, `rgba(${pal.viz},0)`);
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // orbit rings with satellites; back halves are drawn before the sphere
+      const rings = [
+        { tilt: 0.9, rot: 0.3, r: 1.32, speed: 0.06, color: pal.ai },
+        { tilt: -0.5, rot: 1.9, r: 1.5, speed: -0.04, color: pal.viz },
+      ];
+      const ringPts = rings.map((rg) =>
+        Array.from({ length: 121 }, (_, i) => {
+          const a = (i / 120) * Math.PI * 2;
+          const x0 = Math.cos(a) * rg.r;
+          const z0 = Math.sin(a) * rg.r;
+          const y1 = z0 * Math.sin(rg.tilt);
+          const z1 = z0 * Math.cos(rg.tilt);
+          const c = Math.cos(rg.rot);
+          const s = Math.sin(rg.rot);
+          const v = rotate([x0 * c - y1 * s, x0 * s + y1 * c, z1], yw * 0.3, pt);
+          return { x: cx + v[0] * R, y: cy - v[1] * R, z: v[2] };
+        }),
+      );
+      const drawRings = (front: boolean): void => {
+        rings.forEach((rg, k) => {
+          const pts = ringPts[k]!;
+          ctx.strokeStyle = `rgba(${rg.color},${front ? 0.55 : 0.18})`;
+          ctx.lineWidth = front ? 1.3 : 1;
+          strokeVisible(ctx, pts.map((q) => ({ ...q, vis: front ? q.z >= 0 : q.z < 0 })));
+          for (let s = 0; s < 2; s++) {
+            const frac = (((t * rg.speed + s * 0.5) % 1) + 1) % 1;
+            const q = pts[Math.floor(frac * 120)]!;
+            if (front !== q.z >= 0) continue;
+            const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 11);
+            g.addColorStop(0, `rgba(${rg.color},0.9)`);
+            g.addColorStop(1, `rgba(${rg.color},0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(q.x, q.y, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = pal.light ? `rgb(${rg.color})` : '#fff';
+            ctx.beginPath();
+            ctx.arc(q.x, q.y, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      };
+      drawRings(false);
+
+      // the sphere body, lit from the upper left, with a rim light
+      const body = ctx.createRadialGradient(cx - R * 0.4, cy - R * 0.45, R * 0.1, cx, cy, R);
+      body.addColorStop(0, `rgb(${pal.body0})`);
+      body.addColorStop(1, `rgb(${pal.body1})`);
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+      const rim = ctx.createRadialGradient(cx, cy, R * 0.9, cx, cy, R);
+      rim.addColorStop(0, `rgba(${pal.viz},0)`);
+      rim.addColorStop(1, `rgba(${pal.viz},${pal.light ? 0.3 : 0.32})`);
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // graticule
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = `rgba(${pal.viz},${pal.light ? 0.16 : 0.1})`;
+      for (let la = -60; la <= 60; la += 30) {
+        strokeVisible(
+          ctx,
+          Array.from({ length: 61 }, (_, k) => {
+            const q = P(fromLatLon((la * Math.PI) / 180, (k * 6 * Math.PI) / 180));
+            return { x: q.x, y: q.y, vis: q.z > 0 };
+          }),
+        );
+      }
+      for (let lo = 0; lo < 180; lo += 30) {
+        strokeVisible(
+          ctx,
+          Array.from({ length: 61 }, (_, k) => {
+            const q = P(fromLatLon(((k * 6 - 90) * Math.PI) / 180, (lo * Math.PI) / 180));
+            return { x: q.x, y: q.y, vis: q.z > 0 };
+          }),
+        );
+      }
+
+      // dots: land bright and lit by the light, ocean faint
+      for (const d of DOTS) {
+        const v = rotate(d.p, yw, pt);
+        if (v[2] < 0.02) continue;
+        const lit = Math.max(0, dot(v, LIGHT));
+        const edge = Math.min(1, v[2] * 2.2);
+        const x = cx + v[0] * R;
+        const y = cy - v[1] * R;
+        if (d.land) {
+          ctx.fillStyle = `rgba(${pal.viz},${(0.4 + lit * 0.6) * edge})`;
+          const s = 1.4 + v[2] * 1.6;
+          ctx.fillRect(x - s / 2, y - s / 2, s, s);
+        } else {
+          ctx.fillStyle = `rgba(${pal.ink},${(pal.light ? 0.12 : 0.11) * edge})`;
+          ctx.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+        }
+      }
+
+      // arcs with a travelling packet and a fading trail
+      const arc = (a: V3, b: V3, phase: number, color: string, alpha: number, lift: number): void => {
+        const pts = Array.from({ length: 41 }, (_, i) => {
+          const s = i / 40;
+          const h = 1 + lift * Math.sin(Math.PI * s);
+          const v = rotate(slerp(a, b, s), yw, pt);
+          return { x: cx + v[0] * R * h, y: cy - v[1] * R * h, vis: v[2] > 0 || Math.hypot(v[0] * h, v[1] * h) > 1 };
+        });
+        ctx.strokeStyle = `rgba(${color},${alpha * 0.35})`;
+        ctx.lineWidth = 1;
+        strokeVisible(ctx, pts);
+        if (phase < 0 || phase > 1) return;
+        const head = Math.floor(phase * 40);
+        const tail = Math.max(0, head - 9);
+        ctx.lineWidth = 2;
+        for (let i = tail; i < head; i++) {
+          const q0 = pts[i]!;
+          const q1 = pts[i + 1]!;
+          if (!q0.vis || !q1.vis) continue;
+          ctx.strokeStyle = `rgba(${color},${alpha * ((i - tail + 1) / 9)})`;
+          ctx.beginPath();
+          ctx.moveTo(q0.x, q0.y);
+          ctx.lineTo(q1.x, q1.y);
+          ctx.stroke();
+        }
+        const q = pts[head]!;
+        if (q.vis) {
+          ctx.fillStyle = pal.light ? `rgb(${color})` : '#fff';
+          ctx.beginPath();
+          ctx.arc(q.x, q.y, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+      for (const [i, j, off] of ARCS) {
+        const ph = reduced ? -1 : (t * 0.28 + off) % 1.5;
+        arc(HOSTS[i]!, HOSTS[j]!, ph, (i + j) % 5 === 0 ? pal.crit : pal.viz, 0.95, 0.18);
+      }
+
+      // hosts: glowing pins with a soft pulse
+      HOSTS.forEach((h, i) => {
+        const q = P(h);
+        if (q.z < 0.05) return;
+        const color = i % 6 === 0 ? pal.crit : pal.viz;
+        const pulse = reduced ? 0 : (t * 0.8 + i * 0.13) % 1;
+        ctx.strokeStyle = `rgba(${color},${0.6 * (1 - pulse) * q.z})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 3 + pulse * 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(${color},${0.5 + q.z * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // click pulses: a ring spreading over the surface, then probe arcs
+      let live = false;
+      for (const pl of pulses) {
+        const age = (now - pl.t0) / 1000;
+        if (age > 3.2) continue;
+        live = true;
+        const ang = Math.min(0.7, age * 0.6);
+        const ref: V3 = Math.abs(pl.p[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const u = norm(cross(pl.p, ref));
+        const w = cross(pl.p, u);
+        ctx.strokeStyle = `rgba(${pal.viz},${Math.max(0, 1 - age / 1.6)})`;
+        ctx.lineWidth = 2;
+        strokeVisible(
+          ctx,
+          Array.from({ length: 49 }, (_, k) => {
+            const th = (k / 48) * Math.PI * 2;
+            const ring: V3 = [0, 1, 2].map((ax) => pl.p[ax]! * Math.cos(ang) + (u[ax]! * Math.cos(th) + w[ax]! * Math.sin(th)) * Math.sin(ang)) as V3;
+            const q = P(ring);
+            return { x: q.x, y: q.y, vis: q.z > 0 };
+          }),
+        );
+        const c = P(pl.p);
+        if (c.z > 0) {
+          ctx.fillStyle = pal.light ? `rgb(${pal.viz})` : '#fff';
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        pl.targets.forEach((ti, k) => arc(pl.p, HOSTS[ti]!, Math.min(1, age * 0.9 - k * 0.15), pal.ai, Math.max(0, 1 - age / 3.2), 0.25));
+      }
+
+      drawRings(true);
+
+      // a soft specular highlight
+      const spec = ctx.createRadialGradient(cx - R * 0.45, cy - R * 0.5, 0, cx - R * 0.45, cy - R * 0.5, R * 0.6);
+      spec.addColorStop(0, `rgba(255,255,255,${pal.light ? 0.5 : 0.08})`);
+      spec.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = spec;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // under reduced motion only interactions repaint (and a pulse plays out)
+      if (!reduced || live || drag) raf = requestAnimationFrame(frame);
+    }
+
+    ro.observe(canvas);
+    fit();
+    raf = requestAnimationFrame(frame);
+
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', move);
+      ro.disconnect();
+      themeWatch.disconnect();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointerleave', onLeave);
     };
   }, [reduced]);
 
-  const yaw = t * 0.16 + tilt.current.x;
-  const pitch = -0.32 + tilt.current.y;
-  const half = size / 2;
-  const scale = size * 0.36;
-  const project = (p: V3): { x: number; y: number; z: number; k: number } => {
-    const [x, y, z] = rotate(p, yaw, pitch);
-    const k = CAMERA / (CAMERA - z);
-    return { x: half + x * scale * k, y: half + y * scale * k, z, k };
-  };
-  const path = (pts: V3[], from = 0, to = pts.length): string =>
-    pts
-      .slice(from, to)
-      .map((p, i) => {
-        const q = project(p);
-        return `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
-      })
-      .join('');
-
+  // The wrapper sets the size; the canvas fills it absolutely, so its pixel
+  // buffer can never push the layout wider.
   return (
-    <svg ref={svg} viewBox={`0 0 ${size} ${size}`} className={className} aria-hidden role="presentation">
-      <defs>
-        <radialGradient id="tg-core" cx="42%" cy="38%" r="62%">
-          <stop offset="0%" stopColor="rgb(var(--c-accent))" stopOpacity="0.2" />
-          <stop offset="55%" stopColor="rgb(var(--c-primary))" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="rgb(var(--c-primary))" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="tg-halo" cx="50%" cy="50%" r="50%">
-          <stop offset="70%" stopColor="rgb(var(--c-accent))" stopOpacity="0" />
-          <stop offset="86%" stopColor="rgb(var(--c-accent))" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="rgb(var(--c-accent))" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* atmosphere */}
-      <circle cx={half} cy={half} r={scale * 1.42} fill="url(#tg-halo)" />
-      <circle cx={half} cy={half} r={scale * 1.04} fill="url(#tg-core)" />
-
-      {/* back halves of the orbit rings */}
-      {model.rings.map((ring, i) => (
-        <path key={`rb${i}`} d={path(ring)} fill="none" stroke="rgb(var(--c-ink-faint))" strokeOpacity={0.14} strokeWidth={0.8} strokeDasharray="2 5" />
-      ))}
-
-      {/* lattice: depth-faded dots */}
-      {model.points.map((p, i) => {
-        const q = project(p);
-        const front = (q.z + 1) / 2; // 0 back … 1 front
-        return <circle key={i} cx={q.x} cy={q.y} r={0.5 + front * 1.25} fill="rgb(var(--c-accent))" fillOpacity={0.08 + front * 0.5} />;
-      })}
-
-      {/* attack-path arcs with a travelling pulse */}
-      {model.arcs.map((a, i) => {
-        const head = Math.floor(frac(t * 0.35 + a.offset) * a.pts.length);
-        const front = project(a.pts[Math.floor(a.pts.length / 2)]).z > -0.2;
-        return (
-          <g key={`a${i}`} opacity={front ? 1 : 0.25}>
-            <path d={path(a.pts)} fill="none" stroke={`rgb(${SEV[a.sev]})`} strokeOpacity={0.28} strokeWidth={1} />
-            {!reduced && <path d={path(a.pts, Math.max(0, head - 6), head + 1)} fill="none" stroke={`rgb(${SEV[a.sev]})`} strokeWidth={2} strokeLinecap="round" />}
-          </g>
-        );
-      })}
-
-      {/* hosts */}
-      {model.hosts.map((h, i) => {
-        const q = project(h.p);
-        if (q.z < -0.15) return null;
-        const pulse = reduced ? 0 : (Math.sin(t * 2.2 + h.phase) + 1) / 2;
-        const c = `rgb(${SEV[h.sev]})`;
-        return (
-          <g key={`h${i}`}>
-            <circle cx={q.x} cy={q.y} r={(5 + pulse * 7) * q.k} fill="none" stroke={c} strokeOpacity={0.5 * (1 - pulse)} strokeWidth={1} />
-            <circle cx={q.x} cy={q.y} r={2.6 * q.k} fill={c} />
-          </g>
-        );
-      })}
-
-      {/* a scanning ring: a latitude line that sweeps up and down the globe */}
-      {!reduced &&
-        (() => {
-          const lat = Math.sin(t * 0.6) * 0.92;
-          const r = Math.sqrt(1 - lat * lat);
-          const ring: V3[] = Array.from({ length: 72 }, (_, i) => {
-            const a = (i / 72) * Math.PI * 2;
-            return [Math.cos(a) * r, lat, Math.sin(a) * r];
-          });
-          return <path d={`${path(ring)}Z`} fill="rgb(var(--c-accent))" fillOpacity={0.04} stroke="rgb(var(--c-accent))" strokeOpacity={0.55} strokeWidth={1.2} />;
-        })()}
-
-      {/* front halves of the orbit rings, with a scanning satellite */}
-      {model.rings.map((ring, i) => {
-        const sat = project(ring[Math.floor(frac(t * (i ? 0.07 : 0.1)) * ring.length)]);
-        return (
-          <g key={`rf${i}`}>
-            {sat.z > 0 && (
-              <>
-                <circle cx={sat.x} cy={sat.y} r={9} fill="rgb(var(--c-ai))" fillOpacity={0.18} />
-                <circle cx={sat.x} cy={sat.y} r={3.2} fill="rgb(var(--c-ai))" />
-              </>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+    <div className={className} style={{ position: 'relative', width: '100%', maxWidth: size, aspectRatio: '1 / 1' }}>
+      <canvas
+        ref={ref}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: 'grab', touchAction: 'none' }}
+        title="Drag to spin · click to send a scan pulse"
+      />
+    </div>
   );
 }

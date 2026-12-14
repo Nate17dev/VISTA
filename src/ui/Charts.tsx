@@ -16,7 +16,7 @@ import {
   ZAxis,
   type TooltipProps,
 } from 'recharts';
-import { ACCENT_HEX, SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
+import { SEVERITIES, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
 import type { Severity } from '@/lib/types';
 import { SeverityMark } from './SeverityMark';
 
@@ -111,19 +111,19 @@ export function ScoreTrend({ data, height = 220 }: { data: { label: string; scor
       <AreaChart data={data} margin={{ top: 12, right: 12, left: -18, bottom: 0 }}>
         <defs>
           <linearGradient id="score-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={ACCENT_HEX} stopOpacity={0.35} />
-            <stop offset="60%" stopColor="rgb(var(--c-primary))" stopOpacity={0.08} />
-            <stop offset="100%" stopColor="rgb(var(--c-primary))" stopOpacity={0} />
+            <stop offset="0%" stopColor="rgb(var(--c-viz))" stopOpacity={0.35} />
+            <stop offset="60%" stopColor="rgb(var(--c-viz))" stopOpacity={0.08} />
+            <stop offset="100%" stopColor="rgb(var(--c-viz))" stopOpacity={0} />
           </linearGradient>
           <linearGradient id="score-stroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="rgb(var(--c-primary))" />
-            <stop offset="100%" stopColor={ACCENT_HEX} />
+            <stop offset="0%" stopColor="rgb(var(--c-viz-2))" />
+            <stop offset="100%" stopColor="rgb(var(--c-viz))" />
           </linearGradient>
         </defs>
         <CartesianGrid {...GRID} />
         <XAxis dataKey="label" {...AXIS} minTickGap={24} dy={8} />
         <YAxis domain={[0, 100]} {...AXIS} width={40} />
-        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(var(--c-accent) / 0.5)', strokeDasharray: '4 4' }} />
+        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(var(--c-viz) / 0.5)', strokeDasharray: '4 4' }} />
         <Area
           type="monotone"
           dataKey="score"
@@ -133,7 +133,7 @@ export function ScoreTrend({ data, height = 220 }: { data: { label: string; scor
           strokeLinecap="round"
           fill="url(#score-fill)"
           dot={false}
-          activeDot={<ActiveDot stroke={ACCENT_HEX} />}
+          activeDot={<ActiveDot stroke="rgb(var(--c-viz))" />}
           animationDuration={DRAW_MS * 1.3}
           animationEasing={EASE}
         />

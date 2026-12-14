@@ -67,12 +67,12 @@ export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findi
         {rings.map((ring) => (
           <g key={ring.scanner}>
             <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="currentColor" className="text-line" strokeWidth={1} strokeDasharray={ring.state === 'unavailable' || ring.state === 'waiting' ? '2 5' : undefined} />
-            {ring.state === 'done' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="var(--accent,rgb(var(--c-accent)))" className="text-accent" strokeWidth={2} />}
+            {ring.state === 'done' && <circle cx={CENTER} cy={CENTER} r={ring.r} fill="none" stroke="var(--accent,rgb(var(--c-viz)))" className="text-accent" strokeWidth={2} />}
             {ring.state === 'active' && ring.percent !== null && (
-              <path d={arcPath(CENTER, CENTER, ring.r, 0, Math.max(2, (ring.percent / 100) * 360))} fill="none" stroke="rgb(var(--c-accent))" strokeWidth={2.5} strokeLinecap="round" />
+              <path d={arcPath(CENTER, CENTER, ring.r, 0, Math.max(2, (ring.percent / 100) * 360))} fill="none" stroke="rgb(var(--c-viz))" strokeWidth={2.5} strokeLinecap="round" />
             )}
             {ring.state === 'active' && ring.percent === null && (
-              <path d={arcPath(CENTER, CENTER, ring.r, 0, 70)} fill="none" stroke="rgb(var(--c-accent))" strokeWidth={2.5} strokeLinecap="round" opacity={0.85}>
+              <path d={arcPath(CENTER, CENTER, ring.r, 0, 70)} fill="none" stroke="rgb(var(--c-viz))" strokeWidth={2.5} strokeLinecap="round" opacity={0.85}>
                 <animateTransform attributeName="transform" type="rotate" from={`0 ${CENTER} ${CENTER}`} to={`360 ${CENTER} ${CENTER}`} dur="2.4s" repeatCount="indefinite" />
               </path>
             )}
@@ -156,12 +156,12 @@ export function RadarScope({ engines, ports, targets }: { engines: EngineModel[]
       {/* port dots on the outer band */}
       {Array.from({ length: Math.min(ports, 90) }, (_, i) => {
         const [x, y] = polar(SC, SC, outer + 6, (i / Math.max(1, Math.min(ports, 90))) * 300 + 20);
-        return <circle key={i} cx={x} cy={y} r={1.3} fill="rgb(var(--c-accent-soft))" opacity={0.55} />;
+        return <circle key={i} cx={x} cy={y} r={1.3} fill="rgb(var(--c-viz))" opacity={0.55} />;
       })}
       {rings.map(({ e, r }) => {
         const done = e.state === 'done';
         const running = e.state === 'running';
-        const color = done ? 'rgb(var(--c-ok))' : 'rgb(var(--c-accent))';
+        const color = done ? 'rgb(var(--c-ok))' : 'rgb(var(--c-viz))';
         const end = done ? 359.9 : (e.percent ?? 0) * 3.6;
         const blips = e.findings.slice(0, 6);
         const [lx, ly] = polar(SC, SC, r, 0);
@@ -186,9 +186,9 @@ export function RadarScope({ engines, ports, targets }: { engines: EngineModel[]
           </g>
         );
       })}
-      {lead > 0 && <line x1={SC} y1={SC} x2={sx} y2={sy} stroke="rgb(var(--c-accent-soft))" strokeOpacity={0.7} strokeWidth={1.2} />}
+      {lead > 0 && <line x1={SC} y1={SC} x2={sx} y2={sy} stroke="rgb(var(--c-viz))" strokeOpacity={0.7} strokeWidth={1.2} />}
       <circle cx={SC} cy={SC} r={36} fill="none" stroke="rgb(var(--sev-medium))" strokeOpacity={0.4} strokeDasharray="2 4" />
-      <circle cx={SC} cy={SC} r={18} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeWidth={1.4} />
+      <circle cx={SC} cy={SC} r={18} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-viz))" strokeWidth={1.4} />
       <text x={SC} y={SC + 3} textAnchor="middle" fontSize={8.5} fontWeight={600} fill="rgb(var(--c-ink))">
         SCAN
       </text>

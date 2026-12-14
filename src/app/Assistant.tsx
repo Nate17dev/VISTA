@@ -205,7 +205,33 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
         )}
       </AnimatePresence>
 
-      {/* No floating launcher: the approved references draw none. Open with Ctrl+J or from the command palette. */}
+      {/* Floating launcher (also Ctrl+J or the command palette). */}
+      <AnimatePresence>
+        {!open && (
+          <motion.button
+            type="button"
+            onClick={() => onOpenChange(true)}
+            aria-label="Open AI analyst (Ctrl+J)"
+            title="Ask the AI analyst · Ctrl+J"
+            className="group isolate fixed bottom-6 right-6 z-dock flex h-14 items-center gap-0 rounded-full bg-panel pl-[7px] pr-[7px] shadow-pop ring-1 ring-ai/30 transition-[padding,gap] duration-300 hover:gap-2 hover:pr-5"
+            initial={{ opacity: 0, scale: 0.6, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.6, y: 20 }}
+            whileTap={{ scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+          >
+            {/* a turning gradient halo and a soft ping */}
+            <span className="pointer-events-none absolute -inset-[3px] -z-10 rounded-full bg-[conic-gradient(from_var(--border-angle),rgb(var(--c-ai)),rgb(var(--c-viz)),rgb(var(--c-ai)))] opacity-70 blur-[6px] [animation:vista-border_5s_linear_infinite]" aria-hidden />
+            <span className="pointer-events-none absolute inset-0 -z-10 animate-ping2 rounded-full bg-ai/25" aria-hidden />
+            <span className="float-soft flex h-[42px] w-[42px] items-center justify-center rounded-full bg-gradient-to-br from-ai/25 to-[rgb(var(--c-viz)/0.2)]">
+              <RobotFace size={30} />
+            </span>
+            <span className="max-w-0 overflow-hidden whitespace-nowrap text-[13px] font-semibold text-ink opacity-0 transition-all duration-300 group-hover:max-w-[140px] group-hover:opacity-100">
+              Ask AI analyst
+            </span>
+          </motion.button>
+        )}
+      </AnimatePresence>
     </>
   );
 }

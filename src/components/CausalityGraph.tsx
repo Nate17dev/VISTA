@@ -16,9 +16,9 @@ export const LANE_LABEL: Record<Lane, string> = {
 };
 
 export const LANE_COLOR: Record<Lane, string> = {
-  scan: 'rgb(var(--c-accent))',
+  scan: 'rgb(var(--c-viz))',
   findings: 'rgb(var(--sev-critical))',
-  ai: 'rgb(var(--c-ai))',
+  ai: 'rgb(var(--c-viz-2))',
   remediation: 'rgb(var(--c-ok))',
   reports: 'rgb(var(--sev-low))',
   other: 'rgb(var(--c-ink-faint))',
@@ -187,8 +187,8 @@ export function CausalityGraph({
       <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block" role="img" aria-label="Events over time, arcs connecting events about the same record">
         <defs>
           <linearGradient id="arc-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="rgb(var(--c-accent))" />
-            <stop offset="100%" stopColor="rgb(var(--c-ai))" />
+            <stop offset="0%" stopColor="rgb(var(--c-viz))" />
+            <stop offset="100%" stopColor="rgb(var(--c-viz-2))" />
           </linearGradient>
           <filter id="arc-glow" x="-20%" y="-50%" width="140%" height="200%">
             <feGaussianBlur stdDeviation="3" result="b" />
@@ -238,7 +238,7 @@ export function CausalityGraph({
 
         {/* labels */}
         {labelled.map((e) => (
-          <text key={`l-${e.id}`} x={x(t(e))} y={AXIS_Y - 16} textAnchor="middle" fontSize={11} fill={e.level === 'error' ? 'rgb(var(--sev-critical))' : inSelected(e) ? 'rgb(var(--c-accent-soft))' : 'rgb(var(--c-ink-muted))'}>
+          <text key={`l-${e.id}`} x={x(t(e))} y={AXIS_Y - 16} textAnchor="middle" fontSize={11} fill={e.level === 'error' ? 'rgb(var(--sev-critical))' : inSelected(e) ? 'rgb(var(--c-viz))' : 'rgb(var(--c-ink-muted))'}>
             {shortLabel(e)}
           </text>
         ))}
@@ -265,13 +265,13 @@ export function CausalityGraph({
         {/* now */}
         {showNow && (
           <g>
-            <line x1={x(now)} x2={x(now)} y1={30} y2={height - 26} stroke="rgb(var(--c-accent))" strokeOpacity={0.6} strokeDasharray="3 4" />
-            <circle cx={x(now) - 22} cy={24} r={3} fill="rgb(var(--c-accent))" />
-            <text x={x(now) - 15} y={28} fontSize={10.5} fill="rgb(var(--c-accent))" fontWeight={600}>
+            <line x1={x(now)} x2={x(now)} y1={30} y2={height - 26} stroke="rgb(var(--c-viz))" strokeOpacity={0.6} strokeDasharray="3 4" />
+            <circle cx={x(now) - 22} cy={24} r={3} fill="rgb(var(--c-viz))" />
+            <text x={x(now) - 15} y={28} fontSize={10.5} fill="rgb(var(--c-viz))" fontWeight={600}>
               NOW
             </text>
-            <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="rgb(var(--c-accent))" strokeOpacity={0.5} />
-            <circle cx={x(now)} cy={AXIS_Y} r={5} fill="none" stroke="rgb(var(--c-accent))" />
+            <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="rgb(var(--c-viz))" strokeOpacity={0.5} />
+            <circle cx={x(now)} cy={AXIS_Y} r={5} fill="none" stroke="rgb(var(--c-viz))" />
           </g>
         )}
 
@@ -313,12 +313,12 @@ export function CausalityGraph({
               width={Math.max(...selX) - Math.min(...selX) + 36}
               height={lanes.length * LANE_H + 4}
               rx={10}
-              fill="rgb(var(--c-accent) / 0.06)"
-              stroke="rgb(var(--c-accent))"
+              fill="rgb(var(--c-viz) / 0.06)"
+              stroke="rgb(var(--c-viz))"
               strokeOpacity={0.8}
             />
             {[Math.min(...selX) - 18, Math.max(...selX) + 18].map((hx) => (
-              <rect key={hx} x={hx - 2.5} y={LANE_TOP + (lanes.length * LANE_H) / 2 - 16} width={5} height={32} rx={2.5} fill="rgb(var(--c-accent))" />
+              <rect key={hx} x={hx - 2.5} y={LANE_TOP + (lanes.length * LANE_H) / 2 - 16} width={5} height={32} rx={2.5} fill="rgb(var(--c-viz))" />
             ))}
           </g>
         )}

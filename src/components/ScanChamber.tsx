@@ -44,7 +44,7 @@ export function engineModels(scan: Scan | null, findings: Finding[], scanners?: 
 
 export const ENGINE_TONE: Record<EngineState, string> = {
   done: 'rgb(var(--c-ok))',
-  running: 'rgb(var(--c-accent))',
+  running: 'rgb(var(--c-viz))',
   queued: 'rgb(var(--c-ink-faint))',
   failed: 'rgb(var(--sev-critical))',
   cancelled: 'rgb(var(--c-warn))',
@@ -112,8 +112,8 @@ export function ScanChamber({
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Scan chamber: one lane per engine, beams at reported progress, pillars for findings">
       <defs>
         <linearGradient id="beam-run" x1="0" x2="1">
-          <stop offset="0" stopColor="rgb(var(--c-accent))" stopOpacity="0.12" />
-          <stop offset="1" stopColor="rgb(var(--c-accent))" stopOpacity="1" />
+          <stop offset="0" stopColor="rgb(var(--c-viz))" stopOpacity="0.12" />
+          <stop offset="1" stopColor="rgb(var(--c-viz))" stopOpacity="1" />
         </linearGradient>
         <linearGradient id="beam-done" x1="0" x2="1">
           <stop offset="0" stopColor="rgb(var(--c-ok))" stopOpacity="0.15" />
@@ -125,8 +125,8 @@ export function ScanChamber({
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>
         <radialGradient id="orch-glow">
-          <stop offset="0" stopColor="rgb(var(--c-ai))" stopOpacity="0.28" />
-          <stop offset="1" stopColor="rgb(var(--c-ai))" stopOpacity="0" />
+          <stop offset="0" stopColor="rgb(var(--c-viz-2))" stopOpacity="0.28" />
+          <stop offset="1" stopColor="rgb(var(--c-viz-2))" stopOpacity="0" />
         </radialGradient>
         <filter id="sc-glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="4" result="b" />
@@ -143,13 +143,13 @@ export function ScanChamber({
       {/* orchestrator: a disc with two slowly turning orbits */}
       <circle cx={ORCH.x} cy={ORCH.y} r={80} fill="url(#orch-glow)" />
       <g className={reduced ? undefined : 'spin-slow'}>
-        <circle cx={ORCH.x} cy={ORCH.y} r={46} fill="none" stroke="rgb(var(--c-ai))" strokeOpacity="0.45" strokeWidth={1.5} strokeDasharray="3 7" strokeLinecap="round" />
+        <circle cx={ORCH.x} cy={ORCH.y} r={46} fill="none" stroke="rgb(var(--c-viz-2))" strokeOpacity="0.45" strokeWidth={1.5} strokeDasharray="3 7" strokeLinecap="round" />
       </g>
       <g className={reduced ? undefined : 'spin-slow-reverse'}>
-        <circle cx={ORCH.x} cy={ORCH.y} r={34} fill="none" stroke="rgb(var(--c-ai))" strokeOpacity="0.3" strokeWidth={1} strokeDasharray="22 10" />
+        <circle cx={ORCH.x} cy={ORCH.y} r={34} fill="none" stroke="rgb(var(--c-viz-2))" strokeOpacity="0.3" strokeWidth={1} strokeDasharray="22 10" />
       </g>
-      <circle cx={ORCH.x} cy={ORCH.y} r={22} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-ai))" strokeWidth={1.6} filter="url(#sc-shadow)" />
-      <text x={ORCH.x} y={ORCH.y + 5} textAnchor="middle" fill="rgb(var(--c-ai))" fontSize={15} fontWeight={700}>
+      <circle cx={ORCH.x} cy={ORCH.y} r={22} fill="rgb(var(--c-panel))" stroke="rgb(var(--c-viz-2))" strokeWidth={1.6} filter="url(#sc-shadow)" />
+      <text x={ORCH.x} y={ORCH.y + 5} textAnchor="middle" fill="rgb(var(--c-viz-2))" fontSize={15} fontWeight={700}>
         V
       </text>
       <text x={ORCH.x} y={ORCH.y + 82} textAnchor="middle" fill="rgb(var(--c-ink-muted))" fontSize={12.5}>
@@ -253,7 +253,7 @@ export function ScanChamber({
       {/* targets: rounded cards, the worst severity as a left edge */}
       {shown.map((t, k) => {
         const worst = worstSeverity(t.findings);
-        const color = worst ? SEVERITY_HEX[worst] : 'rgb(var(--c-accent))';
+        const color = worst ? SEVERITY_HEX[worst] : 'rgb(var(--c-viz))';
         const y = CARD.y0 + k * CARD.gap;
         const focused = t.scan.id === focusId;
         const crit = t.findings.filter((f) => f.severity === 'critical').length;

@@ -23,6 +23,9 @@
     --c-ink-muted: 161 161 170;
     --c-ink-faint: 113 113 122;
     --c-accent: 190 242 100;
+    /* graphs: lime with a green partner on charcoal */
+    --c-viz: 190 242 100;
+    --c-viz-2: 74 222 128;
     --c-accent-soft: 217 249 157;
     --c-accent-deep: 101 163 13;
     --c-primary: 190 242 100;
@@ -61,6 +64,9 @@
     --c-ink-muted: 82 82 91;
     --c-ink-faint: 120 120 130;
     --c-accent: 77 124 15;
+    /* graphs: deep teal and indigo read crisply on white, where lime washes out */
+    --c-viz: 13 148 136;
+    --c-viz-2: 79 70 229;
     --c-accent-soft: 101 163 13;
     --c-accent-deep: 54 83 20;
     --c-primary: 196 240 90;
@@ -387,6 +393,12 @@ html[data-motion='reduced'] .asm-rise, html[data-motion='reduced'] .asm-tile { a
 @keyframes gx-orbit { to { stroke-dashoffset: -460; } }
 .gx-orbit { animation: gx-orbit 9s linear infinite; }
 html[data-motion='reduced'] .gx-twinkle, html[data-motion='reduced'] .gx-orbit { animation: none; }
+/* Light mode: graphs swap neon glows for crisp, soft shadows, and flowing
+   dashes move slower and calmer; dark mode keeps the glow. */
+:root[data-theme='light'] svg [filter*='glow'] { filter: drop-shadow(0 2px 4px rgb(15 23 42 / 0.16)); }
+:root[data-theme='light'] svg [filter*='soft'] { opacity: 0.55; }
+:root[data-theme='light'] .animate-flow { animation-duration: 2s; }
+:root[data-theme='light'] .gx-twinkle { fill: rgb(var(--c-viz)); }
 html[data-motion='reduced'] .svg-draw { stroke-dasharray: none; }
 
 html[data-motion='reduced'] *,
