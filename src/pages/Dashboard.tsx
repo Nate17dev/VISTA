@@ -6,7 +6,7 @@ import { ArrowRight, BrainCircuit, FileText, Gauge, Radar, Server, ShieldCheck, 
 import { ActivityTimeline } from '@/components/ActivityTimeline';
 import { HudFrame } from '@/components/HudFrame';
 import { SecurityScore } from '@/components/SecurityScore';
-import { StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
+import { StatusIndicator, TONE_RGB, type StatusTone } from '@/components/StatusIndicator';
 import { ThreatSpectrum } from '@/components/ThreatSpectrum';
 import { isActiveScan, isFinishedScan, useActivity, useAiConfig, useAssets, useCurrentFindings, useFindings, useRemediations, useScanners, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
@@ -219,7 +219,7 @@ function OperationsStrip(): JSX.Element {
           <Link
             to={r.to}
             className="group card relative block h-full overflow-hidden px-4 pb-3.5 pt-4 transition-transform duration-200 hover:-translate-y-0.5"
-            style={{ '--tone': OPS_TONE[r.tone] } as React.CSSProperties}
+            style={{ '--tone': TONE_RGB[r.tone] } as React.CSSProperties}
           >
             {/* a tone-coloured line along the top, brighter while live */}
             <span className={cn('absolute inset-x-0 top-0 h-[2px]', r.live && 'ops-live')} style={{ background: `linear-gradient(90deg, transparent, rgb(var(--tone) / ${r.tone === 'idle' ? 0.25 : 0.9}), transparent)` }} aria-hidden />
@@ -241,14 +241,6 @@ function OperationsStrip(): JSX.Element {
   );
 }
 
-const OPS_TONE: Record<StatusTone, string> = {
-  ok: 'var(--c-ok)',
-  warn: 'var(--c-warn)',
-  bad: 'var(--c-bad)',
-  accent: 'var(--c-accent)',
-  ai: 'var(--c-ai)',
-  idle: 'var(--c-ink-faint)',
-};
 
 function LatestPipeline({ scans, findings }: { scans: Scan[] | undefined; findings: Finding[] | undefined }): JSX.Element | null {
   const remediations = useRemediations().data;

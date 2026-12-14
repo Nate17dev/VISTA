@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Cpu, Database, DownloadCloud, RefreshCw, Stethoscope, TriangleAlert, XCircle } from 'lucide-react';
 import { CommandConsole } from '@/components/CommandConsole';
-import { StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
+import { HealthOrb, StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
 import { useDatabase, useLogs, useScanners, useScans } from '@/app/data';
 import { EnvironmentCard, KevCard, OperationsCenter, RepairsCard } from '@/pages/tools/OperationsCenter';
 import { useSession } from '@/app/session';
@@ -140,8 +140,11 @@ function ScannerCard({ scanner: s }: { scanner: ScannerInfo }): JSX.Element {
   const templateState = s.templates?.update.state;
 
   return (
-    <Card className="flex flex-col">
+    <Card className="flex flex-col transition-transform duration-200 hover:-translate-y-0.5">
       <div className="flex flex-wrap items-start gap-3 border-b border-line px-5 py-4">
+        <HealthOrb tone={health.tone}>
+          <span className="font-mono text-[11px] font-bold uppercase">{s.label.slice(0, 2)}</span>
+        </HealthOrb>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 className="text-[15px] font-semibold text-ink">{s.label}</h2>

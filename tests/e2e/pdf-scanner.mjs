@@ -84,8 +84,11 @@ await step('backend ready and operator checked in', async () => {
   await page.getByRole('heading', { name: 'Command Center' }).waitFor({ timeout: 15_000 });
 });
 
-await step('navigate to PDF Scanner from the sidebar', async () => {
-  await page.getByRole('link', { name: /PDF Scanner/ }).first().click();
+// PDF Scanner is not in the sidebar (see EXTRA_NAV in src/app/nav.tsx); people reach it from the command palette.
+await step('navigate to PDF Scanner from the command palette', async () => {
+  await page.keyboard.press('Control+K');
+  await page.getByPlaceholder('Search pages, findings and scans').fill('PDF Scanner');
+  await page.getByRole('dialog').getByRole('button', { name: /PDF Scanner/ }).first().click();
   await page.getByRole('heading', { name: 'PDF Security Scanner' }).waitFor({ timeout: 10_000 });
   await page.getByText('No files analysed yet').waitFor({ timeout: 10_000 });
 });

@@ -22,6 +22,33 @@ const TEXT: Record<StatusTone, string> = {
   idle: 'text-ink-faint',
 };
 
+/** Each tone as an RGB triplet token, for inline styles (`rgb(var(--x) / a)`). */
+export const TONE_RGB: Record<StatusTone, string> = {
+  ok: 'var(--c-ok)',
+  warn: 'var(--c-warn)',
+  bad: 'var(--c-bad)',
+  accent: 'var(--c-accent)',
+  ai: 'var(--c-ai)',
+  idle: 'var(--c-ink-faint)',
+};
+
+/**
+ * A health orb: a tone-coloured core in a ring. A ready (ok) tool sweeps a
+ * radar line around its ring; anything else stays still, so motion itself
+ * says "working".
+ */
+export function HealthOrb({ tone, children, size = 40 }: { tone: StatusTone; children?: ReactNode; size?: number }): JSX.Element {
+  const rgb = TONE_RGB[tone];
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center rounded-full" style={{ width: size, height: size, background: `radial-gradient(circle, rgb(${rgb} / 0.22), rgb(${rgb} / 0.04) 70%)`, boxShadow: `inset 0 0 0 1px rgb(${rgb} / 0.4)` }} aria-hidden>
+      {tone === 'ok' && <span className="orb-sweep absolute inset-0 rounded-full" style={{ background: `conic-gradient(from 0deg, transparent 0 72%, rgb(${rgb} / 0.55) 100%)` }} />}
+      <span className="relative flex items-center justify-center" style={{ color: `rgb(${rgb})` }}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
 /** A status light with a label. `live` adds a slow pulse for things in progress. */
 export function StatusIndicator({
   tone,

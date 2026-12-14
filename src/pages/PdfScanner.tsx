@@ -1,3 +1,4 @@
+import { RingGauge } from '@/components/RingGauge';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Code2, Download, FileSearch, Link2, Loader2, Paperclip, Search, ShieldAlert, Trash2, Upload, X } from 'lucide-react';
@@ -19,6 +20,14 @@ const RISK_TONE: Record<PdfRisk, string> = {
   high: 'border-sev-high/35 bg-sev-high/10 text-sev-high',
   critical: 'border-sev-critical/35 bg-sev-critical/10 text-sev-critical',
 };
+const RISK_RING: Record<PdfRisk, string> = {
+  clean: 'rgb(var(--c-ok))',
+  low: 'rgb(var(--sev-low))',
+  medium: 'rgb(var(--sev-medium))',
+  high: 'rgb(var(--sev-high))',
+  critical: 'rgb(var(--sev-critical))',
+};
+
 const RISK_TEXT: Record<PdfRisk, string> = {
   clean: 'text-ok',
   low: 'text-sev-low',
@@ -205,12 +214,25 @@ function UploadPanel({ onAnalyzed }: { onAnalyzed: (id: string) => void }): JSX.
             onDragLeave={() => setDragging(false)}
             onDrop={live ? onDrop : (e) => e.preventDefault()}
             className={cn(
-              'flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors',
-              dragging ? 'border-accent bg-accent/[0.08]' : 'border-line-strong bg-canvas/40',
-              !live && 'opacity-60',
+              'relative flex flex-col items-center justify-center overflow-hidden rounded-xl px-6 py-8 text-center transition-all duration-300',
+              live && 'drop-ants',
+              dragging ? 'scale-[1.015] bg-accent/[0.08] shadow-[0_0_40px_-8px_rgb(var(--c-accent)/0.6)]' : 'bg-canvas/40',
+              !live && 'border border-dashed border-line-strong opacity-60',
             )}
+            style={{ '--tone': dragging ? 'var(--c-accent)' : 'var(--c-line-solid)' } as React.CSSProperties}
           >
-            <Upload className="mb-2 h-6 w-6 text-accent" aria-hidden />
+            {/* a page being scanned: the beam sweeps it, faster while a file hovers */}
+            <span className="relative mb-3 block h-[64px] w-[52px]" aria-hidden>
+              <svg viewBox="0 0 52 64" className="absolute inset-0 h-full w-full">
+                <path d="M6 2h28l12 12v46a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="rgb(var(--c-panel))" stroke="rgb(var(--c-accent))" strokeWidth={1.6} />
+                <path d="M34 2v12h12" fill="none" stroke="rgb(var(--c-accent))" strokeWidth={1.6} />
+                {[22, 30, 38, 46].map((y, i) => (
+                  <line key={y} x1={11} x2={i % 2 ? 33 : 40} y1={y} y2={y} stroke="rgb(var(--c-ink) / 0.25)" strokeWidth={2} strokeLinecap="round" />
+                ))}
+              </svg>
+              {live && <span className="scan-beam absolute inset-x-[-6px] top-[8px] h-[3px] rounded-full bg-accent shadow-[0_0_14px_3px_rgb(var(--c-accent)/0.6)]" style={dragging ? { animationDuration: '0.9s' } : undefined} />}
+              <Upload className="absolute -bottom-1 -right-2 h-5 w-5 rounded-full bg-panel p-0.5 text-accent" />
+            </span>
             <p className="text-sm font-medium text-ink">{live ? 'Drop PDF files here' : 'File analysis needs the VISTA backend'}</p>
             <p className="mt-1 text-xs text-ink-muted">Nothing in the file is executed or followed - links are listed, never visited.</p>
             <Button className="mt-4" size="sm" variant="primary" disabled={!live} onClick={() => input.current?.click()}>
@@ -304,7 +326,7 @@ function AnalysisPanel({ id, onDeleted }: { id: string; onDeleted: () => void })
       <Card className="min-w-0">
         <div className="flex flex-wrap items-center gap-5 border-b border-line px-5 py-4">
           <div className="flex flex-col items-center">
-            <span className={cn('font-display text-[40px] font-semibold leading-none tabular', RISK_TEXT[a.risk_level])}>{a.risk_score}</span>
+            <RingGauge fraction={a.risk_score / 100} value={String(a.risk_score)} color={RISK_RING[a.risk_level]} size={92} />
             <span className="mt-1 text-2xs uppercase tracking-[0.14em] text-ink-faint">risk / 100</span>
           </div>
           <div className="min-w-0 flex-1">
