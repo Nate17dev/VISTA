@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DemoNote } from '@/components/DemoNote';
@@ -208,6 +209,8 @@ function DeckView({
   onScan: (id: string) => void;
 }): JSX.Element {
   const [selected, setSelected] = useState('findings');
+  const [hovered, setHovered] = useState<string | null>(null);
+  const reduced = useReducedMotion();
   const [showSources, setShowSources] = useState(true);
   const counts = severityCounts(findings);
   const analysed = findings.filter((f) => f.has_ai_analysis).length;
@@ -363,24 +366,40 @@ function DeckView({
                 </ul>
               )}
               <div className="flex flex-1 items-end justify-center gap-[6px] pl-[60px]" style={{ perspective: 900 }}>
-                {pages.map((p, i) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setSelected(p.id)}
-                    className="group flex flex-col items-center"
-                    style={{ transform: `translateY(${-i * 14}px)` }}
-                    aria-pressed={selected === p.id}
-                    aria-label={`Section ${i + 1}: ${p.title}`}
-                  >
-                    <span className="mb-[4px] self-start text-[8.5px] font-semibold uppercase text-ink">{p.title}</span>
-                    <span
-                      className={cn('block h-[230px] w-[112px] overflow-hidden rounded-[2px] border bg-panel/95 p-[8px] text-left shadow-pop transition-transform', selected === p.id && 'ring-1 ring-offset-0')}
-                      style={{ borderColor: `${tint(p.color, 0.67)}`, borderTopWidth: 3, transform: 'rotateY(-22deg) skewY(-4deg)', boxShadow: selected === p.id ? `0 0 24px -6px ${p.color}` : undefined }}
+                {pages.map((p, i) => {
+                  const isSel = selected === p.id;
+                  const lifted = isSel || hovered === p.id;
+                  return (
+                    <motion.button
+                      key={p.id}
+                      onClick={() => setSelected(p.id)}
+                      onHoverStart={() => setHovered(p.id)}
+                      onHoverEnd={() => setHovered(null)}
+                      onFocus={() => setHovered(p.id)}
+                      onBlur={() => setHovered(null)}
+                      className="group flex flex-col items-center outline-none"
+                      // the pages fan out from one stack, then each settles at its step
+                      initial={reduced ? false : { opacity: 0, x: -i * 118, y: 40 }}
+                      animate={{ opacity: 1, x: 0, y: -i * 14 - (lifted ? 16 : 0) }}
+                      transition={{ type: 'spring', stiffness: 170, damping: 20, delay: reduced ? 0 : (lifted ? 0 : 0.1 + i * 0.07) }}
+                      aria-pressed={isSel}
+                      aria-label={`Section ${i + 1}: ${p.title}`}
                     >
-                      {p.body}
-                    </span>
-                  </button>
-                ))}
+                      <span className="mb-[4px] self-start text-[8.5px] font-semibold uppercase text-ink">{p.title}</span>
+                      <span className={cn('block', !reduced && 'float-soft')} style={{ animationDelay: `${-i * 0.7}s` }}>
+                        <motion.span
+                          className={cn('block h-[230px] w-[112px] overflow-hidden rounded-[2px] border bg-panel/95 p-[8px] text-left shadow-pop', isSel && 'ring-1 ring-offset-0')}
+                          style={{ borderColor: `${tint(p.color, 0.67)}`, borderTopWidth: 3, boxShadow: lifted ? `0 18px 34px -10px ${tint(p.color, 0.55)}` : undefined }}
+                          initial={false}
+                          animate={{ rotateY: lifted ? -8 : -22, skewY: lifted ? -1.5 : -4, scale: isSel ? 1.04 : 1 }}
+                          transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+                        >
+                          {p.body}
+                        </motion.span>
+                      </span>
+                    </motion.button>
+                  );
+                })}
               </div>
             </div>
           )}

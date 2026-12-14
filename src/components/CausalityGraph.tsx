@@ -271,6 +271,7 @@ export function CausalityGraph({
               NOW
             </text>
             <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="rgb(var(--c-viz))" strokeOpacity={0.5} />
+            <circle cx={x(now)} cy={AXIS_Y} r={10} fill="none" stroke="rgb(var(--c-viz))" className="now-pulse" />
             <circle cx={x(now)} cy={AXIS_Y} r={5} fill="none" stroke="rgb(var(--c-viz))" />
           </g>
         )}
