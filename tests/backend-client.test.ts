@@ -12,7 +12,7 @@ import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 
-import { CONNECT_ATTEMPTS, LocalRequestError, requestLocal, retryable } from '../electron/backend';
+import { CONNECT_ATTEMPTS, LocalRequestError, multipartPdf, requestLocal, retryable } from '../electron/backend';
 
 const listen = (server: net.Server, port = 0): Promise<number> =>
   new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)));
@@ -100,5 +100,42 @@ describe('local backend client', () => {
     assert.equal(retryable(new LocalRequestError('ECONNRESET', false)), false);
     assert.equal(retryable(new LocalRequestError('TIMEOUT', false)), false);
     assert.equal(retryable(new Error('other')), false);
+  });
+});
+
+describe('PDF upload body', () => {
+  test('is well-formed multipart with the bytes intact and header values made safe', () => {
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x0d, 0x0a, 0x00, 0xff]);
+    const { body, contentType } = multipartPdf(bytes, 'evil"\r\nX-Injected: 1.pdf', 'Neo\r\nX: y');
+    const boundary = /boundary=(.+)$/.exec(contentType)?.[1];
+    assert.ok(boundary && contentType.startsWith('multipart/form-data; '));
+    const text = body.toString('latin1');
+    assert.ok(text.startsWith(`--${boundary}\r\n`) && text.endsWith(`--${boundary}--\r\n`));
+    assert.ok(text.includes('filename="evil___X-Injected: 1.pdf"'), 'quote and line breaks replaced');
+    assert.ok(!/\r\nX-Injected/.test(text) && !/\r\nX: y/.test(text), 'no header injection');
+    assert.ok(body.includes(Buffer.from(bytes)), 'file bytes unchanged');
+    assert.ok(text.includes('name="actor"\r\n\r\nNeo  X: y\r\n'));
+  });
+
+  test('travels through the retrying client byte for byte', async () => {
+    const bytes = new Uint8Array(200_000).map((_, i) => i % 251);
+    const { body, contentType } = multipartPdf(bytes, 'big.pdf', null);
+    const server = http.createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const got = Buffer.concat(chunks);
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ same: got.equals(body), type: req.headers['content-type'] }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const res = await requestLocal(port, 'POST', '/api/pdf/analyses', { headers: { 'Content-Type': contentType }, body, timeoutMs: 5000 });
+      assert.deepEqual(JSON.parse(res.body.toString()), { same: true, type: contentType });
+    } finally {
+      server.close();
+    }
   });
 });

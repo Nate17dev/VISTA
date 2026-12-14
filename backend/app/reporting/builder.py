@@ -190,14 +190,14 @@ def to_csv(data: dict) -> str:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(CSV_COLUMNS)
-    for f in data["findings"]:
-        cvss = f["cvss"] or {}
-        kev_ids = [m["cve_id"] for m in (f["kev"] or {}).get("matches", [])] if f.get("kev") else []
+    for f in data.get("findings") or []:
+        cvss = f.get("cvss") or {}
+        kev_ids = [m["cve_id"] for m in f["kev"].get("matches", [])] if f.get("kev") else []
         writer.writerow([_cell(v) for v in (
             f["id"], f["title"], f["scanner"], f["severity"],
             cvss.get("score") if cvss else "CVSS unavailable", cvss.get("version"), cvss.get("verified"), cvss.get("vector"),
-            f["cve_ids"], f["url"], f["port"], f["verification"], f["detected_at"], f["description"], f["references"],
-            (f["ai_analysis"] or {}).get("summary"), (f["remediation"] or {}).get("title"),
+            f.get("cve_ids"), f.get("url"), f.get("port"), f.get("verification"), f.get("detected_at"), f.get("description"),
+            f.get("references"), (f.get("ai_analysis") or {}).get("summary"), (f.get("remediation") or {}).get("title"),
             kev_ids,
         )])
     return out.getvalue()

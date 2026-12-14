@@ -168,7 +168,7 @@ async function step(name, fn) {
     results.steps.push({ name, ok: true, ms: Date.now() - t });
     log(`✓ ${name}`);
   } catch (err) {
-    results.steps.push({ name, ok: false, ms: Date.now() - t, error: String(err).slice(0, 500) });
+    results.steps.push({ name, ok: false, ms: Date.now() - t, error: String(err).slice(0, 2500) });
     log(`✗ ${name}: ${String(err).slice(0, 300)}`);
     await shot(`FAILED-${name.replace(/\W+/g, '-')}`).catch(() => undefined);
   }

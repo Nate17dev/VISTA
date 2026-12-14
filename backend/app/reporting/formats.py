@@ -1,0 +1,176 @@
+"""HTML and SARIF renderings of the shared report model.
+
+HTML is one self-contained file: inline CSS, no scripts, no external
+resources, every value escaped. SARIF 2.1.0 is what GitHub code scanning and
+most CI tools read; each scanner becomes one run.
+"""
+import json
+import re
+from html import escape
+
+from .builder import UNAVAILABLE
+from .options import SECTION_LABEL, included
+
+SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
+                    "info": "#6b7a90", "unclassified": "#6b7a90"}
+
+
+def _e(value, fallback: str = UNAVAILABLE) -> str:
+    if value is None or value == "" or value == []:
+        return escape(fallback)
+    if isinstance(value, (list, tuple)):
+        value = ", ".join(str(v) for v in value)
+    return escape(str(value))
+
+
+def _kv(rows) -> str:
+    return "<table class='kv'>" + "".join(f"<tr><th>{escape(k)}</th><td>{v}</td></tr>" for k, v in rows) + "</table>"
+
+
+CSS = """
+body{font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#1f2937;max-width:960px;margin:32px auto;padding:0 20px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px;border-bottom:1px solid #e5e7eb;padding-bottom:4px}
+.note{color:#6b7280;font-size:12px}table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}
+th,td{border:1px solid #e5e7eb;padding:5px 8px;text-align:left;vertical-align:top}thead th{background:#1f2937;color:#fff}
+.kv th{width:200px;background:#f9fafb;font-weight:600}.finding{border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin:10px 0}
+.sev{display:inline-block;border-radius:4px;color:#fff;font-size:11px;font-weight:700;padding:1px 6px;margin-right:6px}
+pre{background:#f3f4f6;padding:8px;border-radius:6px;white-space:pre-wrap;word-break:break-word;font-size:12px}
+.ai{border-left:3px solid #7c3aed;padding-left:8px;color:#4c1d95}
+@media (prefers-color-scheme:dark){body{background:#111317;color:#e5e7eb}.kv th,pre{background:#1b1f24}th,td,.finding,h2{border-color:#2b3038}.ai{color:#c4b5fd}}
+"""
+
+
+def to_html(data: dict) -> str:
+    scan, report = data["scan"], data["report"]
+    opts = report.get("options") or {}
+    parts = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
+             "<meta name='viewport' content='width=device-width,initial-scale=1'>",
+             "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\">",
+             f"<title>VISTA report · {_e(scan['target'])}</title><style>{CSS}</style></head><body>",
+             "<h1>VISTA Security Assessment Report</h1>", f"<p class='note'>{_e(report['note'])}</p>"]
+    if opts:
+        chosen = ", ".join(SECTION_LABEL[s] for s in opts.get("sections", []))
+        parts.append(f"<p class='note'>Audience: {_e(opts.get('audience'))} · sections: {_e(chosen, 'none')}"
+                     + (" · hostnames and IP addresses redacted" if opts.get("redact") else "") + "</p>")
+    summary = data.get("executive_summary") or {}
+    if summary.get("text"):
+        parts += ["<h2>Executive summary</h2>", f"<p>{_e(summary['text'])}</p>", f"<p class='note'>{_e(summary.get('source'))}</p>"]
+    parts += ["<h2>Scan</h2>", _kv([
+        ("Scan ID", _e(scan["id"])), ("Target", _e(scan["target"])), ("Environment", _e(scan["environment"])),
+        ("Authorization", _e(scan["authorization_ref"])), ("Permission confirmed by", _e(scan["permission_confirmed_by"])),
+        ("Status", _e(scan["status"])), ("Started", _e(scan["started_at"])), ("Finished", _e(scan["finished_at"])),
+        ("Core score", _e(scan["core_score"])), ("Open ports", _e(scan["open_ports"])), ("Report generated", _e(report["generated_at"]))])]
+    if "scanners" in data and included(data, "scanners"):
+        rows = "".join(f"<tr><td>{_e(s['scanner'])}</td><td>{_e(s['version'])}</td><td>{_e(s['status'])}"
+                       + (f"<br><span class='note'>{_e(s['error'])}</span>" if s.get("error") else "")
+                       + f"</td><td>{_e(s['findings'])}</td></tr>" for s in data["scanners"])
+        parts += ["<h2>Scanners</h2>", "<table><thead><tr><th>Scanner</th><th>Version</th><th>Status</th><th>Findings</th></tr></thead>"
+                  f"<tbody>{rows or '<tr><td colspan=4>No scanner details recorded.</td></tr>'}</tbody></table>"]
+    sev = data["summary"]["severity"]
+    parts += ["<h2>Summary</h2>", "<table><thead><tr>" + "".join(f"<th>{escape(k.capitalize())}</th>" for k in sev)
+              + "</tr></thead><tbody><tr>" + "".join(f"<td>{v}</td>" for v in sev.values()) + "</tr></tbody></table>"]
+    for key, title in (("remediation_summary", "Remediation plans"), ("verification_summary", "Verification")):
+        if key in data:
+            text = ", ".join(f"{k.replace('_', ' ').lower()}: {v}" for k, v in data[key].items()) or "None"
+            parts.append(f"<p><b>{title}:</b> {_e(text)}</p>")
+    if "findings" in data:
+        parts.append(f"<h2>Findings ({len(data['findings'])})</h2>")
+        if not data["findings"]:
+            parts.append("<p>No findings were recorded.</p>")
+        for i, f in enumerate(data["findings"], start=1):
+            colour = SEVERITY_COLOURS.get(f["severity"], "#6b7a90")
+            cvss = f.get("cvss")
+            cvss_text = (f"{cvss['score']} (CVSS {cvss.get('version') or 'version unknown'}, "
+                         f"{'verified' if cvss.get('verified') else 'not verified'}) {cvss.get('vector') or ''}" if cvss else "CVSS unavailable")
+            rows = [("Scanner", _e(f.get("scanner"))), ("CVSS", _e(cvss_text)), ("CVE", _e(f.get("cve_ids"), "None reported"))]
+            if "url" in f:
+                rows.append(("Location", _e(f.get("url") or (f"port {f['port']}" if f.get("port") else None))))
+            if f.get("verification") is not None:
+                rows.append(("Verification", _e(f["verification"])))
+            for key, label in (("description", "Description"), ("references", "References"), ("rule_based_diagnosis", "Diagnosis (rule-based)")):
+                if key in f:
+                    rows.append((label, _e(f.get(key), "None reported")))
+            if f.get("kev"):
+                rows.append(("CISA KEV", _e([m.get("cve_id") for m in f["kev"].get("matches", [])])))
+            block = [f"<div class='finding'><p><span class='sev' style='background:{colour}'>{escape(f['severity'].upper())}</span>"
+                     f"<b>{i}. {_e(f['title'])}</b></p>", _kv(rows)]
+            if f.get("evidence"):
+                block.append(f"<p class='note'>Scanner evidence</p><pre>{_e(f['evidence'])}</pre>")
+            if f.get("ai_analysis"):
+                a = f["ai_analysis"]
+                block.append(f"<p class='ai'><b>{_e(a.get('source'))}</b> · confidence {_e(a.get('confidence'))}: {_e(a.get('summary'))}"
+                             + (f"<br><i>Mitigation:</i> {_e(a['recommended_mitigation'])}" if a.get("recommended_mitigation") else "") + "</p>")
+            if f.get("remediation"):
+                r = f["remediation"]
+                steps = r.get("steps")
+                block.append(f"<p><b>Remediation ({_e(r.get('source'))}, {_e(r.get('status'))}):</b> {_e(r.get('title'))}"
+                             + (f" - {_e(steps)}" if steps else "") + "</p>")
+            block.append("</div>")
+            parts.append("".join(block))
+    if "timeline" in data:
+        rows = "".join(f"<tr><td>{_e((e['ts'] or '')[:19].replace('T', ' '))}</td><td>{_e(e['kind'])} · {_e(e['action'])}</td>"
+                       f"<td>{_e(e['actor'], 'system')}</td><td>{_e(e['message'])}</td></tr>" for e in data["timeline"])
+        parts += ["<h2>Timeline</h2>", "<table><thead><tr><th>Time (UTC)</th><th>Event</th><th>By</th><th>Detail</th></tr></thead>"
+                  f"<tbody>{rows or '<tr><td colspan=4>No audit events were recorded for this scan.</td></tr>'}</tbody></table>"]
+    parts.append("</body></html>")
+    return "".join(parts)
+
+
+# ── SARIF 2.1.0 ──────────────────────────────────────────────────────
+SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note", "unclassified": "none"}
+# GitHub reads properties.security-severity (a CVSS-like number) to rank alerts
+SEVERITY_SCORE = {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "2.0", "info": "0.0", "unclassified": "0.0"}
+
+
+def _rule_id(f: dict) -> str:
+    base = f.get("template_id") or f.get("scanner_ref") or f["title"]
+    return re.sub(r"[^A-Za-z0-9._/-]+", "-", f"{f.get('scanner') or 'vista'}/{base}").strip("-")[:200]
+
+
+def to_sarif(data: dict) -> str:
+    scan = data["scan"]
+    versions = {s["scanner"]: s.get("version") for s in data.get("scanners") or []}
+    runs: dict[str, dict] = {}
+    for f in data.get("findings") or []:
+        tool = f.get("scanner") or "vista"
+        run = runs.setdefault(tool, {"tool": {"driver": {"name": tool, "rules": [], "_ids": set()}}, "results": []})
+        if tool in versions and versions[tool]:
+            run["tool"]["driver"]["version"] = str(versions[tool])
+        rid = _rule_id(f)
+        driver = run["tool"]["driver"]
+        if rid not in driver["_ids"]:
+            driver["_ids"].add(rid)
+            cvss = f.get("cvss") or {}
+            score = cvss.get("score")
+            rule = {"id": rid, "name": f["title"][:120], "shortDescription": {"text": f["title"]},
+                    "properties": {"security-severity": str(score) if score is not None else SEVERITY_SCORE.get(f["severity"], "0.0"),
+                                   "tags": ["security", f["severity"], *(f.get("cve_ids") or [])]}}
+            if f.get("description"):
+                rule["fullDescription"] = {"text": f["description"][:1000]}
+            refs = f.get("references") or []
+            if refs:
+                rule["helpUri"] = refs[0]
+            driver["rules"].append(rule)
+        location = f.get("url") or (f"{scan['target']}:{f['port']}" if f.get("port") else scan["target"])
+        message = f["title"]
+        if (f.get("ai_analysis") or {}).get("summary"):
+            message += f" - {f['ai_analysis']['source']}: {f['ai_analysis']['summary']}"
+        result = {"ruleId": rid, "level": LEVEL.get(f["severity"], "none"), "message": {"text": message},
+                  "locations": [{"physicalLocation": {"artifactLocation": {"uri": str(location)}}}],
+                  "partialFingerprints": {"vistaFindingId": f["id"]},
+                  "properties": {"severity": f["severity"], "verification": f.get("verification"),
+                                 "cveIds": f.get("cve_ids") or [], "cvss": f.get("cvss"),
+                                 "cisaKev": bool(f.get("kev"))}}
+        run["results"].append(result)
+    for run in runs.values():
+        run["tool"]["driver"].pop("_ids")
+        run["invocations"] = [{"executionSuccessful": scan["status"] == "completed",
+                               "properties": {"scanId": scan["id"], "target": scan["target"]}}]
+        run["properties"] = {"generatedBy": "VISTA", "note": data["report"]["note"],
+                             "options": data["report"].get("options")}
+    if not runs:  # a valid, empty log still records that the scan ran
+        runs["vista"] = {"tool": {"driver": {"name": "VISTA", "rules": []}}, "results": [],
+                         "invocations": [{"executionSuccessful": scan["status"] == "completed",
+                                          "properties": {"scanId": scan["id"], "target": scan["target"]}}]}
+    return json.dumps({"$schema": SARIF_SCHEMA, "version": "2.1.0", "runs": list(runs.values())}, indent=2, ensure_ascii=False)

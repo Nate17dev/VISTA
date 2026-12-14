@@ -25,6 +25,7 @@ import type {
   Remediation,
   RemediationPlan,
   ReportFormat,
+  ReportOptions,
   Scan,
   ScanJob,
   ScannerInfo,
@@ -229,8 +230,8 @@ export const api = {
   verify: (id: string, actor?: string) => request<Finding>('POST', `/api/findings/${id}/verify`, { actor }),
 
   // reports
-  generateReport: (scanId: string, format: ReportFormat = 'pdf') =>
-    request<{ report: string; format: ReportFormat; download: string }>('POST', `/api/scans/${scanId}/report?format=${format}`),
+  generateReport: (scanId: string, format: ReportFormat = 'pdf', options?: ReportOptions) =>
+    request<{ report: string; format: ReportFormat; download: string; options: ReportOptions }>('POST', `/api/scans/${scanId}/report?format=${format}`, options),
   saveReport: async (scanId: string, format: ReportFormat = 'pdf'): Promise<SaveResult> => {
     const b = bridge();
     if (!b || mode !== 'live') throw new ApiError(503, 'Saving reports needs the VISTA backend');

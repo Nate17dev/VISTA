@@ -364,7 +364,15 @@ export interface ChatReply {
   latency_ms: number;
 }
 
-export type ReportFormat = 'pdf' | 'json' | 'csv';
+export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';
+export type ReportAudience = 'technical' | 'executive';
+export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'timeline'] as const;
+export type ReportSection = (typeof REPORT_SECTIONS)[number];
+export interface ReportOptions {
+  audience: ReportAudience;
+  redact: boolean;
+  sections: ReportSection[];
+}
 
 /** Scan request options, keyed by scanner; each is validated by the backend. */
 export interface ScanOptions {

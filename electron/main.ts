@@ -201,6 +201,8 @@ const REPORT_FILTERS: Record<ReportFormat, Electron.FileFilter> = {
   pdf: { name: 'PDF', extensions: ['pdf'] },
   json: { name: 'JSON', extensions: ['json'] },
   csv: { name: 'CSV', extensions: ['csv'] },
+  html: { name: 'HTML', extensions: ['html'] },
+  sarif: { name: 'SARIF', extensions: ['sarif', 'json'] },
 };
 
 ipcMain.handle('vista:report:save', async (event, scanId: unknown, format: unknown = 'pdf') => {

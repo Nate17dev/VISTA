@@ -16,6 +16,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocT
 from PIL import Image  # noqa: F401
 
 from .builder import UNAVAILABLE
+from .options import SECTION_LABEL
 
 SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
                     "info": "#6b7a90", "unclassified": "#6b7a90"}
@@ -49,7 +50,13 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
                             topMargin=16 * mm, bottomMargin=16 * mm, title="VISTA Security Assessment Report")
     scan, summary = data["scan"], data["summary"]
     story = [Paragraph("VISTA Security Assessment Report", styles["Title"]),
-             Paragraph(_t(data["report"]["note"]), small), Spacer(1, 10)]
+             Paragraph(_t(data["report"]["note"]), small)]
+    opts = data["report"].get("options")
+    if opts:
+        chosen = ", ".join(SECTION_LABEL[s] for s in opts.get("sections", []))
+        story.append(Paragraph(_t(f"Audience: {opts.get('audience')} · sections: {chosen or 'none'}"
+                                  + (" · hostnames and IP addresses redacted" if opts.get("redact") else "")), small))
+    story.append(Spacer(1, 10))
 
     summary_text = data.get("executive_summary") or {}
     if summary_text.get("text"):
@@ -65,8 +72,10 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
         ("Report generated", _t(data["report"]["generated_at"])),
     )], [45 * mm, 133 * mm], header=False))
 
-    story += [Spacer(1, 10), Paragraph("Scanners", styles["Heading2"])]
-    if data["scanners"]:
+    if "scanners" not in data:
+        pass
+    elif data["scanners"]:
+        story += [Spacer(1, 10), Paragraph("Scanners", styles["Heading2"])]
         rows = [["Scanner", "Version", "Status", "Findings", "Configuration"]]
         for s in data["scanners"]:
             config = "; ".join(f"{k}={v}" for k, v in s["configuration"].items() if v not in (None, [], ""))
@@ -74,7 +83,8 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
                          _t(s["findings"]), Paragraph(_t(config, "defaults"), small)])
         story.append(_table(rows, [20 * mm, 20 * mm, 38 * mm, 16 * mm, 84 * mm]))
     else:
-        story.append(Paragraph("Scanner details are not available for scans made before scan jobs were recorded.", body))
+        story += [Spacer(1, 10), Paragraph("Scanners", styles["Heading2"]),
+                  Paragraph("Scanner details are not available for scans made before scan jobs were recorded.", body)]
 
     story += [Spacer(1, 10), Paragraph("Summary", styles["Heading2"])]
     story.append(_table([["Severity", *[s.capitalize() for s in summary["severity"]]],
@@ -89,40 +99,50 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
                 ["Verification", Paragraph(_t(", ".join(f"{k.replace('_', ' ').lower()}: {v}" for k, v in verification.items()), "None"), small)]]
         story.append(_table(rows, [45 * mm, 133 * mm], header=False))
 
-    story += [Spacer(1, 10), Paragraph(f"Findings ({summary['findings']})", styles["Heading2"])]
-    if not data["findings"]:
+    findings = data.get("findings")
+    if findings is not None:
+        story += [Spacer(1, 10), Paragraph(f"Findings ({len(findings)})", styles["Heading2"])]
+    if findings == []:
         story.append(Paragraph("No findings were recorded.", body))
-    for i, f in enumerate(data["findings"], start=1):
+    for i, f in enumerate(findings or [], start=1):
         colour = SEVERITY_COLOURS.get(f["severity"], "#6b7a90")
         cvss = f["cvss"]
         cvss_text = (f"{cvss['score']} (CVSS {cvss['version'] or 'version unknown'}, "
                      f"{'verified' if cvss['verified'] else 'not verified'}) {cvss['vector'] or ''}" if cvss else "CVSS unavailable")
+        rows = [("Scanner", _t(f["scanner"])), ("CVSS", _t(cvss_text)), ("CVE", _t(f["cve_ids"], "None reported"))]
+        if "url" in f:  # the executive audience leaves raw locations and scanner text out
+            rows.append(("Location", _t(f["url"] or (f"port {f['port']}" if f["port"] else None))))
+        if f.get("verification") is not None:
+            rows.append(("Verification", _t(f["verification"])))
+        rows.append(("Detected", _t(f.get("detected_at"))))
+        for key, label, fallback in (("description", "Description", UNAVAILABLE), ("references", "References", "None reported"),
+                                     ("rule_based_diagnosis", "Diagnosis (rule-based)", UNAVAILABLE)):
+            if key in f:
+                rows.append((label, _t(f[key], fallback)))
         block = [Paragraph(f"{i}. <font color='{colour}'>[{escape(f['severity'].upper())}]</font> <b>{_t(f['title'])}</b>", body),
-                 _table([[Paragraph(f"<b>{k}</b>", small), Paragraph(v, small)] for k, v in (
-                     ("Scanner", _t(f["scanner"])), ("CVSS", _t(cvss_text)), ("CVE", _t(f["cve_ids"], "None reported")),
-                     ("Location", _t(f["url"] or (f"port {f['port']}" if f["port"] else None))),
-                     ("Verification", _t(f["verification"])), ("Detected", _t(f["detected_at"])),
-                     ("Description", _t(f["description"])), ("References", _t(f["references"], "None reported")),
-                     ("Diagnosis (rule-based)", _t(f["rule_based_diagnosis"])),
-                 )], [38 * mm, 140 * mm], header=False)]
-        if f["evidence"]:
+                 _table([[Paragraph(f"<b>{k}</b>", small), Paragraph(v, small)] for k, v in rows], [38 * mm, 140 * mm], header=False)]
+        if f.get("evidence"):
             block += [Paragraph("Scanner evidence", small), Preformatted(f["evidence"][:2000], code, maxLineLength=110)]
-        if f["ai_analysis"]:
+        if f.get("ai_analysis"):
             a = f["ai_analysis"]
-            block.append(Paragraph(f"<b>{_t(a['source'])}</b> - confidence {_t(a['confidence'])}, evidence "
-                                   f"{'conclusive' if a['evidence_conclusive'] else 'not conclusive'}: {_t(a['summary'])} "
-                                   f"<i>Mitigation:</i> {_t(a['recommended_mitigation'])}", small))
-        if f["remediation"]:
+            conclusive = ("" if "evidence_conclusive" not in a else
+                          f", evidence {'conclusive' if a['evidence_conclusive'] else 'not conclusive'}")
+            block.append(Paragraph(f"<b>{_t(a['source'])}</b> - confidence {_t(a.get('confidence'))}{conclusive}: {_t(a.get('summary'))}"
+                                   + (f" <i>Mitigation:</i> {_t(a.get('recommended_mitigation'))}" if "recommended_mitigation" in a else ""), small))
+        if f.get("remediation"):
             r = f["remediation"]
-            block.append(Paragraph(f"<b>Remediation ({_t(r['source'])}, {_t(r['status'])}):</b> {_t(r['title'])} - "
-                                   f"{_t(r['steps'])}", small))
+            block.append(Paragraph(f"<b>Remediation ({_t(r['source'])}, {_t(r['status'])}):</b> {_t(r['title'])}"
+                                   + (f" - {_t(r['steps'])}" if "steps" in r else ""), small))
         block.append(Spacer(1, 8))
         story.append(KeepTogether(block[:2]))
         story += block[2:]
 
     events = data.get("timeline") or []
-    story += [Spacer(1, 10), Paragraph("Timeline", styles["Heading2"])]
-    if events:
+    if "timeline" in data:
+        story += [Spacer(1, 10), Paragraph("Timeline", styles["Heading2"])]
+    if "timeline" not in data:
+        pass
+    elif events:
         rows = [["Time (UTC)", "Event", "By", "Detail"]]
         for e in events:
             rows.append([Paragraph(_t((e["ts"] or "")[:19].replace("T", " ")), small), Paragraph(_t(f"{e['kind']} · {e['action']}"), small),

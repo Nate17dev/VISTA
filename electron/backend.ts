@@ -371,9 +371,9 @@ export async function requestLocal(
   targetPort: number,
   method: string,
   apiPath: string,
-  opts: { headers?: Record<string, string>; body?: string; timeoutMs: number; connectTimeoutMs?: number },
+  opts: { headers?: Record<string, string>; body?: string | Buffer; timeoutMs: number; connectTimeoutMs?: number },
 ): Promise<RawResponse> {
-  const body = opts.body === undefined ? undefined : Buffer.from(opts.body, 'utf-8');
+  const body = opts.body === undefined ? undefined : typeof opts.body === 'string' ? Buffer.from(opts.body, 'utf-8') : opts.body;
   const headers = { ...opts.headers, ...(body ? { 'Content-Length': String(body.length) } : {}) };
   const started = Date.now();
   for (let attempt = 1; ; attempt += 1) {
@@ -422,8 +422,8 @@ export async function callBackend(method: ApiMethod, apiPath: string, body?: unk
   }
 }
 
-export type ReportFormat = 'pdf' | 'json' | 'csv';
-export const REPORT_FORMATS: readonly ReportFormat[] = ['pdf', 'json', 'csv'];
+export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';
+export const REPORT_FORMATS: readonly ReportFormat[] = ['pdf', 'json', 'csv', 'html', 'sarif'];
 export type RemediationFormat = 'md' | 'patch';
 
 const isId = (value: unknown): value is string => typeof value === 'string' && new RegExp(`^${ID}$`).test(value);
@@ -464,21 +464,40 @@ export async function uploadPdf(bytes: unknown, filename: unknown, actor: string
     return { ok: false, status: 400, data: null, error: 'Invalid file name' };
   }
   if (status.state !== 'ready' || !port) return { ok: false, status: 503, data: null, error: status.detail ?? 'Backend is not running' };
-  const form = new FormData();
-  form.append('file', new Blob([bytes], { type: 'application/pdf' }), filename);
-  if (actor) form.append('actor', actor);
+  // Same loopback client as every other call: it retries a connection that never
+  // opened (Windows drops loopback handshakes while nmap sweeps 127.0.0.1) and
+  // never re-sends a file the backend has started to receive.
+  const { body, contentType } = multipartPdf(bytes, filename, actor);
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/pdf/analyses${force ? '?force=1' : ''}`, {
-      method: 'POST',
-      body: form,
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(PDF_TIMEOUT_MS),
+    const res = await requestLocal(port, 'POST', `/api/pdf/analyses${force ? '?force=1' : ''}`, {
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': contentType },
+      body,
+      timeoutMs: PDF_TIMEOUT_MS,
     });
-    const data: unknown = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
-    return { ok: res.ok, status: res.status, data, error: res.ok ? null : ((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`) };
+    const data = parseJson(res);
+    const ok = res.status >= 200 && res.status < 300;
+    return { ok, status: res.status, data, error: ok ? null : ((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`) };
   } catch (err) {
-    return { ok: false, status: 0, data: null, error: (err as Error).name === 'TimeoutError' ? 'PDF analysis timed out' : 'Backend unreachable' };
+    const code = err instanceof LocalRequestError ? err.code : 'ERROR';
+    return { ok: false, status: 0, data: null, error: code === 'TIMEOUT' ? 'PDF analysis timed out' : `Backend unreachable (${code})` };
   }
+}
+
+/** multipart/form-data for one PDF (and the operator's name), built by hand for the raw loopback client. */
+export function multipartPdf(bytes: Uint8Array, filename: string, actor: string | null): { body: Buffer; contentType: string } {
+  const boundary = `----vista${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
+  const CRLF = '\r\n';
+  // the names go in header values: quotes, backslashes and line breaks are not allowed there
+  const safeName = filename.replace(/["\\\r\n]/g, '_');
+  const safeActor = actor?.replace(/[\r\n]/g, ' ') ?? null;
+  const parts: Buffer[] = [
+    Buffer.from(`--${boundary}${CRLF}Content-Disposition: form-data; name="file"; filename="${safeName}"${CRLF}Content-Type: application/pdf${CRLF}${CRLF}`, 'utf-8'),
+    Buffer.from(bytes),
+    Buffer.from(CRLF, 'utf-8'),
+  ];
+  if (safeActor) parts.push(Buffer.from(`--${boundary}${CRLF}Content-Disposition: form-data; name="actor"${CRLF}${CRLF}${safeActor}${CRLF}`, 'utf-8'));
+  parts.push(Buffer.from(`--${boundary}--${CRLF}`, 'utf-8'));
+  return { body: Buffer.concat(parts), contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
 export async function downloadPdfExport(id: unknown, format: unknown): Promise<Buffer | null> {
