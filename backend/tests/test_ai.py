@@ -66,7 +66,8 @@ def test_full_settings_form_saves_and_is_used(client):
     resp = client.put("/api/ai/config", json=form)
     assert resp.status_code == 200, resp.json
     settings = client.get("/api/ai/config").json["settings"]
-    assert settings == {k: v for k, v in form.items() if k != "actor"}   # read back from ai.json, not ignored
+    # read back from ai.json, not ignored; provider and redaction keep their defaults
+    assert settings == {**{k: v for k, v in form.items() if k != "actor"}, "provider": "nvidia-nim", "redact_evidence": False}
     event = Event.query.filter_by(action="ai_config").order_by(Event.ts.desc()).first()
     assert event.actor == "Priya"
 
@@ -236,3 +237,75 @@ def test_analysis_keeps_facts_apart_from_interpretation(client, finding, nim):
     a = client.post(f"/api/findings/{finding.id}/analysis", json={}).json["analysis"]
     assert a["evidence_facts"] == ["nmap reported ms-wbt-server on 3389"] and a["evidence_conclusive"] is False
     assert a["verification_steps"] == ["Scan from outside"] and a["limitations"] == "No auth tested"
+
+
+# ── providers ─────────────────────────────────────────────────────────
+def test_providers_are_listed_without_keys(client, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
+    body = client.get("/api/ai/config").json
+    ids = {p["id"] for p in body["providers"]}
+    assert ids == {"nvidia-nim", "openai", "local", "custom"}
+    assert "sk-secret-value" not in client.get("/api/ai/config").get_data(as_text=True)
+
+
+def test_switching_provider_uses_its_endpoint_model_and_key(client, nim, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-openai")
+    resp = client.put("/api/ai/config", json={"provider": "openai"})
+    assert resp.status_code == 200, resp.json
+    s = resp.json["settings"]
+    assert s["provider"] == "openai" and s["base_url"] == "https://api.openai.com/v1" and s["model"] == "gpt-4o-mini"
+    assert resp.json["key"]["configured"] and resp.json["key"]["variable"] == "OPENAI_API_KEY" and resp.json["key"]["required"]
+    nim.responses.append(FakeResponse(content="ready"))
+    assert client.post("/api/ai/test").status_code == 200
+    call = nim.calls[-1]
+    assert call["url"] == "https://api.openai.com/v1/chat/completions"
+    assert call["headers"]["Authorization"] == "Bearer sk-test-openai"   # not the NVIDIA key
+
+
+def test_missing_key_names_the_providers_variable(client, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    client.put("/api/ai/config", json={"provider": "openai"})
+    resp = client.post("/api/ai/test")
+    assert resp.status_code == 503 and "OPENAI_API_KEY" in resp.json["error"] and "OpenAI" in resp.json["error"]
+
+
+def test_local_provider_needs_no_key_and_stays_on_this_machine(client, nim, monkeypatch):
+    monkeypatch.delenv("VISTA_LOCAL_AI_KEY", raising=False)
+    assert client.put("/api/ai/config", json={"provider": "local", "base_url": "https://models.example.com/v1"}).status_code == 400
+    resp = client.put("/api/ai/config", json={"provider": "local", "base_url": "http://127.0.0.1:11434/v1", "model": "llama3.1"})
+    assert resp.status_code == 200, resp.json
+    nim.responses.append(FakeResponse(content="ready"))
+    assert client.post("/api/ai/test").status_code == 200
+    assert "Authorization" not in nim.calls[-1]["headers"]     # no key is invented or sent
+
+
+def test_custom_provider_requires_an_https_endpoint(client):
+    assert client.put("/api/ai/config", json={"provider": "custom"}).status_code == 400            # no endpoint given
+    assert client.put("/api/ai/config", json={"provider": "custom", "base_url": "http://models.example.com/v1",
+                                              "model": "m"}).status_code == 400                    # plain http off-machine
+    assert client.put("/api/ai/config", json={"provider": "custom", "base_url": "https://models.example.com/v1",
+                                              "model": "m"}).status_code == 200
+    assert client.put("/api/ai/config", json={"provider": "acme"}).status_code == 400
+
+
+# ── redacted evidence ─────────────────────────────────────────────────
+def test_redacted_evidence_never_leaves_and_the_reply_is_restored(client, nim, finding):
+    finding.url = "http://127.0.0.1:3389/login"
+    finding.evidence = "banner from 127.0.0.1 via gateway 10.9.8.7 on host loopback"
+    db.session.commit()
+    assert client.put("/api/ai/config", json={"redact_evidence": True}).status_code == 200
+    nim.responses.append(FakeResponse(content="ready"))
+    client.post("/api/ai/test")
+    from app.ai import nim_client, prompts
+    nim.responses.append(FakeResponse(content="Seen on REDACTED-IP-1 behind REDACTED-IP-2."))
+    result = nim_client.chat(prompts.analysis_messages(finding))
+    sent = json.dumps(nim.calls[-1]["json"])
+    assert "127.0.0.1" not in sent and "10.9.8.7" not in sent and "REDACTED-IP-1" in sent
+    assert result["content"] == "Seen on 127.0.0.1 behind 10.9.8.7." and result["redacted"] >= 2
+
+
+def test_redaction_is_off_by_default(client, nim, finding):
+    from app.ai import nim_client, prompts
+    nim.responses.append(FakeResponse(content="ok"))
+    nim_client.chat(prompts.analysis_messages(finding))
+    assert "127.0.0.1" in json.dumps(nim.calls[-1]["json"])

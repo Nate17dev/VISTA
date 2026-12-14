@@ -163,7 +163,7 @@ def test_options_are_recorded_in_the_audit_log(client, scan):
 
 
 def test_redactor_handles_hostnames_urls_and_ipv6():
-    from app.reporting.options import Redactor
+    from app.utils.redaction import Redactor
     r = Redactor()
     r.learn_host("web-01.lab.internal")
     out = r.text("GET https://web-01.lab.internal:8443/login from 10.0.4.21 and fe80::1:2:3; api.lab.internal/x; "
@@ -176,6 +176,6 @@ def test_redactor_handles_hostnames_urls_and_ipv6():
 
 
 def test_redactor_leaves_times_alone():
-    from app.reporting.options import Redactor
+    from app.utils.redaction import Redactor
     out = Redactor().text("finished at 12:30:45 on 2026-12-14, ::1 and 2001:db8::7 answered")
     assert "12:30:45" in out and "::1" not in out and "2001:db8::7" not in out

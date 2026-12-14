@@ -42,7 +42,7 @@ export const NAV: NavGroup[] = [
     step: '03',
     items: [
       { to: '/vulnerabilities', label: 'Vulnerabilities', icon: Lock, description: 'Every finding, ranked by priority', badge: 'openFindings' },
-      { to: '/analyst', label: 'AI Analysis', icon: Orbit, description: 'NVIDIA NIM analysis and briefings' },
+      { to: '/analyst', label: 'AI Analysis', icon: Orbit, description: 'AI analysis and briefings' },
     ],
   },
   {

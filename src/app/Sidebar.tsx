@@ -1,3 +1,5 @@
+import { aiConfigured } from '@/components/AiProviderName';
+import { AiProviderName } from '@/components/AiProviderName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -290,7 +292,7 @@ function AiProviderCard(): JSX.Element {
   const { mode } = useSession();
   const config = useAiConfig();
   useMinuteTick();
-  const ready = Boolean(config.data?.settings.enabled && config.data.key.configured);
+  const ready = Boolean(config.data && aiConfigured(config.data));
   const state =
     mode === 'demo'
       ? 'Not used in demo workspace'
@@ -313,7 +315,7 @@ function AiProviderCard(): JSX.Element {
           <span className={cn('h-1.5 w-1.5 rounded-full', ready ? 'bg-ok' : 'bg-ink-faint')} aria-hidden />
           AI provider
         </span>
-        <span className="font-medium text-ink">NVIDIA NIM</span>
+        <span className="font-medium text-ink"><AiProviderName /></span>
       </div>
       <p className="mt-1 truncate text-[10.5px] leading-[14px] text-ink-faint">
         {state}

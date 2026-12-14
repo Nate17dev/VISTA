@@ -1,3 +1,4 @@
+import { AiProviderName } from '@/components/AiProviderName';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -10,7 +11,7 @@ import { navItemFor } from './nav';
 
 /* ────────────────────────────────────────────────────────────────────
  * The VISTA assistant. A docked robot (it no longer flies over content)
- * whose chat is answered by the NVIDIA NIM model through the backend,
+ * whose chat is answered by the configured AI model through the backend,
  * grounded in this workspace's scans and findings. If AI is unavailable
  * the panel says so - it never falls back to canned answers.
  * ──────────────────────────────────────────────────────────────────── */
@@ -92,7 +93,7 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
               <RobotFace size={30} thinking={pending} />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-ink">AI Analyst</p>
-                <p className="truncate text-2xs text-ink-faint">NVIDIA NIM · answers from your scans and findings</p>
+                <p className="truncate text-2xs text-ink-faint"><AiProviderName /> · answers from your scans and findings</p>
               </div>
               {messages.length > 0 && (
                 <IconButton

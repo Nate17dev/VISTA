@@ -1,3 +1,4 @@
+import { AiProviderName } from '@/components/AiProviderName';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -31,7 +32,7 @@ export function AnalystPage(): JSX.Element {
   if (view === 'briefings') {
     return (
       <>
-        <PageHeader title="AI Analysis" description="Briefings · questions answered by NVIDIA NIM from the workspace data" aside={<ViewChips view={view} onChange={setView} />} />
+        <PageHeader title="AI Analysis" description={<>Briefings · questions answered by <AiProviderName /> from the workspace data</>} aside={<ViewChips view={view} onChange={setView} />} />
         <Briefings />
       </>
     );
@@ -101,7 +102,7 @@ function FindingsWorkspace({ view, setView }: { view: Exclude<View, 'briefings'>
   if (!selected) {
     return (
       <>
-        <PageHeader title="AI Analysis" description="NVIDIA NIM explains a finding from its scanner evidence · every claim is tied to evidence or labelled as inference" aside={<ViewChips view={view} onChange={setView} />} />
+        <PageHeader title="AI Analysis" description={<><AiProviderName /> explains a finding from its scanner evidence · every claim is tied to evidence or labelled as inference</>} aside={<ViewChips view={view} onChange={setView} />} />
         <Card>{findings.loading ? <SkeletonRows rows={8} /> : <EmptyState title="Awaiting scan" body="Findings appear here once a scan completes; each can then be analysed." />}</Card>
       </>
     );
@@ -155,7 +156,7 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
     <>
       <PageHeader
         title="AI Analysis"
-        description={`${shortId(finding.id)} · NVIDIA NIM · ${tail}`}
+        description={<>{shortId(finding.id)} · <AiProviderName /> · {tail}</>}
         actions={
           <>
             <Button icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={running} onClick={() => void run(Boolean(data))}>
@@ -208,7 +209,7 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
             <div>
               <p className="text-[12.5px] font-medium text-ink">Not analysed yet</p>
               <p className="mt-0.5 max-w-lg text-[11px] text-ink-muted">
-                Sends this finding&apos;s scanner evidence to NVIDIA NIM for an explanation, an attack scenario, impact, a CVSS proposal and verification steps. What the scanner saw and what the model concludes stay labelled apart.
+                Sends this finding&apos;s scanner evidence to <AiProviderName /> for an explanation, an attack scenario, impact, a CVSS proposal and verification steps. What the scanner saw and what the model concludes stay labelled apart.
               </p>
               <p className="mt-2 text-[10.5px] text-ink-faint">
                 Scanner evidence: <span className="text-ink-muted">{finding.description || 'no further detail'}</span>
@@ -359,7 +360,7 @@ function Briefings(): JSX.Element {
           </form>
         </Card>
         <p className="px-1 text-2xs leading-relaxed text-ink-faint">
-          Briefings are answered by NVIDIA NIM from this workspace&apos;s scans, findings and remediation records, as the backend summarizes them. They are generated, can be wrong,
+          Briefings are answered by <AiProviderName /> from this workspace&apos;s scans, findings and remediation records, as the backend summarizes them. They are generated, can be wrong,
           and are not saved.
         </p>
       </aside>

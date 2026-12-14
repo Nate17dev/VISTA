@@ -1,3 +1,4 @@
+import { AiProviderName } from '@/components/AiProviderName';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
@@ -22,7 +23,7 @@ export function AiWorking({ label, model }: { label: string; model?: string }): 
         <div>
           <p className="text-[13px] font-medium text-ink">{label}</p>
           <p className="mt-0.5 text-xs text-ink-faint">
-            NVIDIA NIM{model ? ` · ${model}` : ''} · {seconds}s
+            <AiProviderName />{model ? ` · ${model}` : ''} · {seconds}s
             {seconds >= 20 && ' · larger models can take up to a minute'}
           </p>
         </div>

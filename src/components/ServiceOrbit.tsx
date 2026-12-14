@@ -1,3 +1,4 @@
+import { AiProviderName } from '@/components/AiProviderName';
 import { useMemo } from 'react';
 import { DemoNote } from './DemoNote';
 import type { BackendState } from '@/lib/bridge';
@@ -110,12 +111,13 @@ export function ServiceOrbit({
     ];
   }, [scanners, ops, backendState, databaseOk, desktop]);
 
-  const aiState = !aiConfig || !aiConfig.settings.enabled ? 'unavailable' : aiConfig.key.configured ? 'ready' : 'attention';
+  const keyOk = Boolean(aiConfig && (aiConfig.key.configured || aiConfig.key.required === false));
+  const aiState = !aiConfig || !aiConfig.settings.enabled ? 'unavailable' : keyOk ? 'ready' : 'attention';
   const aiSub = !aiConfig
     ? 'unavailable'
     : !aiConfig.settings.enabled
       ? 'disabled'
-      : !aiConfig.key.configured
+      : !keyOk
         ? 'needs a key'
         : aiTestOk === true
           ? 'connected'
@@ -187,7 +189,7 @@ export function ServiceOrbit({
           <circle cx={NIM[0]} cy={NIM[1]} r={24} fill="rgb(var(--c-raised))" stroke={AI} strokeWidth={2.5} />
           <circle cx={NIM[0]} cy={NIM[1]} r={8} fill={aiState === 'unavailable' ? IDLE : AI} />
           <text x={NIM[0]} y={NIM[1] + 48} textAnchor="middle" className="fill-ink" fontSize={15} fontWeight={600}>
-            NVIDIA NIM
+            <AiProviderName />
           </text>
           <text x={NIM[0]} y={NIM[1] + 64} textAnchor="middle" fill={aiState === 'ready' ? AI : aiState === 'attention' ? WARN : IDLE} fontSize={12}>
             {aiSub}

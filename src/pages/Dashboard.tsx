@@ -1,3 +1,4 @@
+import { AiProviderName, aiConfigured, useAiProviderLabel } from '@/components/AiProviderName';
 import { StageTrack } from '@/components/StageTrack';
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -157,7 +158,8 @@ function OperationsStrip(): JSX.Element {
   const still = findings?.filter((f) => f.verify_status === 'STILL_DETECTED').length ?? 0;
   const engines = scanners?.filter((s) => s.available).length;
 
-  const aiReady = ai.data ? ai.data.settings.enabled && ai.data.key.configured : null;
+  const aiReady = ai.data ? aiConfigured(ai.data) : null;
+  const providerLabel = useAiProviderLabel();
 
   const rows: { icon: JSX.Element; label: string; tone: StatusTone; state: string; detail: string; to: string; live?: boolean }[] = [
     {
@@ -190,7 +192,7 @@ function OperationsStrip(): JSX.Element {
       label: 'AI analysis',
       tone: aiReady === null ? 'idle' : aiReady ? 'ai' : 'warn',
       state: aiReady === null ? 'Unknown' : aiReady ? 'Ready' : 'Not configured',
-      detail: open.length ? `${analysed}/${open.length} open analysed` : 'NVIDIA NIM',
+      detail: open.length ? `${analysed}/${open.length} open analysed` : providerLabel,
       to: aiReady ? '/analyst' : '/settings/ai',
     },
     {
@@ -274,7 +276,7 @@ function FirstRun(): JSX.Element {
   const steps = [
     { icon: Target, title: 'Register an asset', body: 'A host you are authorized to test, with the reference for that permission.', to: '/assets' },
     { icon: Radar, title: 'Run a scan', body: 'nmap, Nuclei, Nikto and OWASP ZAP - whichever this machine has - against it.', to: '/scans?new=1' },
-    { icon: BrainCircuit, title: 'Understand and fix', body: 'NVIDIA NIM explains each finding and drafts a plan a person approves; a re-scan proves it.', to: '/analyst' },
+    { icon: BrainCircuit, title: 'Understand and fix', body: 'The AI model explains each finding and drafts a plan a person approves; a re-scan proves it.', to: '/analyst' },
   ];
   return (
     <Card className="relative overflow-hidden">
@@ -285,7 +287,7 @@ function FirstRun(): JSX.Element {
           <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">Nothing has been scanned yet</h2>
           <p className="mt-3 max-w-lg text-[13.5px] leading-relaxed text-ink-muted">
             The command center fills in from your own scans. There is no sample data in a live workspace - every score, finding and plan you see
-            here will come from a scanner or from NVIDIA NIM.
+            here will come from a scanner or from <AiProviderName />.
           </p>
           <Link to="/assets">
             <Button variant="primary" className="mt-6" icon={<ArrowRight className="h-4 w-4" />}>

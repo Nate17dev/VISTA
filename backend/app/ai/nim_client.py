@@ -1,4 +1,9 @@
-"""NVIDIA NIM chat-completions client (OpenAI-compatible API).
+"""Chat-completions client for the configured AI provider (NVIDIA NIM by
+default; every supported provider speaks the OpenAI-compatible API).
+
+With redact_evidence on, hostnames and IP addresses VISTA knows about (and
+any address in the text) leave this machine only as placeholders such as
+REDACTED-HOST-1; the reply is mapped back before anyone reads it.
 
 Failures are typed so the console can say exactly why AI is unavailable. No
 fallback text is ever produced here: a failed call is an error, not a
@@ -10,6 +15,7 @@ import time
 import requests
 
 from . import settings as ai_settings
+from ..utils.redaction import Redactor
 
 log = logging.getLogger(__name__)
 
@@ -46,22 +52,49 @@ class AIError(Exception):
         return {"error": self.message, "code": self.code, "ai_unavailable": True}
 
 
-def ensure_available() -> tuple[dict, str]:
+def ensure_available() -> tuple[dict, str | None]:
     settings = ai_settings.load()
+    info = ai_settings.provider_info(settings["provider"])
     if not settings["enabled"]:
         raise AIError("disabled", "AI analysis is turned off in Settings")
+    if not settings.get("base_url") or not settings.get("model"):
+        raise AIError("not_configured", f"{info['label']} needs an endpoint and a model in Settings → AI provider.")
     key = ai_settings.api_key()
-    if not key:
+    if not key and info["key_required"]:
         raise AIError(
             "not_configured",
-            "No NVIDIA API key is configured. Add NVIDIA_API_KEY to the backend .env file and restart VISTA.",
+            f"No {info['label']} API key is configured. Add {info['keys'][0]} to the backend .env file and restart VISTA.",
         )
     return settings, key
+
+
+def _known_hosts() -> list[str]:
+    """Names and addresses VISTA holds, so a bare mention of one is redacted too."""
+    try:
+        from ..models import Asset, Scan
+        hosts = [a.host for a in Asset.query.with_entities(Asset.host).all()]
+        hosts += [a.name for a in Asset.query.with_entities(Asset.name).all() if a.name and any(c in a.name for c in ".-0123456789")]
+        hosts += [t for (t,) in Scan.query.with_entities(Scan.requested_target).distinct().all() if t]
+        hosts += [t for (t,) in Scan.query.with_entities(Scan.target).distinct().all() if t]
+        return hosts
+    except Exception:  # outside an app context (tests of the client alone)
+        return []
+
+
+def redactor_for(messages: list[dict]) -> tuple[Redactor, list[dict]]:
+    r = Redactor(token="REDACTED-{KIND}-{n}")
+    for h in _known_hosts():
+        r.learn_host(h)
+    return r, [{**m, "content": r.text(m["content"]) if isinstance(m.get("content"), str) else m.get("content")} for m in messages]
 
 
 def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: float | None = None) -> dict:
     """Returns {"content", "model", "latency_ms"}. Raises AIError."""
     settings, key = ensure_available()
+    label = ai_settings.provider_info(settings["provider"])["label"]
+    redactor = None
+    if settings.get("redact_evidence"):
+        redactor, messages = redactor_for(messages)
     url = f"{settings['base_url']}/chat/completions"
     body = {
         "model": settings["model"],
@@ -70,7 +103,7 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
         "max_tokens": max_tokens or settings["max_tokens"],
         "stream": False,
     }
-    headers = {"Authorization": f"Bearer {key}", "Accept": "application/json"}
+    headers = {"Accept": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
     timeout = (CONNECT_TIMEOUT, settings["timeout_seconds"])
 
     started = time.monotonic()
@@ -85,7 +118,7 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
             if attempt == 1:
                 time.sleep(RETRY_DELAY)
                 continue
-            log.warning("NIM unreachable: %s", type(exc).__name__)
+            log.warning("AI provider unreachable: %s", type(exc).__name__)
             raise AIError("unavailable", "The AI provider could not be reached. Check the network connection.") from None
 
         if resp.status_code in _RETRYABLE and attempt == 1:
@@ -94,8 +127,9 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
         break
 
     latency_ms = int((time.monotonic() - started) * 1000)
-    log.info("NIM call model=%s status=%s latency_ms=%s", settings["model"], resp.status_code, latency_ms)
-    _raise_for_status(resp, settings["model"])
+    log.info("AI call provider=%s model=%s status=%s latency_ms=%s redacted=%s", settings["provider"], settings["model"],
+             resp.status_code, latency_ms, bool(redactor))
+    _raise_for_status(resp, settings["model"], label)
 
     try:
         data = resp.json()
@@ -104,19 +138,23 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
         raise AIError("bad_response", "The AI provider returned a response VISTA could not read") from None
     if not isinstance(content, str) or not content.strip():
         raise AIError("bad_response", "The AI provider returned an empty response")
-    return {"content": _THINK.sub("", content).strip(), "model": data.get("model") or settings["model"], "latency_ms": latency_ms}
+    content = _THINK.sub("", content).strip()
+    if redactor:
+        content = redactor.restore(content)
+    return {"content": content, "model": data.get("model") or settings["model"], "latency_ms": latency_ms,
+            "provider": settings["provider"], "redacted": len(redactor.originals) if redactor else 0}
 
 
-def _raise_for_status(resp, model: str) -> None:
+def _raise_for_status(resp, model: str, label: str = "NVIDIA") -> None:
     if resp.ok:
         return
     status = resp.status_code
     if status in (401, 403):
-        raise AIError("auth_failed", "The NVIDIA API rejected the configured key (unauthorized)")
+        raise AIError("auth_failed", f"The {label} API rejected the configured key (unauthorized)")
     if status == 404:
         raise AIError("model_not_found", f"The model '{model}' was not found at the configured endpoint")
     if status == 429:
-        raise AIError("rate_limited", "The NVIDIA API rate limit was reached. Try again shortly.")
+        raise AIError("rate_limited", f"The {label} API rate limit was reached. Try again shortly.")
     if status == 422 or status == 400:
         raise AIError("bad_response", f"The AI provider rejected the request (HTTP {status})")
     raise AIError("unavailable", f"The AI provider returned HTTP {status}")

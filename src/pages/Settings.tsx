@@ -1,3 +1,4 @@
+import { aiConfigured } from '@/components/AiProviderName';
 import { useEffect, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -9,7 +10,7 @@ import { api, errorMessage, paths } from '@/lib/api';
 import { bridge, type AppInfo } from '@/lib/bridge';
 import { cn, timeAgo } from '@/lib/format';
 import { invalidate, useQuery } from '@/lib/query';
-import type { AIConfig, ScannerInfo } from '@/lib/types';
+import type { AIConfig, AIProviderId, ScannerInfo } from '@/lib/types';
 import { ScannerPaths, SecuritySection } from './settings/ScannerSettings';
 import { AiUnavailable, Button, Card, CardHeader, Detail, HeaderChip, PageHeader, SkeletonRows, Toggle, useToast } from '@/ui';
 
@@ -128,7 +129,7 @@ export function SettingsPage(): JSX.Element {
         <nav className="card flex h-[580px] flex-col p-[9px]" aria-label="Settings sections">
           <ul className="space-y-[4px]">
             {SECTIONS.map((s) => {
-              const tone = s.id === 'scanners' ? (notReady ? 'bg-warn' : 'bg-ok') : s.id === 'ai' ? (config.data?.settings.enabled && config.data.key.configured ? 'bg-ok' : 'bg-warn') : s.id === 'about' || s.id === 'preferences' ? 'bg-ink-faint' : 'bg-ok';
+              const tone = s.id === 'scanners' ? (notReady ? 'bg-warn' : 'bg-ok') : s.id === 'ai' ? (config.data && aiConfigured(config.data) ? 'bg-ok' : 'bg-warn') : s.id === 'about' || s.id === 'preferences' ? 'bg-ink-faint' : 'bg-ok';
               return (
                 <li key={s.id}>
                   <NavLink
@@ -197,7 +198,20 @@ function AiSection({
     if (form) setForm({ ...form, [key]: value });
   };
   const key = config.data?.key;
-  const status = !config.data ? 'Unavailable' : !form?.enabled ? 'Disabled' : !key?.configured ? 'Needs a key' : test?.ok ? 'Connected' : test && !test.ok ? 'Test failed' : 'Configured';
+  const providers = config.data?.providers ?? [];
+  const chosen = providers.find((p) => p.id === form?.provider);
+  // the key shown belongs to the saved provider; a different, unsaved choice is checked after saving
+  const switching = Boolean(form && config.data && form.provider !== config.data.provider);
+  const keyName = chosen?.key_names[0] ?? 'NVIDIA_API_KEY';
+  const keyOk = Boolean(key && (key.configured || key.required === false));
+  const pick = (id: AIProviderId): void => {
+    const p = providers.find((x) => x.id === id);
+    if (!form || !p) return;
+    const saved = config.data?.settings;
+    const back = saved && saved.provider === id; // returning to the saved provider restores its saved values
+    setForm({ ...form, provider: id, base_url: back ? saved.base_url : p.default_base_url ?? '', model: back ? saved.model : p.default_model ?? '' });
+  };
+  const status = !config.data ? 'Unavailable' : !form?.enabled ? 'Disabled' : switching ? 'Unsaved' : !keyOk ? 'Needs a key' : test?.ok ? 'Connected' : test && !test.ok ? 'Test failed' : 'Configured';
 
   return (
     <>
@@ -222,7 +236,7 @@ function AiSection({
         <div className="flex items-start justify-between">
           <div>
             <p className="panel-title text-ai-soft">✦ AI provider</p>
-            <h2 className="mt-[4px] text-[14px] font-semibold text-ink">NVIDIA NIM</h2>
+            <h2 className="mt-[4px] text-[14px] font-semibold text-ink">{chosen?.label ?? 'NVIDIA NIM'}</h2>
           </div>
           <span className={cn('inline-flex items-center gap-[5px] rounded-[3px] border px-[6px] text-[9.5px] leading-[16px]', status === 'Connected' || status === 'Configured' ? 'border-ok/40 bg-ok/10 text-ok' : 'border-warn/40 bg-warn/10 text-warn')}>
             <span className="h-[5px] w-[5px] rounded-full bg-current" aria-hidden />
@@ -237,20 +251,42 @@ function AiSection({
           </div>
         ) : (
           <>
-            <div className="mt-[10px] inline-flex w-fit rounded-[5px] border border-line-strong p-[2px] text-[10.5px]">
-              <span className="rounded-[3px] bg-elevated px-[10px] py-[2px] text-ink">NVIDIA NIM</span>
-              <span className="px-[10px] py-[2px] text-ink-faint" title={NOT_YET}>
-                Other · not configured
-              </span>
+            <div className="mt-[10px] flex w-fit flex-wrap gap-[2px] rounded-[5px] border border-line-strong p-[2px] text-[10.5px]" role="radiogroup" aria-label="Provider">
+              {providers.map((p) => (
+                <button
+                  key={p.id}
+                  role="radio"
+                  aria-checked={form.provider === p.id}
+                  title={p.hint ?? (p.local_only ? 'Runs on this machine' : `${p.label} · key ${p.key_names[0]}`)}
+                  onClick={() => pick(p.id)}
+                  className={cn('rounded-[3px] px-[9px] py-[2px]', form.provider === p.id ? 'bg-elevated text-ink' : 'text-ink-muted hover:text-ink')}
+                >
+                  {p.id === 'nvidia-nim' ? 'NVIDIA NIM' : p.id === 'openai' ? 'OpenAI' : p.id === 'local' ? 'Local' : 'Custom'}
+                </button>
+              ))}
             </div>
             <p className="panel-title mt-[12px]">API key</p>
-            <div className="mt-[6px] flex h-[30px] items-center justify-between rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[11px]">
-              <span className={key.configured ? 'text-ink' : 'text-warn'}>{key.configured ? `${key.variable ?? 'key'} · ••••••••••••` : 'not set'}</span>
-              <span className="rounded-[3px] border border-line-strong px-[5px] text-[8.5px] text-ink-muted" title={key.configured ? `Replace it in ${key.source ?? 'the key file'} and restart VISTA` : `Add NVIDIA_API_KEY to ${key.expected_path ?? 'the key file'} and restart VISTA`}>
-                Replace
-              </span>
-            </div>
-            <p className="mt-[4px] text-[9px] text-ink-faint">{key.configured ? `Read by the backend from ${key.source ?? 'its key file'} · never sent to the UI` : `Add it to ${key.expected_path ?? 'the key file'}, then restart`}</p>
+            {switching ? (
+              <p className="mt-[6px] rounded-[5px] border border-dashed border-line-strong px-[10px] py-[7px] text-[10px] text-ink-muted">
+                {chosen?.key_required ? <>Uses <span className="font-mono text-ink">{keyName}</span> from the backend .env file. Save to check it.</> : 'No key needed for a model server on this machine. Save to use it.'}
+              </p>
+            ) : (
+              <>
+                <div className="mt-[6px] flex h-[30px] items-center justify-between rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[11px]">
+                  <span className={keyOk ? 'text-ink' : 'text-warn'}>{key.configured ? `${key.variable ?? 'key'} · ••••••••••••` : key.required === false ? 'not needed' : 'not set'}</span>
+                  <span className="rounded-[3px] border border-line-strong px-[5px] text-[8.5px] text-ink-muted" title={key.configured ? `Replace it in ${key.source ?? 'the key file'} and restart VISTA` : `Add ${keyName} to ${key.expected_path ?? 'the key file'} and restart VISTA`}>
+                    {key.configured ? 'Replace' : 'Add'}
+                  </span>
+                </div>
+                <p className="mt-[4px] text-[9px] text-ink-faint">
+                  {key.configured
+                    ? `Read by the backend from ${key.source ?? 'its key file'} · never sent to the UI`
+                    : key.required === false
+                      ? `Optional: set ${keyName} if your local server asks for one`
+                      : `Add ${keyName} to ${key.expected_path ?? 'the key file'}, then restart`}
+                </p>
+              </>
+            )}
             <div className="mt-[10px] [&_button[role=switch]]:scale-90">
               <Toggle checked={form.enabled} onChange={(v) => set('enabled', v)} label="Enable AI features" description="When off, analysis and plans report AI as unavailable." />
             </div>
@@ -271,8 +307,13 @@ function AiSection({
               <span className="font-mono text-[10px] text-ink">{form.timeout_seconds} s</span>
             </div>
             <input type="range" min={5} max={120} value={form.timeout_seconds} onChange={(e) => set('timeout_seconds', Number(e.target.value))} aria-label="Request timeout" className="mt-[4px] w-full accent-ai" />
-            <div className="mt-[8px] [&_button[role=switch]]:scale-90" title={NOT_YET}>
-              <Toggle checked={false} disabled onChange={() => undefined} label="Send redacted evidence only" description={NOT_YET} />
+            <div className="mt-[8px] [&_button[role=switch]]:scale-90">
+              <Toggle
+                checked={form.redact_evidence}
+                onChange={(v) => set('redact_evidence', v)}
+                label="Send redacted evidence only"
+                description="Hostnames and IPs leave as placeholders; replies are mapped back"
+              />
             </div>
             {error && <p className="mt-2 rounded-[5px] border border-bad/30 bg-bad/10 px-2 py-1 text-[10px] text-bad">{error}</p>}
             <div className="mt-auto grid grid-cols-2 gap-[8px] pt-2">

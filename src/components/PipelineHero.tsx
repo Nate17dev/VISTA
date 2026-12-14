@@ -6,7 +6,7 @@ import { cn } from '@/lib/format';
 const STAGES: { label: string; detail: string; icon: LucideIcon }[] = [
   { label: 'Recon', detail: 'nmap maps ports and services', icon: ScanSearch },
   { label: 'Scan', detail: 'Nuclei, Nikto and ZAP probe for known weaknesses', icon: Radar },
-  { label: 'Analyze', detail: 'NVIDIA NIM explains each finding', icon: BrainCircuit },
+  { label: 'Analyze', detail: 'The AI model explains each finding', icon: BrainCircuit },
   { label: 'Prioritize', detail: 'CVSS plus context decides what goes first', icon: ListOrdered },
   { label: 'Remediate', detail: 'A plan a person reviews and approves', icon: Wrench },
   { label: 'Verify', detail: 'A re-scan proves the fix held', icon: ShieldCheck },

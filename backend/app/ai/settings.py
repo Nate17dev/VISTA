@@ -23,17 +23,36 @@ from .. import config as app_config
 
 log = logging.getLogger(__name__)
 
-PROVIDER = "nvidia-nim"
-# Accepted names for the key, in order of preference.
-KEY_NAMES = ("NVIDIA_API_KEY", "NIM_API_KEY", "NGC_API_KEY")
+PROVIDER = "nvidia-nim"   # the default provider
+
+# Every provider speaks the OpenAI-compatible chat-completions API. Each has
+# its own key names (read from the environment only), default endpoint and
+# model. `local_only`: the endpoint must be on this machine.
+PROVIDERS: dict[str, dict] = {
+    "nvidia-nim": {"label": "NVIDIA NIM", "base_url": "https://integrate.api.nvidia.com/v1",
+                   "model": "meta/llama-3.3-70b-instruct", "keys": ("NVIDIA_API_KEY", "NIM_API_KEY", "NGC_API_KEY"),
+                   "key_required": True, "local_only": False},
+    "openai": {"label": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini",
+               "keys": ("OPENAI_API_KEY",), "key_required": True, "local_only": False},
+    "local": {"label": "Local model server", "base_url": "http://localhost:11434/v1", "model": "llama3.1",
+              "keys": ("VISTA_LOCAL_AI_KEY",), "key_required": False, "local_only": True,
+              "hint": "Ollama, LM Studio, llama.cpp or a NIM container on this machine"},
+    "custom": {"label": "OpenAI-compatible endpoint", "base_url": None, "model": None,
+               "keys": ("VISTA_AI_API_KEY",), "key_required": True, "local_only": False},
+}
+# Accepted names for the NVIDIA key, in order of preference (kept for callers).
+KEY_NAMES = PROVIDERS[PROVIDER]["keys"]
 
 DEFAULTS = {
+    "provider": PROVIDER,
     "enabled": True,
-    "base_url": "https://integrate.api.nvidia.com/v1",
-    "model": "meta/llama-3.3-70b-instruct",
+    "base_url": PROVIDERS[PROVIDER]["base_url"],
+    "model": PROVIDERS[PROVIDER]["model"],
     "timeout_seconds": 60,
     "temperature": 0.2,
     "max_tokens": 2048,
+    # replace hostnames and IP addresses with placeholders before anything is sent to the model
+    "redact_evidence": False,
 }
 
 _MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:-]{0,127}$")
@@ -49,10 +68,12 @@ def _settings_file() -> Path:
     return app_config.AI_SETTINGS_FILE
 
 
-def _env_defaults() -> dict:
+def _env_defaults(provider: str) -> dict:
     """Environment overrides for the defaults, so a .env can carry the whole
     provider configuration if preferred."""
     out = {}
+    if provider != PROVIDER:
+        return out
     if os.environ.get("NVIDIA_BASE_URL"):
         out["base_url"] = os.environ["NVIDIA_BASE_URL"]
     if os.environ.get("NVIDIA_MODEL"):
@@ -60,20 +81,35 @@ def _env_defaults() -> dict:
     return out
 
 
-def load() -> dict:
-    settings = {**DEFAULTS, **_env_defaults()}
+def _stored() -> dict:
     path = _settings_file()
-    if path.exists():
-        try:
-            stored = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(stored, dict):
-                settings.update(validate(stored, partial=True))
-        except (OSError, ValueError, SettingsError):
-            log.warning("ignoring unreadable AI settings file %s", path.name)
+    if not path.exists():
+        return {}
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        return stored if isinstance(stored, dict) else {}
+    except (OSError, ValueError):
+        log.warning("ignoring unreadable AI settings file %s", path.name)
+        return {}
+
+
+def load() -> dict:
+    stored = _stored()
+    provider = stored.get("provider") if stored.get("provider") in PROVIDERS else PROVIDER
+    p = PROVIDERS[provider]
+    settings = {**DEFAULTS, "provider": provider, "base_url": p["base_url"], "model": p["model"], **_env_defaults(provider)}
+    try:
+        settings.update(validate(stored, partial=True, provider=provider))
+    except SettingsError:
+        log.warning("ignoring invalid AI settings in %s", _settings_file().name)
     return settings
 
 
-def validate(patch: dict, *, partial: bool) -> dict:
+def provider_info(provider: str | None = None) -> dict:
+    return PROVIDERS[provider or load()["provider"]]
+
+
+def validate(patch: dict, *, partial: bool, provider: str | None = None) -> dict:
     """Returns the cleaned subset of `patch`. Raises SettingsError on any
     invalid value, and on anything that looks like a credential: keys are
     configured in .env, never through the API."""
@@ -84,19 +120,26 @@ def validate(patch: dict, *, partial: bool) -> dict:
         # anything else that looks like a credential is refused.
         if name not in DEFAULTS and _SECRETISH.search(str(name)):
             raise SettingsError("API keys are configured in the backend .env file, not through the console")
-    unknown = set(patch) - set(DEFAULTS) - {"provider"}
+    unknown = set(patch) - set(DEFAULTS)
     if unknown and not partial:
         raise SettingsError(f"unknown settings: {sorted(unknown)}")
 
     out: dict = {}
-    if "provider" in patch and patch["provider"] != PROVIDER:
-        raise SettingsError(f"provider must be {PROVIDER}")
+    if "provider" in patch:
+        if patch["provider"] not in PROVIDERS:
+            raise SettingsError(f"provider must be one of {sorted(PROVIDERS)}")
+        out["provider"] = patch["provider"]
+    provider = out.get("provider") or provider or PROVIDER
+    if "redact_evidence" in patch:
+        if not isinstance(patch["redact_evidence"], bool):
+            raise SettingsError("redact_evidence must be true or false")
+        out["redact_evidence"] = patch["redact_evidence"]
     if "enabled" in patch:
         if not isinstance(patch["enabled"], bool):
             raise SettingsError("enabled must be true or false")
         out["enabled"] = patch["enabled"]
     if "base_url" in patch:
-        out["base_url"] = _validate_base_url(patch["base_url"])
+        out["base_url"] = _validate_base_url(patch["base_url"], local_only=PROVIDERS[provider]["local_only"])
     if "model" in patch:
         model = patch["model"]
         if not isinstance(model, str) or not _MODEL.match(model.strip()):
@@ -119,13 +162,16 @@ def _number(value, name, low, high, *, integer=False):
     return int(value) if integer else float(value)
 
 
-def _validate_base_url(value) -> str:
+def _validate_base_url(value, *, local_only: bool = False) -> str:
     """The key is sent to this URL, so it must be HTTPS - plain HTTP is only
-    accepted for a NIM container on this machine."""
+    accepted for a model server on this machine. A local provider must be on
+    this machine whatever the scheme."""
     if not isinstance(value, str):
         raise SettingsError("base_url must be a string")
     url = value.strip().rstrip("/")
     parsed = urlparse(url)
+    if local_only and parsed.hostname not in _LOCAL_HOSTS:
+        raise SettingsError("a local model server must be on this machine (localhost, 127.0.0.1 or ::1)")
     if parsed.scheme == "http" and parsed.hostname in _LOCAL_HOSTS:
         pass
     elif parsed.scheme != "https" or not parsed.hostname:
@@ -136,22 +182,25 @@ def _validate_base_url(value) -> str:
 
 
 def save(patch: dict) -> dict:
-    cleaned = validate(patch, partial=False)
-    path = _settings_file()
-    current = {}
-    if path.exists():
-        try:
-            current = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            current = {}
+    current = _stored()
+    before = current.get("provider") if current.get("provider") in PROVIDERS else PROVIDER
+    cleaned = validate(patch, partial=False, provider=before)
+    after = cleaned.get("provider", before)
+    if after != before:
+        # another provider: its own endpoint and model, unless given in the same change
+        for name in ("base_url", "model"):
+            current.pop(name, None)
+            if name not in cleaned and PROVIDERS[after][name] is None:
+                raise SettingsError(f"{PROVIDERS[after]['label']} needs a {name.replace('_', ' ')}")
     current.update(cleaned)
+    path = _settings_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(current, indent=2), encoding="utf-8")
     return load()
 
 
 def api_key() -> str | None:
-    for name in KEY_NAMES:
+    for name in provider_info()["keys"]:
         value = (os.environ.get(name) or "").strip()
         if value:
             return value
@@ -160,23 +209,29 @@ def api_key() -> str | None:
 
 def key_status() -> dict:
     """Whether a key is present and where it was found - never the key."""
-    for name in KEY_NAMES:
+    info = provider_info()
+    for name in info["keys"]:
         if not (os.environ.get(name) or "").strip():
             continue
         if name in app_config.PROCESS_ENV_NAMES:
-            return {"configured": True, "variable": name, "source": "process environment"}
+            return {"configured": True, "required": info["key_required"], "variable": name, "source": "process environment"}
         for label, path in (("user config", app_config.USER_ENV_FILE), ("backend/.env", app_config.DEV_ENV_FILE)):
             if path.exists() and (dotenv_values(path).get(name) or "").strip():
-                return {"configured": True, "variable": name, "source": label, "path": str(path)}
-        return {"configured": True, "variable": name, "source": "environment"}
+                return {"configured": True, "required": info["key_required"], "variable": name, "source": label, "path": str(path)}
+        return {"configured": True, "required": info["key_required"], "variable": name, "source": "environment"}
     return {
         "configured": False,
+        "required": info["key_required"],
         "variable": None,
         "source": None,
         "expected_path": str(app_config.USER_ENV_FILE),
-        "accepted_names": list(KEY_NAMES),
+        "accepted_names": list(info["keys"]),
     }
 
 
 def public_view() -> dict:
-    return {"provider": PROVIDER, "settings": load(), "key": key_status()}
+    settings = load()
+    providers = [{"id": pid, "label": p["label"], "key_names": list(p["keys"]), "key_required": p["key_required"],
+                  "local_only": p["local_only"], "default_base_url": p["base_url"], "default_model": p["model"],
+                  "hint": p.get("hint")} for pid, p in PROVIDERS.items()]
+    return {"provider": settings["provider"], "providers": providers, "settings": settings, "key": key_status()}

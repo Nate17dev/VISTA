@@ -338,9 +338,25 @@ export interface Summary {
   total_scans: number;
 }
 
+export type AIProviderId = 'nvidia-nim' | 'openai' | 'local' | 'custom';
+
+export interface AIProviderInfo {
+  id: AIProviderId;
+  label: string;
+  key_names: string[];
+  key_required: boolean;
+  local_only: boolean;
+  default_base_url: string | null;
+  default_model: string | null;
+  hint: string | null;
+}
+
 export interface AIConfig {
-  provider: 'nvidia-nim';
+  provider: AIProviderId;
+  providers?: AIProviderInfo[];
   settings: {
+    provider: AIProviderId;
+    redact_evidence: boolean;
     enabled: boolean;
     base_url: string;
     model: string;
@@ -350,6 +366,8 @@ export interface AIConfig {
   };
   key: {
     configured: boolean;
+    /** false for a local model server, which needs no key */
+    required?: boolean;
     variable: string | null;
     source: string | null;
     path?: string;

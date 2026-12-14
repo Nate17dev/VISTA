@@ -41,7 +41,8 @@ def put_config():
         return jsonify({"error": str(exc)}), 400
     view = ai_settings.public_view()
     s = view["settings"]
-    audit.record("settings", "ai_config", f"AI provider settings updated (model {s['model']}, enabled={s['enabled']})",
+    audit.record("settings", "ai_config", f"AI provider settings updated ({view['provider']}, model {s['model']}, enabled={s['enabled']}"
+                 f"{', evidence redacted' if s.get('redact_evidence') else ''})",
                  actor=actor.strip()[:120] if actor and actor.strip() else None, commit=True)
     return jsonify(view)
 

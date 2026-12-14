@@ -82,6 +82,18 @@ export function OfflineState({ error, className, compact }: { error?: unknown; c
 export function ErrorState({ error, onRetry, className }: { error: unknown; onRetry?: () => void; className?: string }): JSX.Element {
   if (isOffline(error)) return <OfflineState error={error} className={className} />;
   if (error instanceof ApiError && error.aiUnavailable) return <AiUnavailable error={error} onRetry={onRetry} className={className} />;
+  // the demo workspace has no backend: that is a fact about the workspace, not a failure, and retrying cannot help
+  if (error instanceof ApiError && error.code === 'demo')
+    return (
+      <div className={cn('flex flex-col items-center justify-center px-6 py-10 text-center', className)} role="status">
+        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-line-strong bg-raised text-ink-muted">
+          <Inbox className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-semibold text-ink">Not in the demo workspace</p>
+        <p className="mt-1 max-w-md text-xs text-ink-muted">{errorMessage(error)}</p>
+        <p className="mt-1 max-w-md text-xs text-ink-faint">Switch to the live workspace to see this machine&apos;s details.</p>
+      </div>
+    );
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-10 text-center', className)} role="alert">
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-bad/30 bg-bad/10 text-bad">
