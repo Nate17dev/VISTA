@@ -103,6 +103,16 @@ def _v7_report_schedules(conn) -> None:
         ReportSchedule.__table__.create(conn)
 
 
+def _v8_scan_schedules(conn) -> None:
+    """scan_schedules is a new table (create_all() makes it on a fresh
+    database); scans gains schedule_id, the schedule that started it."""
+    if "scan_schedules" not in set(inspect(conn).get_table_names()):
+        from .models import ScanSchedule
+        ScanSchedule.__table__.create(conn)
+    _add_columns(conn, "scans", [("schedule_id", "VARCHAR(36)")])
+    _index(conn, "ix_scans_schedule_id", "scans", "schedule_id")
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -111,6 +121,7 @@ MIGRATIONS = [
     (5, "operator edits to proposed remediation plans", _v5_remediation_edits),
     (6, "asset owner and operating system", _v6_asset_details),
     (7, "scheduled reports", _v7_report_schedules),
+    (8, "scheduled scans", _v8_scan_schedules),
 ]
 LATEST = MIGRATIONS[-1][0]
 

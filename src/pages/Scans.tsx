@@ -2,7 +2,7 @@ import { StageTrack } from '@/components/StageTrack';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, FileText, Plus, Radar, Search, Square, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CalendarClock, FileText, Plus, Radar, Search, Square, TriangleAlert } from 'lucide-react';
 import { ActivityTimeline } from '@/components/ActivityTimeline';
 import { CommandConsole } from '@/components/CommandConsole';
 import { HudFrame } from '@/components/HudFrame';
@@ -16,7 +16,7 @@ import { bytes, cn, duration, formatDateTime, scoreTone, SCANNER_LABEL, seconds,
 import { jobDetail, jobPercent, pipelineFor, scanPercent } from '@/lib/pipeline';
 import { rank } from '@/lib/priority';
 import { invalidate } from '@/lib/query';
-import type { Scan, ScanJob, ScanStatus } from '@/lib/types';
+import type { Scan, ScanJob, ScanSchedule, ScanStatus } from '@/lib/types';
 import {
   Badge,
   Button,
@@ -41,6 +41,7 @@ import {
 } from '@/ui';
 import { LaunchScan } from './scans/LaunchScan';
 import { ScanningCenter } from './scans/ScanningView';
+import { ScanSchedulesPanel } from './scans/Schedules';
 
 export function ScansPage(): JSX.Element {
   const { scanId } = useParams();
@@ -55,25 +56,30 @@ export function ScansPage(): JSX.Element {
     }
     setParams(next, { replace: true });
   };
-  const setLaunching = (on: boolean): void => set({ new: on ? '1' : null, asset: on ? params.get('asset') : null });
+  const scheduling = params.get('mode') === 'schedule';
+  const setLaunching = (on: boolean, schedule = false): void =>
+    set({ new: on ? '1' : null, asset: on ? params.get('asset') : null, mode: on && schedule ? 'schedule' : null });
+  const [editing, setEditing] = useState<ScanSchedule | null>(null);
 
   return (
     <>
       {scanId ? (
         <ScanDetail scanId={scanId} />
       ) : view === 'history' ? (
-        <ScanCenter onLaunch={() => setLaunching(true)} onBack={() => set({ view: null })} />
+        <ScanCenter onLaunch={() => setLaunching(true)} onSchedule={() => setLaunching(true, true)} onEdit={setEditing} onBack={() => set({ view: null })} />
       ) : (
         <ScanningCenter view={view === 'radar' ? 'radar' : 'chamber'} onView={(v) => set({ view: v === 'chamber' ? null : v })} onHistory={() => set({ view: 'history' })} onLaunch={() => setLaunching(true)} />
       )}
-      <LaunchScan open={launching} onClose={() => setLaunching(false)} assetId={params.get('asset') ?? undefined} />
+      <LaunchScan open={launching} onClose={() => setLaunching(false)} assetId={params.get('asset') ?? undefined} initialMode={scheduling ? 'schedule' : 'now'} />
+      <LaunchScan open={editing !== null} onClose={() => setEditing(null)} editing={editing} />
     </>
   );
 }
 
 // ── list ─────────────────────────────────────────────────────────────
 /** Scan history: every scan, newest first, with the live ones on top. */
-function ScanCenter({ onLaunch, onBack }: { onLaunch: () => void; onBack: () => void }): JSX.Element {
+function ScanCenter({ onLaunch, onSchedule, onEdit, onBack }: { onLaunch: () => void; onSchedule: () => void; onEdit: (s: ScanSchedule) => void; onBack: () => void }): JSX.Element {
+  const { mode } = useSession();
   const scans = useScans();
   const active = useMemo(() => (scans.data ?? []).filter(isActiveScan), [scans.data]);
   return (
@@ -82,9 +88,14 @@ function ScanCenter({ onLaunch, onBack }: { onLaunch: () => void; onBack: () => 
         title="Scanning"
         description="Scan history · every scan VISTA has run, with the live ones first"
         actions={
-          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={onLaunch}>
-            Launch scan
-          </Button>
+          <>
+            <Button variant="secondary" icon={<CalendarClock className="h-4 w-4" />} onClick={onSchedule} disabled={mode !== 'live'} title={mode === 'live' ? undefined : 'Scheduling needs the VISTA backend'}>
+              Schedule scan
+            </Button>
+            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={onLaunch}>
+              Launch scan
+            </Button>
+          </>
         }
         aside={
           <>
@@ -102,6 +113,7 @@ function ScanCenter({ onLaunch, onBack }: { onLaunch: () => void; onBack: () => 
             </motion.div>
           ))}
         </AnimatePresence>
+        <ScanSchedulesPanel live={mode === 'live'} onNew={onSchedule} onEdit={onEdit} />
         <ScanHistory onLaunch={onLaunch} />
       </div>
     </>
@@ -236,7 +248,14 @@ function ScanHistory({ onLaunch }: { onLaunch: () => void }): JSX.Element {
                 >
                   <td className="max-w-[280px] px-5 py-3">
                     <p className="truncate font-mono text-ink">{s.requested_target}</p>
-                    <p className="font-mono text-[10.5px] text-ink-faint">{s.id.slice(0, 8)}</p>
+                    <p className="flex items-center gap-1.5 font-mono text-[10.5px] text-ink-faint">
+                      {s.id.slice(0, 8)}
+                      {s.schedule && (
+                        <span className="inline-flex items-center gap-1 rounded border border-line px-1 font-sans text-[9.5px] text-ink-muted" title={s.schedule.name ? `Started by the schedule “${s.schedule.name}”` : 'Started by a schedule that was since removed'}>
+                          <CalendarClock className="h-2.5 w-2.5" aria-hidden /> Scheduled
+                        </span>
+                      )}
+                    </p>
                   </td>
                   <td className="px-2 py-3">
                     <ScanStatusBadge status={s.status} />

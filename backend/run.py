@@ -48,6 +48,9 @@ def main():
     # Scheduled reports: checks once a minute; it only renders finished scans.
     from app.reporting import schedules as report_schedules
     report_schedules.start(app)
+    # Scheduled scans: checks once a minute; every run goes through the manual-scan checks.
+    from app.scanning import schedules as scan_schedules
+    scan_schedules.start(app)
 
     print(f"VISTA backend starting on http://{Config.HOST}:{port}", flush=True)
     print(f"VISTA_READY port={port}", flush=True)  # the desktop shell waits for this line

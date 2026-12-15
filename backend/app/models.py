@@ -100,6 +100,7 @@ class Scan(db.Model):
     confirmed_by = db.Column(db.String(120), nullable=True)   # who confirmed permission to scan
     confirmed_at = db.Column(db.DateTime, nullable=True)
     resolved_ips = db.Column(db.String(500), nullable=True)
+    schedule_id = db.Column(db.String(36), nullable=True, index=True)   # the ScanSchedule that started it, if any
 
     findings = db.relationship("Finding", backref="scan", cascade="all, delete-orphan")
     jobs = db.relationship("ScanJob", backref="scan", cascade="all, delete-orphan", order_by="ScanJob.created_at")
@@ -123,10 +124,19 @@ class Scan(db.Model):
             "scanners": [j.scanner for j in self.jobs],
             "confirmed_by": self.confirmed_by,
             "environment": self.asset.environment if self.asset else None,
+            "schedule": self._schedule(),
         }
         if with_jobs:
             data["jobs"] = [j.to_dict() for j in self.jobs]
         return data
+
+    def _schedule(self):
+        """{id, name} of the schedule that started this scan; the name is None
+        once the schedule is deleted (the scan keeps its schedule_id)."""
+        if not self.schedule_id:
+            return None
+        row = db.session.get(ScanSchedule, self.schedule_id)
+        return {"id": self.schedule_id, "name": row.name if row else None}
 
 
 JOB_ACTIVE = ("queued", "initializing", "running")
@@ -689,5 +699,53 @@ class ReportSchedule(db.Model):
             "created_by": self.created_by, "created_at": _iso(self.created_at),
             "last_run_at": _iso(self.last_run_at), "last_status": self.last_status, "last_detail": self.last_detail,
             "last_report": self.last_report, "last_scan_id": self.last_scan_id,
+            "next_run_at": next_run,
+        }
+
+
+class ScanSchedule(db.Model):
+    """A scan VISTA starts by itself, daily or weekly at an hour of this
+    machine's local time, through the same checks as a manual scan. The
+    operator's permission is confirmed once and stored with the asset's
+    authorization reference; a run whose asset lost its authorization, or
+    whose reference changed, pauses the schedule instead of scanning."""
+
+    __tablename__ = "scan_schedules"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    name = db.Column(db.String(120), nullable=False)
+    asset_id = db.Column(db.String(36), db.ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
+    target = db.Column(db.String(2048), nullable=False)          # URL or host as entered
+    scanners = db.Column(db.Text, nullable=False, default="[]")  # JSON list
+    options = db.Column(db.Text, nullable=False, default="{}")   # JSON, keyed by scanner
+    cadence = db.Column(db.String(10), nullable=False, default="weekly")   # daily / weekly
+    weekday = db.Column(db.Integer, nullable=True)               # 0 = Monday, for weekly
+    hour = db.Column(db.Integer, nullable=False, default=1)      # local time, 0-23
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
+    confirmed_by = db.Column(db.String(120), nullable=True)      # who gave the standing permission
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+    authorization_ref = db.Column(db.String(255), nullable=True)  # the asset's reference when confirmed
+    created_by = db.Column(db.String(120), nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow)
+    last_run_at = db.Column(db.DateTime, nullable=True)          # when its latest slot was handled
+    last_status = db.Column(db.String(20), nullable=True)       # started / skipped / missed / paused / failed
+    last_detail = db.Column(db.String(500), nullable=True)
+    last_scan_id = db.Column(db.String(36), nullable=True)
+
+    asset = db.relationship("Asset")
+
+    def to_dict(self, next_run=None):
+        return {
+            "id": self.id, "name": self.name, "asset_id": self.asset_id,
+            "asset": ({"host": self.asset.host, "name": self.asset.name, "environment": self.asset.environment}
+                      if self.asset else None),
+            "target": self.target, "scanners": json.loads(self.scanners or "[]"),
+            "options": json.loads(self.options or "{}"),
+            "cadence": self.cadence, "weekday": self.weekday, "hour": self.hour, "enabled": self.enabled,
+            "confirmed_by": self.confirmed_by, "confirmed_at": _iso(self.confirmed_at),
+            "authorization_ref": self.authorization_ref,
+            "created_by": self.created_by, "created_at": _iso(self.created_at),
+            "last_run_at": _iso(self.last_run_at), "last_status": self.last_status, "last_detail": self.last_detail,
+            "last_scan_id": self.last_scan_id,
             "next_run_at": next_run,
         }

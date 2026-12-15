@@ -27,6 +27,16 @@ describe('offline by default', () => {
 describe('sample workspace (opened by the operator)', () => {
   before(() => setMode('demo'));
 
+  test('scan schedules are illustrative, on sample assets, and read-only', async () => {
+    const list = await api.scanSchedules();
+    assert.equal(list.catch_up_hours, 2);
+    const assets = await api.assets();
+    for (const s of list.schedules) assert.ok(assets.some((a) => a.id === s.asset_id && a.host === s.target));
+    assert.ok(list.schedules.some((s) => !s.enabled && s.last_status === 'paused'));
+    await assert.rejects(api.runScanSchedule(list.schedules[0].id), ApiError);
+    await assert.rejects(api.createScanSchedule({ name: 'x', asset_id: assets[0].id, scanners: ['nmap'], cadence: 'daily', weekday: null, hour: 1 }), ApiError);
+  });
+
   test('reads return backend-shaped records', async () => {
     assert.equal(getMode(), 'demo');
     const scans = await api.scans();

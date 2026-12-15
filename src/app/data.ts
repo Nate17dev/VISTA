@@ -40,6 +40,7 @@ export const useSummary = () => useQuery(paths.summary, api.summary);
 export const useTools = () => useQuery(paths.tools, api.tools);
 export const useAiConfig = () => useQuery(paths.aiConfig, api.aiConfig);
 export const useReportSchedules = () => useQuery(paths.reportSchedules, api.reportSchedules);
+export const useScanSchedules = () => useQuery(paths.scanSchedules, api.scanSchedules);
 export const useScannerSettings = () => useQuery(paths.scannerSettings, api.scannerSettings);
 export const useSecuritySettings = () => useQuery(paths.securitySettings, api.securitySettings);
 export const useDatabase = () => useQuery(paths.database, api.database);

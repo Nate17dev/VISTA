@@ -105,6 +105,12 @@ describe('backend IPC allowlist', () => {
     ['PUT', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
     ['DELETE', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
     ['POST', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000/run'],
+    // scheduled scans
+    ['GET', '/api/scans/schedules'],
+    ['POST', '/api/scans/schedules'],
+    ['PUT', '/api/scans/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['DELETE', '/api/scans/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
+    ['POST', '/api/scans/schedules/3f2b8c1e-0000-4000-8000-000000000000/run'],
     ['PUT', '/api/assets/3f2b8c1e-0000-4000-8000-000000000000/details'],
     ['POST', '/api/assets/import'],
   ];
@@ -145,6 +151,11 @@ describe('backend IPC allowlist', () => {
     ['GET', '/api/reports/schedules/3f2b8c1e-0000-4000-8000-000000000000/download'], // binary, not through the proxy
     ['DELETE', '/api/reports/schedules'],
     ['POST', '/api/reports/schedules/../../scans'],
+    ['PUT', '/api/scans/schedules'], // edits need a schedule id
+    ['GET', '/api/scans/schedules/3f2b8c1e-0000-4000-8000-000000000000/run'], // running is POST only
+    ['POST', '/api/scans/schedules/../../assets'], // traversal
+    ['POST', '/api/scans/schedules/abc/run/now'],
+    ['PATCH', '/api/scans/schedules/3f2b8c1e-0000-4000-8000-000000000000'],
     ['PUT', '/api/assets/import'],
     ['GET', '/api/assets/import'],
     ['PUT', '/api/assets/3f2b8c1e-0000-4000-8000-000000000000/owner'],

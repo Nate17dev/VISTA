@@ -122,14 +122,24 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
     return {"scanner": "nmap", "target": target.host, "config": {"timeout_seconds": cfg["scans"]["timeout_seconds"]}}
 
 
-def create_session(prepared: dict, requested: str | None, actor: str | None) -> Scan:
+def create_session(prepared: dict, requested: str | None, actor: str | None, schedule=None) -> Scan:
+    """`schedule` (a ScanSchedule) marks a scan its schedule started: the
+    scan records the schedule and the standing permission behind it."""
     asset, target = prepared["asset"], prepared["target"]
     active = (ScanJob.query.join(Scan).filter(Scan.asset_id == asset.id, ScanJob.status.in_(JOB_ACTIVE)).all())
     clash = sorted({j.scanner for j in active} & {spec["scanner"] for spec in prepared["jobs"]})
     if clash:
         raise SubmissionError(f"{', '.join(clash)} is already scanning {asset.host}; wait for it or cancel it", 409)
+    confirmed_by, confirmed_at, permission = actor, utcnow(), f"permission confirmed by {actor or 'operator'}"
+    if schedule is not None:
+        when = schedule.confirmed_at.strftime("%d %b %Y") if schedule.confirmed_at else "an unknown date"
+        confirmed_by = f"schedule “{schedule.name}” (confirmed by {schedule.confirmed_by or 'operator'} on {when})"[:120]
+        confirmed_at = schedule.confirmed_at or confirmed_at
+        permission = (f"started by schedule “{schedule.name}”; standing permission confirmed by "
+                      f"{schedule.confirmed_by or 'operator'} on {when}")
     scan = Scan(asset_id=asset.id, target=asset.host, requested_target=(requested or target.for_scanner())[:2048],
-                status="pending", confirmed_by=actor, confirmed_at=utcnow(), resolved_ips=",".join(prepared["resolved"])[:500])
+                status="pending", confirmed_by=confirmed_by, confirmed_at=confirmed_at,
+                resolved_ips=",".join(prepared["resolved"])[:500], schedule_id=schedule.id if schedule is not None else None)
     db.session.add(scan)
     db.session.flush()
     for spec in prepared["jobs"]:
@@ -137,7 +147,7 @@ def create_session(prepared: dict, requested: str | None, actor: str | None) -> 
                                config=json.dumps(spec["config"]), requested_by=actor))
     audit.record("scan", "started",
                  f"Scan of {target.for_scanner()} started with {', '.join(s['scanner'] for s in prepared['jobs'])}; "
-                 f"permission confirmed by {actor or 'operator'} (authorization {asset.authorization_ref})",
+                 f"{permission} (authorization {asset.authorization_ref})",
                  ref_type="scan", ref_id=scan.id, actor=actor)
     db.session.commit()
     return scan

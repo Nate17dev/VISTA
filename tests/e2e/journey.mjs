@@ -577,6 +577,49 @@ await step('reports: generate PDF, JSON and CSV', async () => {
   if (failedChecks.length) throw new Error(`report content checks failed: ${failedChecks.join(', ')}`);
 });
 
+await step('scans: schedule a scan, run it now, pause and remove it', async () => {
+  await go('#/scans?view=history&new=1&mode=schedule');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('heading', { name: 'Schedule a scan' }).waitFor({ timeout: 10_000 });
+  await dialog.getByLabel('URL (optional)').fill(TARGET);
+  for (const name of ['Nuclei', 'Nikto', 'OWASP ZAP']) {
+    const box = dialog.locator('label', { hasText: name }).locator('input[type=checkbox]');
+    if ((await box.count()) && (await box.isChecked())) await box.uncheck();
+  }
+  await dialog.getByLabel('Schedule name').fill('E2E nightly');
+  await dialog.getByLabel('Repeat').selectOption('daily');
+  await dialog.locator('label', { hasText: 'I confirm I have permission' }).locator('input').check();
+  await shot('schedule-dialog');
+  await audit('schedule-dialog');
+  await dialog.getByRole('button', { name: 'Schedule scan' }).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
+  const list = (await api('GET', '/api/scans/schedules')).data;
+  const made = list.schedules.find((s) => s.name === 'E2E nightly');
+  if (!made) throw new Error('the schedule was not created');
+  if (made.scanners.join(',') !== 'nmap' || made.target !== TARGET || !made.confirmed_by) throw new Error(`unexpected schedule ${JSON.stringify(made)}`);
+  await page.getByRole('button', { name: 'Run E2E nightly now' }).click();
+  const started = await waitFor(async () => {
+    const s = (await api('GET', '/api/scans/schedules')).data.schedules.find((x) => x.id === made.id);
+    return s?.last_status ? s : null;
+  }, 20_000, 500);
+  if (started.last_status !== 'started') throw new Error(`run now: ${started.last_status} ${started.last_detail}`);
+  const scan = await waitFor(async () => {
+    const s = (await api('GET', `/api/scans/${started.last_scan_id}`)).data;
+    return s && !['pending', 'running'].includes(s.status) ? s : null;
+  }, SCAN_TIMEOUT_MS, 3000);
+  if (scan.schedule?.name !== 'E2E nightly' || !scan.confirmed_by?.startsWith('schedule “E2E nightly”')) throw new Error(`scan not tied to its schedule: ${JSON.stringify(scan.schedule)} ${scan.confirmed_by}`);
+  results.scheduledScan = { status: scan.status, scanners: scan.scanners, confirmed_by: scan.confirmed_by };
+  await go('#/scans?view=history');
+  await page.waitForTimeout(1500);
+  await shot('scan-schedules');
+  await audit('scan-schedules');
+  await page.getByRole('button', { name: 'Pause E2E nightly' }).click();
+  await waitFor(async () => (await api('GET', '/api/scans/schedules')).data.schedules.find((x) => x.id === made.id)?.enabled === false, 10_000, 500);
+  const removed = await api('DELETE', `/api/scans/schedules/${made.id}`, { actor: 'E2E Operator' });
+  if (!removed.ok) throw new Error(`remove: ${removed.status} ${removed.error}`);
+  log(`scheduled scan ${scan.id} ${scan.status}; schedule paused and removed`);
+});
+
 await step('activity timeline', async () => {
   await go('#/activity');
   await page.waitForTimeout(1000);

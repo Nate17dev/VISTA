@@ -15,50 +15,34 @@ import logging
 import re
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
-from .. import audit
+from .. import audit, scheduling
 from ..models import ReportSchedule, Scan, db, utcnow
 from . import options as report_options
 from .generate import FORMATS, choices as option_choices, render
 
 log = logging.getLogger(__name__)
 
-CADENCES = ("daily", "weekly")
+CADENCES = scheduling.CADENCES
 FINISHED = ("completed", "partial")
 CHECK_EVERY = 60          # seconds between scheduler passes
 _state = {"running": False, "last_pass": None, "last_error": None}
 
 
-def _local(dt: datetime | None) -> datetime | None:
-    """A stored naive-UTC time as an aware local time."""
-    if dt is None:
-        return None
-    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).astimezone()
-
-
 def latest_slot(row: ReportSchedule, now: datetime) -> datetime:
     """The most recent slot at or before `now` (aware, local)."""
-    slot = now.replace(hour=row.hour, minute=0, second=0, microsecond=0)
-    if row.cadence == "weekly":
-        slot -= timedelta(days=(slot.weekday() - (row.weekday or 0)) % 7)
-    if slot > now:
-        slot -= timedelta(days=7 if row.cadence == "weekly" else 1)
-    return slot
+    return scheduling.latest_slot(row, now)
 
 
 def next_slot(row: ReportSchedule, now: datetime) -> datetime:
-    return latest_slot(row, now) + timedelta(days=7 if row.cadence == "weekly" else 1)
+    return scheduling.next_slot(row, now)
 
 
 def is_due(row: ReportSchedule, now: datetime) -> bool:
-    if not row.enabled:
-        return False
-    slot = latest_slot(row, now)
-    created = _local(row.created_at)
-    last = _local(row.last_run_at)
-    return (created is None or created <= slot) and (last is None or last < slot)
+    """Reports catch a missed slot up once, however late (see the module docstring)."""
+    return bool(row.enabled) and scheduling.pending_slot(row, now) is not None
 
 
 def newest_scan(row: ReportSchedule) -> Scan | None:
@@ -172,22 +156,7 @@ def validate(payload: dict, current: ReportSchedule | None = None) -> dict:
             out["options"] = json.dumps(report_options.parse(raw).to_dict())
         except report_options.OptionError as exc:
             raise ValueError(str(exc)) from None
-    cadence = payload.get("cadence", current.cadence if current else "weekly")
-    if cadence not in CADENCES:
-        raise ValueError(f"cadence must be one of {list(CADENCES)}")
-    out["cadence"] = cadence
-    weekday = payload.get("weekday", current.weekday if current else 0)
-    if cadence == "weekly":
-        if not isinstance(weekday, int) or isinstance(weekday, bool) or not 0 <= weekday <= 6:
-            raise ValueError("weekday must be 0 (Monday) to 6 (Sunday)")
-        out["weekday"] = weekday
-    else:
-        out["weekday"] = None
-    if "hour" in payload or current is None:
-        hour = payload.get("hour", 8)
-        if not isinstance(hour, int) or isinstance(hour, bool) or not 0 <= hour <= 23:
-            raise ValueError("hour must be 0 to 23")
-        out["hour"] = hour
+    out.update(scheduling.validate_timing(payload, current))
     if "enabled" in payload:
         if not isinstance(payload["enabled"], bool):
             raise ValueError("enabled must be true or false")

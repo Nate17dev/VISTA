@@ -5,7 +5,7 @@ import { DemoNote } from '@/components/DemoNote';
 import { RingGauge } from '@/components/RingGauge';
 import { ENGINE_TONE, findingTag, ScanChamber, worstSeverity, type EngineModel } from '@/components/ScanChamber';
 import { RadarScope } from '@/components/ScanRadar';
-import { useFindings, useRemediations, useScanners, useScans } from '@/app/data';
+import { useFindings, useRemediations, useScanners, useScans, useScanSchedules } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, errorMessage, paths } from '@/lib/api';
 import { cn, formatClock, SCANNER_LABEL, SEVERITY_HEX, SEVERITY_LABEL } from '@/lib/format';
@@ -173,6 +173,7 @@ export function ScanningCenter({ view, onView, onHistory, onLaunch }: { view: Sc
           <HeaderChip active>Running {running.length}</HeaderChip>
           <HeaderChip>Queued {queued.length}</HeaderChip>
           <HeaderChip onClick={onHistory}>History</HeaderChip>
+          <ScheduledChip onClick={onHistory} />
         </>
       }
     />
@@ -522,5 +523,15 @@ function TargetsPanel({ running, queued, findings, title = 'Targets & queue' }: 
         )}
       </div>
     </section>
+  );
+}
+
+/** How many scan schedules are on; opens the history view, where they are listed. */
+function ScheduledChip({ onClick }: { onClick: () => void }): JSX.Element {
+  const on = (useScanSchedules().data?.schedules ?? []).filter((s) => s.enabled).length;
+  return (
+    <HeaderChip active={on > 0} onClick={onClick} title={on ? `${on} scan schedule${on === 1 ? '' : 's'} active` : 'No scan schedules'}>
+      Scheduled {on}
+    </HeaderChip>
   );
 }

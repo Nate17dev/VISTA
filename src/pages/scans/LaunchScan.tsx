@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Radar, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Radar, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useAssets, useScanners } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { cn, SCANNER_LABEL } from '@/lib/format';
+import { cn, formatDateTime, SCANNER_LABEL } from '@/lib/format';
 import { SCANNER_ORDER } from '@/lib/pipeline';
 import { invalidate } from '@/lib/query';
 import { urlOnHost } from '@/lib/targets';
-import type { ScannerName, ScanOptions } from '@/lib/types';
+import type { ScannerName, ScanOptions, ScanSchedule, ScheduleCadence } from '@/lib/types';
+import { scheduleWhen } from '../reports/Schedules';
 import { Badge, Button, Field, Input, Modal, Segmented, Select, SkeletonRows, Spinner, useToast } from '@/ui';
 
 const ROLE: Record<ScannerName, string> = {
@@ -19,8 +20,15 @@ const ROLE: Record<ScannerName, string> = {
 };
 
 const NUCLEI_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose: () => void; assetId?: string }): JSX.Element {
+type LaunchMode = 'now' | 'schedule';
+
+/** Launch a scan now, or save it as a schedule (`editing` edits an existing one).
+ * Both go through the same backend checks; a schedule's permission is a
+ * standing one, tied to the asset's authorization reference. */
+
+export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editing = null }: { open: boolean; onClose: () => void; assetId?: string; initialMode?: LaunchMode; editing?: ScanSchedule | null }): JSX.Element {
   const navigate = useNavigate();
   const toast = useToast();
   const { operator } = useSession();
@@ -36,6 +44,11 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
   const [zapMode, setZapMode] = useState<'baseline' | 'active'>('baseline');
   const [spiderMinutes, setSpiderMinutes] = useState(3);
   const [confirmed, setConfirmed] = useState(false);
+  const [mode, setMode] = useState<LaunchMode>(initialMode);
+  const [name, setName] = useState('');
+  const [cadence, setCadence] = useState<ScheduleCadence>('weekly');
+  const [weekday, setWeekday] = useState(6);
+  const [hour, setHour] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -44,19 +57,41 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
 
   useEffect(() => {
     if (!open) return;
-    setSelectedAsset(assetId ?? authorized[0]?.id ?? '');
-    setUrl('');
     setConfirmed(false);
     setError(null);
+    if (editing) {
+      setMode('schedule');
+      setSelectedAsset(editing.asset_id ?? '');
+      setUrl(editing.asset && editing.target !== editing.asset.host ? editing.target : '');
+      setChosen(new Set(editing.scanners));
+      setSeverities(new Set(editing.options.nuclei?.severities ?? ['critical', 'high', 'medium', 'low']));
+      setRateLimit(editing.options.nuclei?.rate_limit ?? 50);
+      setZapMode(editing.options.zap?.mode === 'active' ? 'active' : 'baseline');
+      setSpiderMinutes(editing.options.zap?.spider_minutes ?? 3);
+      setName(editing.name);
+      setCadence(editing.cadence);
+      setWeekday(editing.weekday ?? 6);
+      setHour(editing.hour);
+      return;
+    }
+    setMode(initialMode);
+    setSelectedAsset(assetId ?? authorized[0]?.id ?? '');
+    setUrl('');
     setZapMode('baseline');
+    setName('');
+    setCadence('weekly');
+    setWeekday(6);
+    setHour(1);
     // Default: every available scanner except ZAP, which is opt-in (it takes minutes).
     setChosen(new Set(SCANNER_ORDER.filter((s) => s !== 'zap' && available.has(s))));
-  }, [open, assetId, authorized, available]);
+  }, [open, assetId, authorized, available, editing, initialMode]);
 
   const asset = authorized.find((a) => a.id === selectedAsset);
   const urlValid = !url.trim() || (asset ? urlOnHost(url.trim(), asset.host) : false);
   const zapNeedsUrl = chosen.has('zap') && !url.trim();
-  const valid = Boolean(asset) && chosen.size > 0 && urlValid && confirmed && (!chosen.has('nuclei') || severities.size > 0);
+  const scheduling = mode === 'schedule';
+  const scheduleName = name.trim() || (asset ? `${asset.name} ${cadence}` : '');
+  const valid = Boolean(asset) && chosen.size > 0 && urlValid && confirmed && (!chosen.has('nuclei') || severities.size > 0) && (!scheduling || Boolean(scheduleName));
 
   const toggle = (name: ScannerName): void =>
     setChosen((s) => {
@@ -73,6 +108,31 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
     const options: ScanOptions = {};
     if (chosen.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit };
     if (chosen.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes };
+    if (scheduling) {
+      const input = {
+        name: scheduleName,
+        asset_id: asset.id,
+        ...(url.trim() ? { target: url.trim() } : editing ? { target: asset.host } : {}),
+        scanners: SCANNER_ORDER.filter((s) => chosen.has(s)),
+        options,
+        cadence,
+        weekday: cadence === 'weekly' ? weekday : null,
+        hour,
+        actor: operator ?? undefined,
+      };
+      try {
+        const s = editing ? await api.updateScanSchedule(editing.id, input, true) : await api.createScanSchedule(input);
+        toast.success(editing ? 'Schedule updated' : 'Scan scheduled', `${scheduleWhen(s)} · ${s.next_run_at ? `next run ${formatDateTime(s.next_run_at)}` : 'paused'}`);
+        await invalidate('/api/scans', '/api/activity');
+        onClose();
+        if (!editing) navigate('/scans?view=history');
+      } catch (err) {
+        setError(err);
+      } finally {
+        setPending(false);
+      }
+      return;
+    }
     try {
       const scan = await api.startScan({
         assetId: asset.id,
@@ -99,15 +159,19 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
       open={open}
       onClose={pending ? () => undefined : onClose}
       width="max-w-2xl"
-      title="Launch a scan"
-      description="Real network traffic will be sent to the target. Only authorized assets can be scanned, and you confirm permission for every scan."
+      title={editing ? `Edit “${editing.name}”` : scheduling ? 'Schedule a scan' : 'Launch a scan'}
+      description={
+        scheduling
+          ? 'VISTA starts this scan by itself at the chosen time, while it is running, through the same checks as a manual scan. Real network traffic will be sent to the target each time.'
+          : 'Real network traffic will be sent to the target. Only authorized assets can be scanned, and you confirm permission for every scan.'
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
             Cancel
           </Button>
-          <Button variant="primary" icon={<Radar className="h-4 w-4" />} disabled={!valid} loading={pending} onClick={() => void submit()}>
-            Start scan
+          <Button variant="primary" icon={scheduling ? <CalendarClock className="h-4 w-4" /> : <Radar className="h-4 w-4" />} disabled={!valid} loading={pending} onClick={() => void submit()}>
+            {editing ? 'Save schedule' : scheduling ? 'Schedule scan' : 'Start scan'}
           </Button>
         </>
       }
@@ -126,6 +190,17 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
         </div>
       ) : (
         <div className="space-y-5">
+          {!editing && (
+            <Segmented
+              label="When"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'now', label: 'Run now' },
+                { value: 'schedule', label: 'Schedule' },
+              ]}
+            />
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Asset" hint={asset ? `Authorization ${asset.authorization_ref} · ${asset.authorized_by}` : undefined}>
               {(id) => (
@@ -241,18 +316,65 @@ export function LaunchScan({ open, onClose, assetId }: { open: boolean; onClose:
             </section>
           )}
 
+          {scheduling && (
+            <section className="grid gap-4 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-2">
+              <Field label="Schedule name">
+                {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder={scheduleName} maxLength={120} />}
+              </Field>
+              <Field label="Repeat">
+                {(id) => (
+                  <Select id={id} value={cadence} onChange={(e) => setCadence(e.target.value as ScheduleCadence)}>
+                    <option value="weekly">Weekly</option>
+                    <option value="daily">Daily</option>
+                  </Select>
+                )}
+              </Field>
+              {cadence === 'weekly' && (
+                <Field label="Day">
+                  {(id) => (
+                    <Select id={id} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
+                      {WEEKDAYS.map((d, i) => (
+                        <option key={d} value={i}>
+                          {d}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              )}
+              <Field label="Hour" hint="This computer's local time">
+                {(id) => (
+                  <Select id={id} value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+                    {Array.from({ length: 24 }, (_, h) => (
+                      <option key={h} value={h}>
+                        {String(h).padStart(2, '0')}:00
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <p className="text-2xs text-ink-faint sm:col-span-2">
+                Runs only while VISTA is open or running in the tray (Settings → Run in background). A time missed while VISTA was closed starts late only within 2 hours;
+                after that it is recorded as missed.
+              </p>
+            </section>
+          )}
+
           {asset && (
             <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-4', confirmed ? 'border-ok/30 bg-ok/[0.05]' : 'border-warn/30 bg-warn/[0.05]')}>
               <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 accent-accent" />
               <span className="text-xs leading-relaxed text-ink-muted">
                 <span className="flex items-center gap-1.5 font-medium text-ink">
                   <ShieldCheck className="h-3.5 w-3.5 text-ok" /> I confirm I have permission to scan <span className="font-mono">{url.trim() || asset.host}</span>
+                  {scheduling && ' every time this schedule runs'}
                 </span>
-                Authorization <span className="font-mono text-ink">{asset.authorization_ref}</span>, recorded by {asset.authorized_by}. This confirmation is stored with the
-                scan under {operator ?? 'your name'}.
+                Authorization <span className="font-mono text-ink">{asset.authorization_ref}</span>, recorded by {asset.authorized_by}.{' '}
+                {scheduling
+                  ? `This standing confirmation is stored with the schedule under ${operator ?? 'your name'}. If the asset loses its authorization or the reference changes, the schedule pauses instead of scanning.`
+                  : `This confirmation is stored with the scan under ${operator ?? 'your name'}.`}
                 {asset.environment === 'production' && (
                   <span className="mt-1 flex items-center gap-1.5 text-warn">
-                    <AlertTriangle className="h-3.5 w-3.5" /> This is a production system.
+                    <AlertTriangle className="h-3.5 w-3.5" /> This is a production system.{scheduling && ' Scheduled scans run unattended: pick a quiet hour.'}
                   </span>
                 )}
               </span>

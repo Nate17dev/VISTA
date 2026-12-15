@@ -179,6 +179,11 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['PUT', re(`/api/reports/schedules/${ID}`)],
   ['DELETE', re(`/api/reports/schedules/${ID}`)],
   ['POST', re(`/api/reports/schedules/${ID}/run`)],
+  // scheduled scans (the backend re-checks authorization and permission on every run)
+  ['POST', re('/api/scans/schedules')],
+  ['PUT', re(`/api/scans/schedules/${ID}`)],
+  ['DELETE', re(`/api/scans/schedules/${ID}`)],
+  ['POST', re(`/api/scans/schedules/${ID}/run`)],
   ['GET', re('/api/findings'), FINDINGS_QUERY],
   ['GET', re(`/api/findings/${ID}`)],
   ['POST', re(`/api/findings/${ID}/verify`)],

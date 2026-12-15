@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "backend/app/__init__.py": {
-    "mtime": 1797308407.1250365,
-    "seen": 1797308866.3146093,
-    "ast_hash": "57fdbd7c9e1af4e7e827e3cc7b6b7eb7",
+    "mtime": 1797353135.3625753,
+    "seen": 1797353746.048672,
+    "ast_hash": "9e9afada42663ef566953ff525c17950",
     "semantic_hash": ""
   },
   "backend/app/ai/__init__.py": {
@@ -210,15 +210,15 @@
     "semantic_hash": ""
   },
   "backend/app/migrations.py": {
-    "mtime": 1797308407.1349223,
-    "seen": 1797308866.314662,
-    "ast_hash": "5bdcd5534d4972e0c0245c6fb61f268d",
+    "mtime": 1797353057.3350267,
+    "seen": 1797353746.048728,
+    "ast_hash": "ca71705ee1de0a86f3d8806a9d755427",
     "semantic_hash": ""
   },
   "backend/app/models.py": {
-    "mtime": 1797308407.1349223,
-    "seen": 1797308866.3146636,
-    "ast_hash": "96c2a33b66c40ce50c35396af77b7e71",
+    "mtime": 1797353057.3071728,
+    "seen": 1797353746.04873,
+    "ast_hash": "8a9ecee7ac4cb28a2561b72a6a67a91c",
     "semantic_hash": ""
   },
   "backend/app/ops/__init__.py": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/jobs.py": {
-    "mtime": 1797350498.708119,
-    "seen": 1797350706.3541985,
-    "ast_hash": "58dbace2048dfeb0e37f9d140cae7994",
+    "mtime": 1797353068.0732226,
+    "seen": 1797353746.0487657,
+    "ast_hash": "5285e8af072316c5ecf900bc24237226",
     "semantic_hash": ""
   },
   "backend/app/scanning/nikto.py": {
@@ -318,9 +318,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/process.py": {
-    "mtime": 1794422156.799326,
-    "seen": 1796886220.6307542,
-    "ast_hash": "cab41c45b53f7d4b73b5c3447d2cc371",
+    "mtime": 1797352988.836061,
+    "seen": 1797353746.0487726,
+    "ast_hash": "c6dd0ae2206b2a6d6bda92ce8b44827a",
     "semantic_hash": ""
   },
   "backend/app/scanning/recon.py": {
@@ -330,8 +330,8 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/registry.py": {
-    "mtime": 1797308407.1449306,
-    "seen": 1797308866.3147058,
+    "mtime": 1797352988.83707,
+    "seen": 1797353746.0487757,
     "ast_hash": "0ef5d8ae672531d475f2ba524b9807cb",
     "semantic_hash": ""
   },
@@ -384,14 +384,14 @@
     "semantic_hash": ""
   },
   "backend/run.py": {
-    "mtime": 1797308407.1449306,
-    "seen": 1797308866.3147228,
-    "ast_hash": "94814c68073fae23295239b52095f18e",
+    "mtime": 1797353135.3681371,
+    "seen": 1797353746.0487988,
+    "ast_hash": "9fb01afbf96e81e84363a127b20ca981",
     "semantic_hash": ""
   },
   "backend/tests/conftest.py": {
-    "mtime": 1797347767.232957,
-    "seen": 1797349849.3176243,
+    "mtime": 1797352988.8385704,
+    "seen": 1797353746.0488005,
     "ast_hash": "4ba63f22f9d4f388feb8e6ab5e30e5fe",
     "semantic_hash": ""
   },
@@ -462,8 +462,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_registry.py": {
-    "mtime": 1797308407.149131,
-    "seen": 1797308866.3147497,
+    "mtime": 1797352988.8385704,
+    "seen": 1797353746.048827,
     "ast_hash": "3ac622d0e04f2ee9b41c295f4ff66aad",
     "semantic_hash": ""
   },
@@ -480,8 +480,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_scanner_api.py": {
-    "mtime": 1797350292.6496708,
-    "seen": 1797350706.3543258,
+    "mtime": 1797352988.8385704,
+    "seen": 1797353746.048836,
     "ast_hash": "57013eebf25e6f21d6102531c6a4f084",
     "semantic_hash": ""
   },
@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "electron/backend.ts": {
-    "mtime": 1797309264.6651342,
-    "seen": 1797310763.4996264,
-    "ast_hash": "5bfc1f2bf09c547f6aad0cc72e27959b",
+    "mtime": 1797353841.4819584,
+    "seen": 1797354590.3350794,
+    "ast_hash": "6947ba7673856235bdc4b346b8b573d8",
     "semantic_hash": ""
   },
   "electron/main.ts": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "src/app/data.ts": {
-    "mtime": 1797308407.5156589,
-    "seen": 1797308866.3147902,
-    "ast_hash": "bee7193293892245952eb06a0d4cc293",
+    "mtime": 1797353424.0937428,
+    "seen": 1797353746.048896,
+    "ast_hash": "e48c348799638e1e1e98b012ce265b66",
     "semantic_hash": ""
   },
   "src/app/nav.tsx": {
@@ -786,9 +786,9 @@
     "semantic_hash": ""
   },
   "src/demo/adapter.ts": {
-    "mtime": 1797308407.5550864,
-    "seen": 1797308866.314847,
-    "ast_hash": "ff842b6ad652dae024854b81419d243f",
+    "mtime": 1797353580.4112687,
+    "seen": 1797353746.0489528,
+    "ast_hash": "375083b96d7373bc6d6e471ee2c867a5",
     "semantic_hash": ""
   },
   "src/demo/mock/recon.ts": {
@@ -810,9 +810,9 @@
     "semantic_hash": ""
   },
   "src/lib/api.ts": {
-    "mtime": 1797309264.709375,
-    "seen": 1797310763.4997525,
-    "ast_hash": "57863944454a1aa37ad5495b79550aaa",
+    "mtime": 1797353424.0912278,
+    "seen": 1797353746.0489612,
+    "ast_hash": "8cae270c15f8a129c62ad45d191b54d2",
     "semantic_hash": ""
   },
   "src/lib/bridge.ts": {
@@ -876,9 +876,9 @@
     "semantic_hash": ""
   },
   "src/lib/types.ts": {
-    "mtime": 1797309264.709375,
-    "seen": 1797310763.4997783,
-    "ast_hash": "7bd2be98faf319787e1f73f3b42cbdf1",
+    "mtime": 1797353423.993353,
+    "seen": 1797353746.0489788,
+    "ast_hash": "977f2dc6268377af3f318b6b43a0bf05",
     "semantic_hash": ""
   },
   "src/main.tsx": {
@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "src/pages/Scans.tsx": {
-    "mtime": 1797308407.5806992,
-    "seen": 1797308866.3148897,
-    "ast_hash": "c978e9dadb6524556b7a725e80688795",
+    "mtime": 1797353597.54118,
+    "seen": 1797353746.0489974,
+    "ast_hash": "efeee840733a9729d415111081d7a438",
     "semantic_hash": ""
   },
   "src/pages/Settings.tsx": {
@@ -984,15 +984,15 @@
     "semantic_hash": ""
   },
   "src/pages/scans/LaunchScan.tsx": {
-    "mtime": 1797308407.5923066,
-    "seen": 1797308866.3149025,
-    "ast_hash": "8c046eba0a0b5d641db66fe1a18bfab7",
+    "mtime": 1797353494.7959974,
+    "seen": 1797353746.0490105,
+    "ast_hash": "d0b84b3574834379e21908e5ab9f115c",
     "semantic_hash": ""
   },
   "src/pages/scans/ScanningView.tsx": {
-    "mtime": 1797308407.5935202,
-    "seen": 1797308866.3149042,
-    "ast_hash": "5220a598e051d642b623498555e1ab88",
+    "mtime": 1797353559.1142528,
+    "seen": 1797353746.049012,
+    "ast_hash": "8b34ef20efcf6d825f25c1756af3870a",
     "semantic_hash": ""
   },
   "src/pages/settings/ScannerSettings.tsx": {
@@ -1164,9 +1164,9 @@
     "semantic_hash": ""
   },
   "tests/api-contract.test.ts": {
-    "mtime": 1794422243.1594539,
-    "seen": 1796886220.631168,
-    "ast_hash": "d178ffbdd34724af440312080148e7f0",
+    "mtime": 1797353653.9861994,
+    "seen": 1797353746.04908,
+    "ast_hash": "78e2f1e6d69b2443a344a3ae08e92d27",
     "semantic_hash": ""
   },
   "tests/console-logic.test.ts": {
@@ -1176,15 +1176,15 @@
     "semantic_hash": ""
   },
   "tests/demo-transport.test.ts": {
-    "mtime": 1794422243.1680987,
-    "seen": 1796886220.6311738,
-    "ast_hash": "c1555033dd46f8498da0c995575edc55",
+    "mtime": 1797353653.9861994,
+    "seen": 1797353746.049085,
+    "ast_hash": "edeef5b4cad1433ccba4e094ed60e600",
     "semantic_hash": ""
   },
   "tests/e2e/journey.mjs": {
-    "mtime": 1797308407.6275835,
-    "seen": 1797308866.3149672,
-    "ast_hash": "6767b0dae196b71794b00c1cce9c12d7",
+    "mtime": 1797353878.0633304,
+    "seen": 1797354590.3352413,
+    "ast_hash": "3f9cee1671dd26dc0435e60a922e3d65",
     "semantic_hash": ""
   },
   "tests/e2e/pdf-scanner.mjs": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "tests/electron-guards.test.ts": {
-    "mtime": 1797309264.709375,
-    "seen": 1797310763.4999285,
-    "ast_hash": "f7e893560326ce14ed57d8115dc39d27",
+    "mtime": 1797353849.790967,
+    "seen": 1797354590.3352509,
+    "ast_hash": "f0b12f857e60c2f0e4bbf1f7a3b8538a",
     "semantic_hash": ""
   },
   "tests/fixtures.ts": {
@@ -1836,9 +1836,9 @@
     "semantic_hash": ""
   },
   "backend/app/reporting/schedules.py": {
-    "mtime": 1797308407.141065,
-    "seen": 1797308866.3146906,
-    "ast_hash": "552c99d1165deb0cea7b0f2a6c45e105",
+    "mtime": 1797353031.8209283,
+    "seen": 1797353746.0487583,
+    "ast_hash": "79caa46c695ca435da36aaa83585ba04",
     "semantic_hash": ""
   },
   "backend/tests/test_report_schedules.py": {
@@ -1878,9 +1878,9 @@
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15.md": {
-    "mtime": 1797350292.6507204,
-    "seen": 1797350706.3547509,
-    "ast_hash": "3f7ccaf41ada3c3b90b82087b907042c",
+    "mtime": 1797350959.3408399,
+    "seen": 1797353746.0491369,
+    "ast_hash": "f334518bdf7e6dbfa136369567c9f88a",
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15/run1/findings.json": {
@@ -1962,15 +1962,15 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/soft404.py": {
-    "mtime": 1797350489.2928889,
-    "seen": 1797350706.3542285,
-    "ast_hash": "5d654bb345015085e97efde541fb921b",
+    "mtime": 1797350959.3408399,
+    "seen": 1797353746.0487816,
+    "ast_hash": "e2bd97d5e5129ccdb553a8d317094528",
     "semantic_hash": ""
   },
   "backend/tests/test_soft404.py": {
-    "mtime": 1797350545.4374087,
-    "seen": 1797350706.3543327,
-    "ast_hash": "5480b6137e507f6863b0148ae025eb75",
+    "mtime": 1797350959.3408399,
+    "seen": 1797353746.0488396,
+    "ast_hash": "7e2d2c36e5971a20e6853f4ce715ba58",
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15/nikto/findings.json": {
@@ -1995,6 +1995,72 @@
     "mtime": 1797350292.652904,
     "seen": 1797350706.3547533,
     "ast_hash": "079c7cb9ac8c5a0203abbe13d759762e",
+    "semantic_hash": ""
+  },
+  "backend/app/api/scan_schedules.py": {
+    "mtime": 1797353437.6249866,
+    "seen": 1797353746.0487082,
+    "ast_hash": "e8b0ca985808bbb1fcbc69d67f20d433",
+    "semantic_hash": ""
+  },
+  "backend/app/scanning/schedules.py": {
+    "mtime": 1797353108.5161722,
+    "seen": 1797353746.0487776,
+    "ast_hash": "50b4f80472b68c1418e09ea19893e723",
+    "semantic_hash": ""
+  },
+  "backend/app/scheduling.py": {
+    "mtime": 1797353031.1782699,
+    "seen": 1797353746.0487885,
+    "ast_hash": "c8ede65625243cd62016c86f8a750933",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_scan_schedules.py": {
+    "mtime": 1797353437.627004,
+    "seen": 1797353746.048834,
+    "ast_hash": "2c74d39b1bbbd77dee1970cf325f93af",
+    "semantic_hash": ""
+  },
+  "docs/accuracy/juice-shop-2026-12-15/nikto-filtered/findings.json": {
+    "mtime": 1797350959.3408399,
+    "seen": 1797353746.0488484,
+    "ast_hash": "808f84210f93672300d9e3d47dab21e9",
+    "semantic_hash": ""
+  },
+  "docs/accuracy/juice-shop-2026-12-15/nikto-filtered/report.json": {
+    "mtime": 1797350959.3609152,
+    "seen": 1797353746.04885,
+    "ast_hash": "a6e7cb03289965dbf8a69ac2729f934d",
+    "semantic_hash": ""
+  },
+  "docs/accuracy/juice-shop-2026-12-15/nikto-filtered/scan.json": {
+    "mtime": 1797350959.3609152,
+    "seen": 1797353746.0488517,
+    "ast_hash": "26a76fd6b78a0425c15f0334bff93733",
+    "semantic_hash": ""
+  },
+  "src/demo/mock/schedules.ts": {
+    "mtime": 1797353580.3011472,
+    "seen": 1797353746.0489564,
+    "ast_hash": "8465cafad4e8f2d4a4cafa02f0d88e84",
+    "semantic_hash": ""
+  },
+  "src/pages/scans/Schedules.tsx": {
+    "mtime": 1797353522.3510103,
+    "seen": 1797353746.0490136,
+    "ast_hash": "f5413123aed46eb22dcc6daf1b9897bb",
+    "semantic_hash": ""
+  },
+  "docs/accuracy/juice-shop-2026-12-15/nikto-filtered/report.html": {
+    "mtime": 1797350959.3446863,
+    "seen": 1797353746.0491385,
+    "ast_hash": "eba33e3729f020b3769090646be0d449",
+    "semantic_hash": ""
+  },
+  "docs/design/scheduled-scans.md": {
+    "mtime": 1797353735.640914,
+    "seen": 1797353746.049147,
+    "ast_hash": "f272871b5472d7164abd36390ba59e2f",
     "semantic_hash": ""
   },
   "package-lock.json": {

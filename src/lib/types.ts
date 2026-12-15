@@ -109,6 +109,8 @@ export interface Scan {
   scanners: ScannerName[];
   confirmed_by: string | null;
   environment: Environment | null;
+  /** the schedule that started this scan; name is null once the schedule is deleted */
+  schedule?: { id: string; name: string | null } | null;
   jobs?: ScanJob[];
 }
 
@@ -721,6 +723,56 @@ export interface ReportScheduleInput {
   asset_id: string | null;
   format: ReportFormat;
   options: ReportOptions;
+  cadence: ScheduleCadence;
+  weekday: number | null;
+  hour: number;
+  actor?: string;
+}
+
+export type ScanScheduleStatus = 'started' | 'skipped' | 'missed' | 'paused' | 'failed';
+
+/** A scan VISTA starts by itself, through the same checks as a manual scan.
+ * Permission is confirmed once and tied to the asset's authorization
+ * reference; if that changes the schedule pauses instead of scanning. */
+export interface ScanSchedule {
+  id: string;
+  name: string;
+  asset_id: string | null;
+  asset: { host: string; name: string; environment: Environment } | null;
+  target: string;
+  scanners: ScannerName[];
+  options: ScanOptions;
+  cadence: ScheduleCadence;
+  /** 0 = Monday; null for daily */
+  weekday: number | null;
+  /** this machine's local time, 0-23 */
+  hour: number;
+  enabled: boolean;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  authorization_ref: string | null;
+  created_by: string | null;
+  created_at: string | null;
+  last_run_at: string | null;
+  last_status: ScanScheduleStatus | null;
+  last_detail: string | null;
+  last_scan_id: string | null;
+  next_run_at: string | null;
+}
+
+export interface ScanScheduleList {
+  schedules: ScanSchedule[];
+  scheduler: { running: boolean; last_pass: string | null; last_error: string | null };
+  /** how late a slot missed while VISTA was closed may still start */
+  catch_up_hours: number;
+}
+
+export interface ScanScheduleInput {
+  name: string;
+  asset_id: string;
+  target?: string;
+  scanners: ScannerName[];
+  options?: ScanOptions;
   cadence: ScheduleCadence;
   weekday: number | null;
   hour: number;

@@ -8,6 +8,9 @@ import type {
   AssetImportResult,
   ReportSchedule,
   ReportScheduleInput,
+  ScanSchedule,
+  ScanScheduleInput,
+  ScanScheduleList,
   ChatReply,
   DatabaseInfo,
   Diagnostics,
@@ -135,6 +138,7 @@ export const paths = {
   remediation: (id: string) => `/api/remediations/${id}`,
   aiConfig: '/api/ai/config',
   reportSchedules: '/api/reports/schedules',
+  scanSchedules: '/api/scans/schedules',
   activity: (limit = 200, kind?: EventKind) => `/api/activity?limit=${limit}${kind ? `&kind=${kind}` : ''}`,
   pdfAnalyses: (q = '') => `/api/pdf/analyses?per_page=100${q ? `&q=${encodeURIComponent(q)}` : ''}`,
   pdfAnalysis: (id: string) => `/api/pdf/analyses/${id}`,
@@ -236,6 +240,14 @@ export const api = {
       actor: input.actor,
     }),
   cancelScan: (id: string) => request<Scan>('DELETE', paths.scan(id)),
+  scanSchedules: () => request<ScanScheduleList>('GET', paths.scanSchedules),
+  /** Creating a schedule records the operator's standing permission to scan on it. */
+  createScanSchedule: (input: ScanScheduleInput) => request<ScanSchedule>('POST', paths.scanSchedules, { ...input, confirm_authorized: true }),
+  /** `confirm` is required to turn a schedule back on, or to change what it scans. */
+  updateScanSchedule: (id: string, input: Partial<ScanScheduleInput> & { enabled?: boolean; actor?: string }, confirm = false) =>
+    request<ScanSchedule>('PUT', `${paths.scanSchedules}/${id}`, confirm ? { ...input, confirm_authorized: true } : input),
+  deleteScanSchedule: (id: string, actor?: string) => request<{ ok: true }>('DELETE', `${paths.scanSchedules}/${id}`, { actor }),
+  runScanSchedule: (id: string, actor?: string) => request<ScanSchedule>('POST', `${paths.scanSchedules}/${id}/run`, { actor }),
   cancelJob: (id: string) => request<ScanJob>('DELETE', `/api/scans/jobs/${id}`),
   scanFindings: (id: string) => request<Finding[]>('GET', paths.scanFindings(id)),
 

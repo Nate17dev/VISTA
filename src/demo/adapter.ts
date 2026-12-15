@@ -2,6 +2,7 @@ import { ApiError } from '@/lib/api';
 import type { HttpMethod } from '@/lib/bridge';
 import type { ActivityEvent, Asset, Finding, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
 import { MOCK_RECON_RANGES, MOCK_RECON_SWEEPS, MOCK_RECON_VIEWS } from './mock/recon';
+import { demoScanSchedules } from './mock/schedules';
 import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_RUNNING_FINDINGS, DEMO_SCANS } from './reference';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -148,6 +149,7 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
     }
     if (route === '/api/assets') return assets;
     if (route === '/api/scans') return scans;
+    if (route === '/api/scans/schedules') return demoScanSchedules(assets);
     if ((m = /^\/api\/scans\/([^/]+)$/.exec(route))) return scans.find((s) => s.id === m![1]) ?? notFound();
     if ((m = /^\/api\/scans\/([^/]+)\/findings$/.exec(route))) return findings.filter((f) => f.scan_id === m![1]);
     if (route === '/api/findings') {

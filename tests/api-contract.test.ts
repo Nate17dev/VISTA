@@ -72,6 +72,27 @@ describe('request contracts', () => {
     assert.equal(last().path, '/api/scans/s1/report?format=csv');
   });
 
+  test('a scan schedule records the standing permission when created', async () => {
+    const input = { name: 'Weekly', asset_id: 'a1', scanners: ['nmap' as const], cadence: 'weekly' as const, weekday: 6, hour: 1, actor: 'Priya' };
+    await api.createScanSchedule(input);
+    assert.deepEqual(last(), { method: 'POST', path: '/api/scans/schedules', body: { ...input, confirm_authorized: true } });
+  });
+
+  test('pausing a schedule needs no confirmation; resuming or changing what it scans sends one', async () => {
+    await api.updateScanSchedule('s1', { enabled: false, actor: 'Priya' });
+    assert.deepEqual(last(), { method: 'PUT', path: '/api/scans/schedules/s1', body: { enabled: false, actor: 'Priya' } });
+    await api.updateScanSchedule('s1', { enabled: true, actor: 'Priya' }, true);
+    assert.deepEqual(last().body, { enabled: true, actor: 'Priya', confirm_authorized: true });
+    await api.runScanSchedule('s1', 'Priya');
+    assert.deepEqual(last(), { method: 'POST', path: '/api/scans/schedules/s1/run', body: { actor: 'Priya' } });
+  });
+
+  test('a scheduled run that did not start reports why', async () => {
+    reply = { ok: false, status: 409, data: { id: 's1', last_status: 'paused', error: 'Paused: the asset was removed.' }, error: null };
+    await assert.rejects(api.runScanSchedule('s1'), (e: unknown) => e instanceof ApiError && e.status === 409 && e.message === 'Paused: the asset was removed.');
+    reply = { ok: true, status: 200, data: {}, error: null };
+  });
+
   test('backend errors keep their status, code and extra fields', async () => {
     reply = { ok: false, status: 400, data: { error: 'acknowledge them', warnings: [{ level: 'danger' }] }, error: null };
     await assert.rejects(api.approve('r1', 'Sam'), (e: unknown) => e instanceof ApiError && e.status === 400 && Array.isArray(e.data?.warnings));
