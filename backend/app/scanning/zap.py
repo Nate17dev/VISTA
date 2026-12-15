@@ -83,20 +83,38 @@ def origin(url: str) -> str:
     return m.group(1) if m else url
 
 
-def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str) -> dict:
+def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, seeds: list[str] | None = None,
+               openapi_file: str | None = None, urls_file: str | None = None) -> dict:
     """The Automation Framework plan. `url` has passed target validation, so
-    it contains no backslash and cannot end the \\Q...\\E literal early."""
-    jobs = [
-        {"type": "spider", "parameters": {"context": "vista", "url": url, "maxDuration": opts.spider_minutes}},
+    it contains no backslash and cannot end the \\Q...\\E literal early.
+
+    `seeds` are extra same-origin URLs found by discovery; ZAP requests them
+    first so the active scan covers them. `openapi_file` is an OpenAPI
+    document saved by discovery; ZAP imports it with every request sent to
+    the target's origin, whatever servers the document lists. `urls_file`
+    receives the URLs ZAP found, for Nuclei."""
+    site = origin(url)
+    jobs = []
+    if seeds:
+        jobs.append({"type": "requestor", "parameters": {},
+                     "requests": [{"url": s, "method": "GET"} for s in seeds]})
+    if openapi_file:
+        jobs.append({"type": "openapi", "parameters": {"context": "vista", "apiFile": openapi_file, "targetUrl": site}})
+    jobs += [
+        {"type": "spider", "parameters": {"context": "vista", "url": url, "maxDuration": opts.spider_minutes,
+                                          "parseRobotsTxt": True, "parseSitemapXml": True}},
         {"type": "passiveScan-wait", "parameters": {"maxDuration": 5}},
     ]
     if opts.mode == "active":
         jobs.append({"type": "activeScan", "parameters": {"context": "vista", "maxScanDurationInMins": opts.active_minutes}})
+    if urls_file:
+        jobs.append({"type": "export", "parameters": {"context": "vista", "type": "url", "source": "all",
+                                                      "fileName": urls_file}})
     jobs.append({"type": "report", "parameters": {"template": "traditional-json", "reportDir": report_dir,
                                                   "reportFile": report_file}})
     return {
         "env": {
-            "contexts": [{"name": "vista", "urls": [url], "includePaths": [f"\\Q{origin(url)}\\E.*"]}],
+            "contexts": [{"name": "vista", "urls": [url], "includePaths": [f"\\Q{site}\\E.*"]}],
             "parameters": {"failOnError": True, "failOnWarning": False, "progressToStdout": True},
         },
         "jobs": jobs,

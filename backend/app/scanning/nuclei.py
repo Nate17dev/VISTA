@@ -110,11 +110,14 @@ def template_paths(opts: NucleiOptions, templates_dir: str | None) -> list[str]:
 
 
 def build_command(nuclei_path: str, target: str, opts: NucleiOptions, templates_dir: str | None,
-                  template_id: str | None = None) -> list[str]:
-    """The complete argument list. `target` has already passed validation."""
+                  template_id: str | None = None, target_list: str | None = None) -> list[str]:
+    """The complete argument list. `target` has already passed validation.
+    `target_list` is a file of same-origin URLs written by VISTA (the target
+    and what discovery and ZAP found); when given, Nuclei tests each of them."""
     # Not -silent: Nuclei reports on stderr when it gives up on an
     # unresponsive host, and that must never read as a clean result.
-    args = [nuclei_path, "-target", target, "-jsonl", "-no-color", "-duc", "-omit-template",
+    where = ["-list", target_list] if target_list else ["-target", target]
+    args = [nuclei_path, *where, "-jsonl", "-no-color", "-duc", "-omit-template",
             "-concurrency", str(opts.concurrency),
             # JSON statistics on stderr: real progress and request-error counts.
             "-stats", "-stats-json", "-stats-interval", "5",

@@ -1,0 +1,462 @@
+{
+  "report": {
+    "product": "VISTA - Vulnerability Intelligence & Security Testing Assistant",
+    "generated_at": "2026-12-15T12:03:43+00:00",
+    "note": "Findings are scanner results; AI sections are generated interpretations and are labelled as such.",
+    "options": {
+      "audience": "technical",
+      "redact": false,
+      "sections": [
+        "scanners",
+        "findings",
+        "ai",
+        "remediation",
+        "verification",
+        "timeline"
+      ]
+    },
+    "audience": "technical"
+  },
+  "scan": {
+    "id": "85a3a06b-4b7b-420d-938b-1e0afaad5523",
+    "target": "http://127.0.0.1:3000/",
+    "host": "127.0.0.1",
+    "environment": "lab",
+    "authorization_ref": "LAB-JUICESHOP-ACCURACY",
+    "permission_confirmed_by": "accuracy-test",
+    "status": "completed",
+    "started_at": "2026-12-15T05:53:18.258943+00:00",
+    "finished_at": "2026-12-15T11:58:38.633892+00:00",
+    "core_score": 33.0,
+    "open_ports": 5
+  },
+  "scanners": [
+    {
+      "scanner": "nuclei",
+      "version": "3.11.1",
+      "status": "completed",
+      "exit_code": 0,
+      "findings": 4,
+      "configuration": {
+        "severities": [
+          "critical",
+          "high",
+          "medium",
+          "low"
+        ],
+        "categories": [],
+        "tags": [],
+        "exclude_ids": [],
+        "rate_limit": 50,
+        "request_timeout": 10,
+        "timeout_seconds": 1800,
+        "interactsh": false,
+        "concurrency": 10
+      },
+      "error": null
+    },
+    {
+      "scanner": "nmap",
+      "version": "7.80",
+      "status": "completed",
+      "exit_code": 0,
+      "findings": 0,
+      "configuration": {
+        "timeout_seconds": 1800
+      },
+      "error": null
+    },
+    {
+      "scanner": "zap",
+      "version": "2.17.0",
+      "status": "completed",
+      "exit_code": 0,
+      "findings": 6,
+      "configuration": {
+        "mode": "active",
+        "spider_minutes": 5,
+        "active_minutes": 20,
+        "timeout_seconds": 1800
+      },
+      "error": null
+    }
+  ],
+  "summary": {
+    "findings": 10,
+    "severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 6,
+      "low": 1,
+      "info": 3,
+      "unclassified": 0
+    },
+    "cvss": {
+      "critical": 0,
+      "high": 0,
+      "medium": 4,
+      "low": 0,
+      "none": 0,
+      "unavailable": 6
+    }
+  },
+  "findings": [
+    {
+      "id": "ca24a3bd-d672-4434-abfc-1d7f9e5c63f1",
+      "title": "Dockerfile - Detect",
+      "scanner": "nuclei",
+      "severity": "medium",
+      "cvss": {
+        "score": 5.3,
+        "version": "3.1",
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "verified": true,
+        "note": null
+      },
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000/ftp/acquisitions.md/.dockerfile",
+      "port": 3000,
+      "method": null,
+      "template_id": "dockerfile-hidden-disclosure",
+      "scanner_ref": null,
+      "description": "Dockerfile was detected.",
+      "references": [
+        "https://github.com/detectify/ugly-duckling/blob/master/modules/crowdsourced/dockerfile-hidden-disclosure.json"
+      ],
+      "evidence": "{\"template\":\"http\\\\exposures\\\\configs\\\\dockerfile-hidden-disclosure.yaml\",\"template-url\":\"https://cloud.projectdiscovery.io/public/dockerfile-hidden-disclosure\",\"template-id\":\"dockerfile-hidden-disclosure\",\"template-path\":\"C:\\\\Users\\\\mugil\\\\nuclei-templates\\\\http\\\\exposures\\\\configs\\\\dockerfile-hidden-disclosure.yaml\",\"info\":{\"name\":\"Dockerfile - Detect\",\"author\":[\"dhiyaneshdk\"],\"tags\":[\"exposure\",\"config\",\"vuln\"],\"description\":\"Dockerfile was detected.\",\"reference\":[\"https://github.com/detectify/ugly-duckling/blob/master/modules/crowdsourced/dockerfile-hidden-disclosure.json\"],\"severity\":\"medium\",\"metadata\":{\"max-request\":3},\"classification\":{\"cve-id\":null,\"cwe-id\":[\"cwe-552\"],\"cvss-metrics\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N\",\"cvss-score\":5.3}},\"type\":\"http\",\"host\":\"127.0.0.1\",\"port\":\"3000\",\"scheme\":\"http\",\"url\":\"http://127.0.0.1:3000/ftp/acquisitions.md\",\"path\":\"/ftp/acquisitions.md\",\"matched-at\":\"http://127.0.0.1:3000/ftp/acquisitions.md/.dockerfile\",\"request\":\"GET /ftp/acquisitions.md/.dockerfile HTTP/1.1\\r\\nHost: 127.0.0.1:3000\\r\\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; WOW64; rv:41.0) Gecko/20100101 Firefox/140.0.1 (x64 de)\\r\\nAccept: */*\\r\\nAccept-Language: en\\r\\nAccept-Encoding: gzip\\r\\n\\r\\n\",\"response\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 928\\r\\nAccept-Ranges: bytes\\r\\nAccess-Control-Allow-Origin: *\\r\\nCache-Control: public, max-age=0\\r\\nConnection: keep-alive\\r\\nContent-Type: text/markdown; charset=UTF-8\\r\\nDate: Tue, 15 Dec 2026 11:55:03 GMT\\r\\nEtag: W/\\\"3a0-1a22315f010\\\"\\r\\nKeep-Alive: timeout=5\\r\\nLast-Modified: Sat, 28 Nov 2026 16:56:10 GMT\\r\\nPermissions-Policy: payment=(self)\\r\\nVary: Accept-Encoding\\r\\nX-Content-Type-Options: nosniff\\r\\nX-Frame-Options: SAMEORIGIN\\r\\nX-Recruiting: /#/jobs\\r\\n\\r\\n# Planned Acquisitions\\r\\n\\r\\n\\u003e This document is confidential! Do not distribute!\\r\\n\\r\\nOur company plans to acquire several competitors within the next year.\\r\\nThis will have a significant stock market impact as we will elabo [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T11:55:03.767194+00:00",
+      "rule_based_diagnosis": "This medium-severity issue on port 3000 was identified by nuclei and represents a real but more limited risk.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "22e31a8a-98be-454d-8497-034913a3ed3a",
+      "title": "Dockerfile - Detect",
+      "scanner": "nuclei",
+      "severity": "medium",
+      "cvss": {
+        "score": 5.3,
+        "version": "3.1",
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "verified": true,
+        "note": null
+      },
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000/ftp/acquisitions.md/.Dockerfile",
+      "port": 3000,
+      "method": null,
+      "template_id": "dockerfile-hidden-disclosure",
+      "scanner_ref": null,
+      "description": "Dockerfile was detected.",
+      "references": [
+        "https://github.com/detectify/ugly-duckling/blob/master/modules/crowdsourced/dockerfile-hidden-disclosure.json"
+      ],
+      "evidence": "{\"template\":\"http\\\\exposures\\\\configs\\\\dockerfile-hidden-disclosure.yaml\",\"template-url\":\"https://cloud.projectdiscovery.io/public/dockerfile-hidden-disclosure\",\"template-id\":\"dockerfile-hidden-disclosure\",\"template-path\":\"C:\\\\Users\\\\mugil\\\\nuclei-templates\\\\http\\\\exposures\\\\configs\\\\dockerfile-hidden-disclosure.yaml\",\"info\":{\"name\":\"Dockerfile - Detect\",\"author\":[\"dhiyaneshdk\"],\"tags\":[\"exposure\",\"config\",\"vuln\"],\"description\":\"Dockerfile was detected.\",\"reference\":[\"https://github.com/detectify/ugly-duckling/blob/master/modules/crowdsourced/dockerfile-hidden-disclosure.json\"],\"severity\":\"medium\",\"metadata\":{\"max-request\":3},\"classification\":{\"cve-id\":null,\"cwe-id\":[\"cwe-552\"],\"cvss-metrics\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N\",\"cvss-score\":5.3}},\"type\":\"http\",\"host\":\"127.0.0.1\",\"port\":\"3000\",\"scheme\":\"http\",\"url\":\"http://127.0.0.1:3000/ftp/acquisitions.md\",\"path\":\"/ftp/acquisitions.md\",\"matched-at\":\"http://127.0.0.1:3000/ftp/acquisitions.md/.Dockerfile\",\"request\":\"GET /ftp/acquisitions.md/.Dockerfile HTTP/1.1\\r\\nHost: 127.0.0.1:3000\\r\\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:78.0) Gecko/20100101 Firefox/78.0\\r\\nAccept: */*\\r\\nAccept-Language: en\\r\\nAccept-Encoding: gzip\\r\\n\\r\\n\",\"response\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 928\\r\\nAccept-Ranges: bytes\\r\\nAccess-Control-Allow-Origin: *\\r\\nCache-Control: public, max-age=0\\r\\nConnection: keep-alive\\r\\nContent-Type: text/markdown; charset=UTF-8\\r\\nDate: Tue, 15 Dec 2026 11:55:06 GMT\\r\\nEtag: W/\\\"3a0-1a22315f010\\\"\\r\\nKeep-Alive: timeout=5\\r\\nLast-Modified: Sat, 28 Nov 2026 16:56:10 GMT\\r\\nPermissions-Policy: payment=(self)\\r\\nVary: Accept-Encoding\\r\\nX-Content-Type-Options: nosniff\\r\\nX-Frame-Options: SAMEORIGIN\\r\\nX-Recruiting: /#/jobs\\r\\n\\r\\n# Planned Acquisitions\\r\\n\\r\\n\\u003e This document is confidential! Do not distribute!\\r\\n\\r\\nOur company plans to acquire several competitors within the next year.\\r\\nThis will have a significant stock market impact as we will elaborate in\\r\\ndetail i [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T11:55:06.782597+00:00",
+      "rule_based_diagnosis": "This medium-severity issue on port 3000 was identified by nuclei and represents a real but more limited risk.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "50d37be6-3fa6-441c-a156-36f686ec3be6",
+      "title": "Dockerfile - Detect",
+      "scanner": "nuclei",
+      "severity": "medium",
+      "cvss": {
+        "score": 5.3,
+        "version": "3.1",
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "verified": true,
+        "note": null
+      },
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000/ftp/acquisitions.md/Dockerfile",
+      "port": 3000,
+      "method": null,
+      "template_id": "dockerfile-hidden-disclosure",
+      "scanner_ref": null,
+      "description": "Dockerfile was detected.",
+      "references": [
+        "https://github.com/detectify/ugly-duckling/blob/master/modules/crowdsourced/dockerfile-hidden-disclosure.json"
+      ],
+      "evidence": "{\"template\":\"http\\\\exposures\\\\configs\\\\dockerfile-hidden-disclosure.yaml\",\"template-url\":\"https://cloud.projectdiscovery.io/public/dockerfile-hidden-disclosure\",\"template-id\":\"dockerfile-hidden-disclosure\",\"template-path\":\"C:\\\\Users\\\\mugil\\\\nuclei-templates\\\\http\\\\exposures\\\\configs\\\\dockerfile-hidden-disclosure.yaml\",\"info\":{\"name\":\"Dockerfile - Detect\",\"author\":[\"dhiyaneshdk\"],\"tags\":[\"exposure\",\"config\",\"vuln\"],\"description\":\"Dockerfile was detected.\",\"reference\":[\"https://github.com/detectify/ugly-duckling/blob/master/modules/crowdsourced/dockerfile-hidden-disclosure.json\"],\"severity\":\"medium\",\"metadata\":{\"max-request\":3},\"classification\":{\"cve-id\":null,\"cwe-id\":[\"cwe-552\"],\"cvss-metrics\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N\",\"cvss-score\":5.3}},\"type\":\"http\",\"host\":\"127.0.0.1\",\"port\":\"3000\",\"scheme\":\"http\",\"url\":\"http://127.0.0.1:3000/ftp/acquisitions.md\",\"path\":\"/ftp/acquisitions.md\",\"matched-at\":\"http://127.0.0.1:3000/ftp/acquisitions.md/Dockerfile\",\"request\":\"GET /ftp/acquisitions.md/Dockerfile HTTP/1.1\\r\\nHost: 127.0.0.1:3000\\r\\nUser-Agent: Mozilla/5.0 (X11; Linux i686; rv:1.9.7.20) Gecko/ Firefox/3.6.20\\r\\nAccept: */*\\r\\nAccept-Language: en\\r\\nAccept-Encoding: gzip\\r\\n\\r\\n\",\"response\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 928\\r\\nAccept-Ranges: bytes\\r\\nAccess-Control-Allow-Origin: *\\r\\nCache-Control: public, max-age=0\\r\\nConnection: keep-alive\\r\\nContent-Type: text/markdown; charset=UTF-8\\r\\nDate: Tue, 15 Dec 2026 11:55:08 GMT\\r\\nEtag: W/\\\"3a0-1a22315f010\\\"\\r\\nKeep-Alive: timeout=5\\r\\nLast-Modified: Sat, 28 Nov 2026 16:56:10 GMT\\r\\nPermissions-Policy: payment=(self)\\r\\nVary: Accept-Encoding\\r\\nX-Content-Type-Options: nosniff\\r\\nX-Frame-Options: SAMEORIGIN\\r\\nX-Recruiting: /#/jobs\\r\\n\\r\\n# Planned Acquisitions\\r\\n\\r\\n\\u003e This document is confidential! Do not distribute!\\r\\n\\r\\nOur company plans to acquire several competitors within the next year.\\r\\nThis will have a significant stock market impact as we will elaborate in\\r\\ndetail in the following  [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T11:55:08.921787+00:00",
+      "rule_based_diagnosis": "This medium-severity issue on port 3000 was identified by nuclei and represents a real but more limited risk.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "de45feaa-1518-4158-8e8e-2a236242c32b",
+      "title": "Prometheus Metrics - Detect",
+      "scanner": "nuclei",
+      "severity": "medium",
+      "cvss": {
+        "score": 5.3,
+        "version": "3.1",
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "verified": true,
+        "note": null
+      },
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000/metrics",
+      "port": 3000,
+      "method": null,
+      "template_id": "prometheus-metrics",
+      "scanner_ref": null,
+      "description": "Prometheus metrics page was detected.",
+      "references": [
+        "https://github.com/prometheus/prometheus",
+        "https://hackerone.com/reports/1026196"
+      ],
+      "evidence": "{\"template\":\"http\\\\exposures\\\\configs\\\\prometheus-metrics.yaml\",\"template-url\":\"https://cloud.projectdiscovery.io/public/prometheus-metrics\",\"template-id\":\"prometheus-metrics\",\"template-path\":\"C:\\\\Users\\\\mugil\\\\nuclei-templates\\\\http\\\\exposures\\\\configs\\\\prometheus-metrics.yaml\",\"info\":{\"name\":\"Prometheus Metrics - Detect\",\"author\":[\"dhiyaneshdk\",\"philippedelteil\"],\"tags\":[\"exposure\",\"prometheus\",\"hackerone\",\"config\",\"vuln\"],\"description\":\"Prometheus metrics page was detected.\",\"reference\":[\"https://github.com/prometheus/prometheus\",\"https://hackerone.com/reports/1026196\"],\"severity\":\"medium\",\"metadata\":{\"max-request\":2},\"classification\":{\"cve-id\":null,\"cwe-id\":[\"cwe-200\"],\"cvss-metrics\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N\",\"cvss-score\":5.3}},\"type\":\"http\",\"host\":\"127.0.0.1\",\"port\":\"3000\",\"scheme\":\"http\",\"url\":\"http://127.0.0.1:3000/\",\"path\":\"/\",\"matched-at\":\"http://127.0.0.1:3000/metrics\",\"request\":\"GET /metrics HTTP/1.1\\r\\nHost: 127.0.0.1:3000\\r\\nUser-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1\\r\\nAccept: */*\\r\\nAccept-Language: en\\r\\nAccept-Encoding: gzip\\r\\n\\r\\n\",\"response\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 25826\\r\\nConnection: keep-alive\\r\\nContent-Type: text/plain; version=0.0.4; charset=utf-8\\r\\nDate: Tue, 15 Dec 2026 06:00:17 GMT\\r\\nKeep-Alive: timeout=5\\r\\n\\r\\n# HELP juiceshop_llm_input_tokens_total Number of total input tokens processed\\n# TYPE juiceshop_llm_input_tokens_total counter\\njuiceshop_llm_input_tokens_total{app=\\\"juiceshop\\\"} 0\\n\\n# HELP juiceshop_llm_input_tokens Number of input tokens processed\\n# TYPE juiceshop_llm_input_tokens counter\\n\\n# HELP juiceshop_llm_output_tokens_total Number of total output tokens processed\\n# TYPE juiceshop_llm_output_tokens_total counter\\njuiceshop_llm_output_tokens_total{app=\\\"juiceshop\\\"} 0\\n\\n# HELP juiceshop_llm_output_tokens Number of output tokens processed\\n# TYPE juiceshop_llm_output_tokens counter\\n\\n# [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T06:00:17.230406+00:00",
+      "rule_based_diagnosis": "This medium-severity issue on port 3000 was identified by nuclei and represents a real but more limited risk.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "d57afada-c379-4025-adad-57da0f6aabd9",
+      "title": "Content Security Policy (CSP) Header Not Set",
+      "scanner": "zap",
+      "severity": "medium",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000",
+      "port": 3000,
+      "method": "GET",
+      "template_id": "10038-1",
+      "scanner_ref": "plugin 10038",
+      "description": "Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks, including Cross Site Scripting (XSS) and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.\n\nSolution:\nEnsure that your web server, application server, load balancer, etc. is configured to set the Content-Security-Policy header.",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html",
+        "https://www.w3.org/TR/CSP/",
+        "https://w3c.github.io/webappsec-csp/",
+        "https://web.dev/articles/csp",
+        "https://caniuse.com/#feat=contentsecuritypolicy",
+        "https://content-security-policy.com/"
+      ],
+      "evidence": "{\"pluginid\": \"10038\", \"alertRef\": \"10038-1\", \"alert\": \"Content Security Policy (CSP) Header Not Set\", \"name\": \"Content Security Policy (CSP) Header Not Set\", \"riskcode\": \"2\", \"confidence\": \"3\", \"riskdesc\": \"Medium (High)\", \"desc\": \"<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks, including Cross Site Scripting (XSS) and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>\", \"instances\": [{\"id\": \"15\", \"uri\": \"http://127.0.0.1:3000\", \"nodeName\": \"http://127.0.0.1:3000\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"\", \"otherinfo\": \"\"}, {\"id\": \"17\", \"uri\": \"http://127.0.0.1:3000/b2b\", \"nodeName\": \"http://127.0.0.1:3000/b2b\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"\", \"otherinfo\": \"\"}, {\"id\": \"0\", \"uri\": \"http://127.0.0.1:3000/b2b/v2\", \"nodeName\": \"http://127.0.0.1:3000/b2b/v2\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"\", \"otherinfo\": \"\"}, {\"id\": \"7\", \"uri\": \"http://127.0.0.1:3000/b2b/v2/orders\", \"nodeName\": \"http://127.0.0.1:3000/b2b/v2/orders\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"\", \"otherinfo\": \"\"}, {\"id\": \"16\", \"uri\": \"http://127.0.0.1:3000/sitemap.xml\", \"nodeName\": \"http://127.0.0.1:3000/sitemap.xml\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"\", \"otherinfo\": \"\"}], \"count\": \"5\", \"systemic\": true, \"solution\": \"<p>Ensure that your web server, application server, load balancer, etc. is configured to set the Content-Security-Policy header.</p>\", \"otherinfo\": \"\", \"reference\": \"<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP</p><p>ht [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T05:55:40.095782+00:00",
+      "rule_based_diagnosis": "The 3000 service does not set the Content Security Policy (CSP) Header Not Set header, leaving responses without a browser-enforced protection that other services on this host do set.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "d8da7c08-099b-4ec1-8e11-6b3d856e5445",
+      "title": "Cross-Domain Misconfiguration",
+      "scanner": "zap",
+      "severity": "medium",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000",
+      "port": 3000,
+      "method": "GET",
+      "template_id": "10098",
+      "scanner_ref": "plugin 10098",
+      "description": "Web browser data loading may be possible, due to a Cross Origin Resource Sharing (CORS) misconfiguration on the web server.\n\nSolution:\nEnsure that sensitive data is not available in an unauthenticated manner (using IP address white-listing, for instance).\nConfigure the \"Access-Control-Allow-Origin\" HTTP header to a more restrictive set of domains, or remove all CORS headers entirely, to allow the web browser to enforce the Same Origin Policy (SOP) in a more restrictive manner.\n\nThe CORS misconfiguration on the web server permits cross-domain read requests from arbitrary third party domains, using unauthenticated APIs on this domain. Web browser implementations do not permit arbitrary third parties to read the response from authenticated APIs, however. This reduces the risk somewhat. This misconfiguration could be used by an attacker to access data that is available in an unauthenticated manner, but which uses some other form of security, such as IP address white-listing.",
+      "references": [
+        "https://vulncat.fortify.com/en/detail?category=HTML5&subcategory=Overly%20Permissive%20CORS%20Policy"
+      ],
+      "evidence": "{\"pluginid\": \"10098\", \"alertRef\": \"10098\", \"alert\": \"Cross-Domain Misconfiguration\", \"name\": \"Cross-Domain Misconfiguration\", \"riskcode\": \"2\", \"confidence\": \"2\", \"riskdesc\": \"Medium (Medium)\", \"desc\": \"<p>Web browser data loading may be possible, due to a Cross Origin Resource Sharing (CORS) misconfiguration on the web server.</p>\", \"instances\": [{\"id\": \"6\", \"uri\": \"http://127.0.0.1:3000/assets/public/favicon_js.ico\", \"nodeName\": \"http://127.0.0.1:3000/assets/public/favicon_js.ico\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"Access-Control-Allow-Origin: *\", \"otherinfo\": \"The CORS misconfiguration on the web server permits cross-domain read requests from arbitrary third party domains, using unauthenticated APIs on this domain. Web browser implementations do not permit arbitrary third parties to read the response from authenticated APIs, however. This reduces the risk somewhat. This misconfiguration could be used by an attacker to access data that is available in an unauthenticated manner, but which uses some other form of security, such as IP address white-listing.\"}, {\"id\": \"1\", \"uri\": \"http://127.0.0.1:3000/chunk-DBPdFzgj.js\", \"nodeName\": \"http://127.0.0.1:3000/chunk-DBPdFzgj.js\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"Access-Control-Allow-Origin: *\", \"otherinfo\": \"The CORS misconfiguration on the web server permits cross-domain read requests from arbitrary third party domains, using unauthenticated APIs on this domain. Web browser implementations do not permit arbitrary third parties to read the response from authenticated APIs, however. This reduces the risk somewhat. This misconfiguration could be used by an attacker to access data that is available in an unauthenticated manner, but which uses some other form of security, such as IP address white-listing.\"}, {\"id\": \"3\", \"uri\": \"http://127.0.0.1:3000/robots.txt\", \"nodeName\": \"http://127.0.0.1:3000/robots.txt\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"Access-Control- [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T05:55:40.097665+00:00",
+      "rule_based_diagnosis": "This medium-severity issue on port 3000 was identified by zap and represents a real but more limited risk.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "69a6a2b2-21a5-4004-8ec7-5e705e3726e5",
+      "title": "Application Error Disclosure",
+      "scanner": "zap",
+      "severity": "low",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000",
+      "port": 3000,
+      "method": "POST",
+      "template_id": "90022",
+      "scanner_ref": "plugin 90022",
+      "description": "This page contains an error/warning message that may disclose sensitive information like the location of the file that produced the unhandled exception. This information can be used to launch further attacks against the web application. The alert could be a false positive if the error message is found inside a documentation page.\n\nSolution:\nReview the source code of this page. Implement custom error pages. Consider implementing a mechanism to provide a unique error reference/identifier to the client (browser) while logging the details on the server side and not exposing them to the user.",
+      "references": [],
+      "evidence": "{\"pluginid\": \"90022\", \"alertRef\": \"90022\", \"alert\": \"Application Error Disclosure\", \"name\": \"Application Error Disclosure\", \"riskcode\": \"1\", \"confidence\": \"2\", \"riskdesc\": \"Low (Medium)\", \"desc\": \"<p>This page contains an error/warning message that may disclose sensitive information like the location of the file that produced the unhandled exception. This information can be used to launch further attacks against the web application. The alert could be a false positive if the error message is found inside a documentation page.</p>\", \"instances\": [{\"id\": \"9\", \"uri\": \"http://127.0.0.1:3000/b2b/v2/orders\", \"nodeName\": \"http://127.0.0.1:3000/b2b/v2/orders ()({\\\"cid\\\":\\\"JS0815DE\\\",\\\"orderLines\\\":[{\\\"productId\\\":8,\\\"quantity\\\":3,\\\"customerReference\\\":\\\"PO0000001\\\"}],\\\"orderLinesData\\\":\\\"[{\\\"productId\\\": 12,\\\"quantity\\\": 10000,\\\"customerReference\\\": [\\\"PO0000001.2\\\", \\\"SM20180105|042\\\"],\\\"couponCode\\\": \\\"pes[Bh.u*t\\\"},{\\\"productId\\\": 13,\\\"quantity\\\": 2000,\\\"customerReference\\\": \\\"PO0000003.4\\\"}]\\\"})\", \"method\": \"POST\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"HTTP/1.1 500 Internal Server Error\", \"otherinfo\": \"\"}], \"count\": \"1\", \"systemic\": false, \"solution\": \"<p>Review the source code of this page. Implement custom error pages. Consider implementing a mechanism to provide a unique error reference/identifier to the client (browser) while logging the details on the server side and not exposing them to the user.</p>\", \"otherinfo\": \"\", \"reference\": \"\", \"cweid\": \"550\", \"wascid\": \"13\", \"sourceid\": \"6\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T05:55:40.099022+00:00",
+      "rule_based_diagnosis": "This lower-severity observation on port 3000 from zap is worth tracking even though exploitability is limited on its own.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "e5909f90-8e29-4b7d-9a76-933c6ab3ce09",
+      "title": "Information Disclosure - Suspicious Comments",
+      "scanner": "zap",
+      "severity": "info",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000",
+      "port": 3000,
+      "method": "GET",
+      "template_id": "10027",
+      "scanner_ref": "plugin 10027",
+      "description": "The response appears to contain suspicious comments which may help an attacker.\n\nSolution:\nRemove all comments that return information that may help an attacker and fix any underlying problems they refer to.\n\nThe following pattern was used: \\bSELECT\\b and was detected in likely comment: \"//`).test(e)){let[,t]=e.split(/\\/\\/[^\\/]+/);return t}return e}function yv(e){return Oe(e)[le.LocaleId]}function vv(e,n,t){let r=\", see evidence field for the suspicious comment/snippet.",
+      "references": [],
+      "evidence": "{\"pluginid\": \"10027\", \"alertRef\": \"10027\", \"alert\": \"Information Disclosure - Suspicious Comments\", \"name\": \"Information Disclosure - Suspicious Comments\", \"riskcode\": \"0\", \"confidence\": \"1\", \"riskdesc\": \"Informational (Low)\", \"desc\": \"<p>The response appears to contain suspicious comments which may help an attacker.</p>\", \"instances\": [{\"id\": \"36\", \"uri\": \"http://127.0.0.1:3000/chunk-ChpS9ZCw.js\", \"nodeName\": \"http://127.0.0.1:3000/chunk-ChpS9ZCw.js\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"select\", \"otherinfo\": \"The following pattern was used: \\\\bSELECT\\\\b and was detected in likely comment: \\\"//`).test(e)){let[,t]=e.split(/\\\\/\\\\/[^\\\\/]+/);return t}return e}function yv(e){return Oe(e)[le.LocaleId]}function vv(e,n,t){let r=\\\", see evidence field for the suspicious comment/snippet.\"}, {\"id\": \"35\", \"uri\": \"http://127.0.0.1:3000/chunk-DUxhVIAN.js\", \"nodeName\": \"http://127.0.0.1:3000/chunk-DUxhVIAN.js\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"SELECT\", \"otherinfo\": \"The following pattern was used: \\\\bSELECT\\\\b and was detected in likely comment: \\\"//`)}catch(r){return!0}}function on(t){return t.segments.map(r=>Wi(r)).join(`/`)}function mt(t,r){if(!t.hasChildren())return on(\\\", see evidence field for the suspicious comment/snippet.\"}, {\"id\": \"37\", \"uri\": \"http://127.0.0.1:3000/main.js\", \"nodeName\": \"http://127.0.0.1:3000/main.js\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"query\", \"otherinfo\": \"The following pattern was used: \\\\bQUERY\\\\b and was detected in likely comment: \\\"//`+this._hostname()+this._port()+this.opts.path+this._query(t)}_hostname(){let a=this.opts.hostname;return a.indexOf(`:`)===-1?\\\", see evidence field for the suspicious comment/snippet.\"}], \"count\": \"3\", \"systemic\": false, \"solution\": \"<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>\", \"otherinfo\": \"<p>The following pattern was used: \\\\bSELECT\\\\b and was detected in likely comme [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T05:55:40.099643+00:00",
+      "rule_based_diagnosis": "zap reported this as informational context about port 3000 rather than a direct vulnerability.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "32f91c19-2824-4bd2-8e87-dd3e0fe065d3",
+      "title": "Modern Web Application",
+      "scanner": "zap",
+      "severity": "info",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000",
+      "port": 3000,
+      "method": "GET",
+      "template_id": "10109",
+      "scanner_ref": "plugin 10109",
+      "description": "The application appears to be a modern web application. If you need to explore it automatically then the Ajax Spider may well be more effective than the standard one.\n\nSolution:\nThis is an informational alert and so no changes are required.\n\nNo links have been found while there are scripts, which is an indication that this is a modern web application.",
+      "references": [],
+      "evidence": "{\"pluginid\": \"10109\", \"alertRef\": \"10109\", \"alert\": \"Modern Web Application\", \"name\": \"Modern Web Application\", \"riskcode\": \"0\", \"confidence\": \"2\", \"riskdesc\": \"Informational (Medium)\", \"desc\": \"<p>The application appears to be a modern web application. If you need to explore it automatically then the Ajax Spider may well be more effective than the standard one.</p>\", \"instances\": [{\"id\": \"30\", \"uri\": \"http://127.0.0.1:3000\", \"nodeName\": \"http://127.0.0.1:3000\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"<script>\\r\\n    window.addEventListener(\\\"load\\\", function(){\\r\\n      window.cookieconsent.initialise({\\r\\n        \\\"palette\\\": {\\r\\n          \\\"popup\\\": { \\\"background\\\": \\\"var(--theme-primary)\\\", \\\"text\\\": \\\"var(--theme-text)\\\" },\\r\\n          \\\"button\\\": { \\\"background\\\": \\\"var(--theme-accent)\\\", \\\"text\\\": \\\"var(--theme-text)\\\" }\\r\\n        },\\r\\n        \\\"theme\\\": \\\"classic\\\",\\r\\n        \\\"position\\\": \\\"bottom-right\\\",\\r\\n        \\\"content\\\": { \\\"message\\\": \\\"This website uses fruit cookies to ensure you get the juiciest tracking experience.\\\", \\\"dismiss\\\": \\\"Me want it!\\\", \\\"link\\\": \\\"But me wait!\\\", \\\"href\\\": \\\"https://www.youtube.com/watch?v=9PnbKL3wuH4\\\" }\\r\\n      })});\\r\\n  </script>\", \"otherinfo\": \"No links have been found while there are scripts, which is an indication that this is a modern web application.\"}, {\"id\": \"33\", \"uri\": \"http://127.0.0.1:3000/\", \"nodeName\": \"http://127.0.0.1:3000/\", \"method\": \"GET\", \"param\": \"\", \"attack\": \"\", \"evidence\": \"<script>\\r\\n    window.addEventListener(\\\"load\\\", function(){\\r\\n      window.cookieconsent.initialise({\\r\\n        \\\"palette\\\": {\\r\\n          \\\"popup\\\": { \\\"background\\\": \\\"var(--theme-primary)\\\", \\\"text\\\": \\\"var(--theme-text)\\\" },\\r\\n          \\\"button\\\": { \\\"background\\\": \\\"var(--theme-accent)\\\", \\\"text\\\": \\\"var(--theme-text)\\\" }\\r\\n        },\\r\\n        \\\"theme\\\": \\\"classic\\\",\\r\\n        \\\"position\\\": \\\"bottom-right\\\",\\r\\n        \\\"content\\\": { \\\"message\\\": \\\"This website uses fruit cookies [truncated]",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T05:55:40.100278+00:00",
+      "rule_based_diagnosis": "zap reported this as informational context about port 3000 rather than a direct vulnerability.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "6897f774-cff2-4efd-b177-9776d2649f77",
+      "title": "User Agent Fuzzer",
+      "scanner": "zap",
+      "severity": "info",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "http://127.0.0.1:3000",
+      "port": 3000,
+      "method": "GET",
+      "template_id": "10104",
+      "scanner_ref": "plugin 10104",
+      "description": "Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.",
+      "references": [
+        "https://owasp.org/wstg"
+      ],
+      "evidence": "{\"pluginid\": \"10104\", \"alertRef\": \"10104\", \"alert\": \"User Agent Fuzzer\", \"name\": \"User Agent Fuzzer\", \"riskcode\": \"0\", \"confidence\": \"2\", \"riskdesc\": \"Informational (Medium)\", \"desc\": \"<p>Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.</p>\", \"instances\": [{\"id\": \"69\", \"uri\": \"http://127.0.0.1:3000/assets\", \"nodeName\": \"http://127.0.0.1:3000/assets\", \"method\": \"GET\", \"param\": \"Header User-Agent\", \"attack\": \"Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)\", \"evidence\": \"\", \"otherinfo\": \"\"}, {\"id\": \"67\", \"uri\": \"http://127.0.0.1:3000/assets\", \"nodeName\": \"http://127.0.0.1:3000/assets\", \"method\": \"GET\", \"param\": \"Header User-Agent\", \"attack\": \"Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)\", \"evidence\": \"\", \"otherinfo\": \"\"}, {\"id\": \"68\", \"uri\": \"http://127.0.0.1:3000/assets/public\", \"nodeName\": \"http://127.0.0.1:3000/assets/public\", \"method\": \"GET\", \"param\": \"Header User-Agent\", \"attack\": \"Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)\", \"evidence\": \"\", \"otherinfo\": \"\"}], \"count\": \"3\", \"systemic\": true, \"solution\": \"\", \"otherinfo\": \"\", \"reference\": \"<p>https://owasp.org/wstg</p>\", \"cweid\": \"0\", \"wascid\": \"0\", \"sourceid\": \"89\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T05:55:40.100878+00:00",
+      "rule_based_diagnosis": "zap reported this as informational context about port 3000 rather than a direct vulnerability.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    }
+  ],
+  "remediation_summary": {},
+  "verification_summary": {
+    "UNVERIFIED": 10
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-15T05:53:18.261135+00:00",
+      "kind": "scan",
+      "action": "started",
+      "actor": "accuracy-test",
+      "message": "Scan of http://127.0.0.1:3000/ started with nuclei, nmap, zap; permission confirmed by accuracy-test (authorization LAB-JUICESHOP-ACCURACY)"
+    },
+    {
+      "ts": "2026-12-15T05:55:26.649228+00:00",
+      "kind": "scan",
+      "action": "job_completed",
+      "actor": "accuracy-test",
+      "message": "nmap scan of 127.0.0.1 completed: 0 findings"
+    },
+    {
+      "ts": "2026-12-15T05:55:40.105346+00:00",
+      "kind": "scan",
+      "action": "job_completed",
+      "actor": "accuracy-test",
+      "message": "zap scan of http://127.0.0.1:3000/ completed: 6 findings"
+    },
+    {
+      "ts": "2026-12-15T11:58:38.600346+00:00",
+      "kind": "scan",
+      "action": "job_completed",
+      "actor": "accuracy-test",
+      "message": "nuclei scan of http://127.0.0.1:3000/ completed: 4 findings"
+    },
+    {
+      "ts": "2026-12-15T11:58:38.645167+00:00",
+      "kind": "scan",
+      "action": "completed",
+      "actor": null,
+      "message": "Scan of http://127.0.0.1:3000/ completed: 10 findings, score 33"
+    }
+  ],
+  "kev_summary": {
+    "source": "CISA KEV catalog",
+    "catalog": {
+      "available": false,
+      "count": 0,
+      "catalog_version": null,
+      "date_released": null,
+      "age_days": null,
+      "stale": true,
+      "path": "C:\\Users\\mugil\\AppData\\Local\\Temp\\claude\\s\\684285364143\\scratchpad\\accuracy\\home\\tools\\intel\\kev_catalog.json"
+    },
+    "findings_matched": 0
+  },
+  "epss_summary": {
+    "source": "FIRST EPSS",
+    "scores": {
+      "available": false,
+      "count": 0,
+      "model_version": null,
+      "score_date": null,
+      "age_days": null,
+      "stale": true,
+      "path": "C:\\Users\\mugil\\AppData\\Local\\Temp\\claude\\s\\684285364143\\scratchpad\\accuracy\\home\\tools\\intel\\epss_scores.sqlite3"
+    },
+    "findings_high": 0,
+    "high_threshold": 0.5
+  },
+  "executive_summary": {
+    "source": "Composed from the scan data by VISTA (not AI-generated)",
+    "text": "The scan of http://127.0.0.1:3000/ recorded 10 findings, none of them critical or high severity. Its core score is 33 out of 100 (100 means nothing was found)."
+  }
+}

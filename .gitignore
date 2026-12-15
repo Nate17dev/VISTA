@@ -26,3 +26,6 @@ _archive/
 
 # graphify: the cache is rebuilt locally; graph.json and the report are committed
 graphify-out/cache/
+
+# Downloaded research papers: copyrighted, kept locally only (see docs/papers/README.md)
+docs/papers/*.pdf

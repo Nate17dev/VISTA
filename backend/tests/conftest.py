@@ -217,6 +217,9 @@ class FakeScanners:
         from app.scanning import process
 
         self.calls.append(list(args))
+        if "-list" in args:  # Nuclei's target list is deleted after the run; keep what it held
+            with open(args[args.index("-list") + 1], encoding="utf-8") as fh:
+                self.nuclei_list = fh.read().split()
         name = ("zap" if "-autorun" in args else "nikto" if any(a.endswith("nikto.pl") for a in args)
                 else "nmap" if args[0].endswith("nmap.exe") else "nuclei")
         spec = self.outputs[name]
@@ -238,6 +241,10 @@ class FakeScanners:
             # Like ZAP: read the plan, write the report where its report job says.
             with open(args[args.index("-autorun") + 1], encoding="utf-8") as fh:
                 self.zap_plan = json.load(fh)
+            export = next((j["parameters"] for j in self.zap_plan["jobs"] if j["type"] == "export"), None)
+            if export and spec.get("urls"):
+                with open(export["fileName"], "w", encoding="utf-8") as fh:
+                    fh.write(spec["urls"])
             report = next(j["parameters"] for j in self.zap_plan["jobs"] if j["type"] == "report")
             if spec.get("structured") is not None:
                 path = os.path.join(report["reportDir"], report["reportFile"] + ".json")
@@ -262,9 +269,13 @@ class FakeScanners:
 def fake_scanners(monkeypatch, tmp_path):
     """Every scanner faked (registry and processes) and 127.0.0.1 allowed as
     a lab target, so scans run end to end without starting a process."""
-    from app.scanning import process, registry, settings as scan_settings
+    from app.scanning import discovery, process, registry, settings as scan_settings
 
     fake = FakeScanners(tmp_path)
+    # Discovery reads robots.txt and the like from the target; tests never
+    # touch the network, so by default the target publishes nothing.
+    fake.published = {}
+    monkeypatch.setattr(discovery, "_get", lambda url: fake.published.get(url))
     monkeypatch.setattr(registry, "status", fake.status)
     monkeypatch.setattr(registry, "get", lambda name, refresh=False: fake.info(name))
     monkeypatch.setattr(process, "run", fake.run)

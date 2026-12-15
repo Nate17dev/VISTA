@@ -20,7 +20,7 @@ from .. import audit
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, zap
+from . import discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -32,6 +32,12 @@ SCANNERS = ("nuclei", "nikto", "nmap", "zap")
 DEFAULT_SCANNERS = ("nuclei", "nikto", "nmap")
 SEVERITY_WEIGHT = {"critical": 40, "high": 25, "medium": 10, "low": 4, "info": 1, "unclassified": 1}
 MAX_STRUCTURED_BYTES = 50 * 1024 * 1024
+MAX_SHARED_URLS = 5000   # URLs ZAP hands to Nuclei in the same session
+# Nuclei's second pass: the paths discovery and ZAP found, tested only with
+# the path-oriented templates. The full template set on every path would be
+# hundreds of thousands of requests.
+PATH_PASS_CATEGORIES = ("exposure", "misconfiguration")
+PATH_PASS_MAX_URLS = 15
 
 _slots = threading.Condition()
 _active = [0]
@@ -138,8 +144,11 @@ def create_session(prepared: dict, requested: str | None, actor: str | None) -> 
 
 
 def start(app, scan: Scan) -> None:
+    has_zap = any(j.scanner == "zap" for j in scan.jobs)
     for job in scan.jobs:
-        threading.Thread(target=_worker, args=(app, job.id), name=f"scan-job-{job.id[:8]}", daemon=True).start()
+        after_zap = has_zap and job.scanner == "nuclei"
+        threading.Thread(target=_worker, args=(app, job.id, after_zap), name=f"scan-job-{job.id[:8]}",
+                         daemon=True).start()
 
 
 # ── execution ────────────────────────────────────────────────────────
@@ -161,7 +170,29 @@ def _release() -> None:
         _slots.notify_all()
 
 
-def _worker(app, job_id: str) -> None:
+def _scan_dir(scan_id: str) -> str:
+    """Files shared between the jobs of one session (ZAP's URLs for Nuclei)."""
+    return os.path.join(str(app_config.VISTA_HOME / "temp"), f"scan-{scan_id}")
+
+
+def _wait_for_zap(app, job_id: str) -> None:
+    """A Nuclei job in a session that also runs ZAP starts once ZAP has ended,
+    so it can test the URLs ZAP found. It holds no slot while it waits, so it
+    can never block ZAP from starting."""
+    while not process.is_cancelled(job_id):
+        with app.app_context():
+            job = db.session.get(ScanJob, job_id)
+            if not job or job.scanner != "nuclei":
+                return
+            zap_jobs = [j for j in job.scan.jobs if j.scanner == "zap"]
+            if not zap_jobs or all(j.status not in JOB_ACTIVE for j in zap_jobs):
+                return
+        time.sleep(2)
+
+
+def _worker(app, job_id: str, after_zap: bool = False) -> None:
+    if after_zap:
+        _wait_for_zap(app, job_id)
     got_slot = _acquire(job_id)
     try:
         if got_slot:
@@ -292,10 +323,33 @@ class ProgressRecorder:
                 log.warning("could not store progress for job %s", self.job_id)
 
 
-def _temp_path(job_id: str, ext: str) -> str:
+def _temp_path(job_id: str, ext: str, prefix: str = "nikto") -> str:
     folder = app_config.VISTA_HOME / "temp"
     folder.mkdir(parents=True, exist_ok=True)
-    return str(folder / f"nikto-{job_id}.{ext}")
+    return str(folder / f"{prefix}-{job_id}.{ext}")
+
+
+def _read_shared_urls(scan_id: str) -> list[str]:
+    path = os.path.join(_scan_dir(scan_id), "zap-urls.txt")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return [line.strip() for line in fh.read(8 * 1024 * 1024).splitlines()[:MAX_SHARED_URLS] if line.strip()]
+    except OSError:
+        return []
+
+
+def _share_zap_urls(scan_id: str, target: str, export_file: str) -> int:
+    """Keeps the same-origin URLs from ZAP's export for the session's Nuclei job."""
+    origin = discovery.origin_of(target)
+    if not origin or not os.path.exists(export_file) or os.path.getsize(export_file) > MAX_STRUCTURED_BYTES:
+        return 0
+    with open(export_file, encoding="utf-8", errors="replace") as fh:
+        urls = list(dict.fromkeys(u for u in (discovery.same_origin(line.strip(), origin) for line in fh) if u))
+    urls = urls[:MAX_SHARED_URLS]
+    os.makedirs(_scan_dir(scan_id), exist_ok=True)
+    with open(os.path.join(_scan_dir(scan_id), "zap-urls.txt"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(urls) + ("\n" if urls else ""))
+    return len(urls)
 
 
 def _execute(app, job_id: str) -> None:
@@ -326,15 +380,39 @@ def _execute(app, job_id: str) -> None:
 
         if job.scanner == "nuclei":
             opts = nuclei.NucleiOptions(**config)
+            target_list, discovered = None, None
+            if discovery.origin_of(job.target):
+                found = discovery.discover(job.target)
+                shared = _read_shared_urls(scan.id)
+                bases = discovery.nuclei_bases(job.target, found.seeds + shared)
+                discovered = {**found.summary(), "zap_urls": len(shared), "nuclei_targets": len(bases)}
+                extra = bases[1:PATH_PASS_MAX_URLS + 1]
+                path_cats = [c for c in PATH_PASS_CATEGORIES if not opts.categories or c in opts.categories]
+                discovered["nuclei_targets"] = 1 + (len(extra) if path_cats else 0)
+                if extra and path_cats:
+                    target_list = _temp_path(job.id, "txt", prefix="nuclei-targets")
+                    with open(target_list, "w", encoding="utf-8") as fh:
+                        fh.write("\n".join(extra) + "\n")
+            templates_dir = (info.get("templates") or {}).get("directory")
+            path_args = None
             try:
-                args = nuclei.build_command(info["path"], job.target, opts, (info.get("templates") or {}).get("directory"))
+                # Pass 1: the target with everything selected, as always.
+                args = nuclei.build_command(info["path"], job.target, opts, templates_dir)
+                # Pass 2: the discovered paths, path-oriented templates only.
+                if target_list:
+                    path_opts = nuclei.NucleiOptions(**{**opts.to_dict(), "categories": path_cats})
+                    path_args = nuclei.build_command(info["path"], job.target, path_opts, templates_dir,
+                                                     target_list=target_list)
             except nuclei.OptionError as exc:
+                if target_list:
+                    os.remove(target_list)
                 return _finish(job, "failed", str(exc))
             timeout = opts.timeout_seconds
             stats = nuclei.ParseStats()
             on_line = lambda line: sink.add(nuclei.parse_line(line, stats))  # noqa: E731
             job.parser = "jsonl"
         elif job.scanner == "nikto":
+            discovered = None
             opts = nikto.NiktoOptions(**{k: v for k, v in config.items() if k in nikto.NiktoOptions.__dataclass_fields__})
             output_file = _temp_path(job.id, opts.format)
             args = nikto.build_command((info.get("perl") or {}).get("path"), info["path"], job.target, config["port"],
@@ -351,7 +429,17 @@ def _execute(app, job_id: str) -> None:
             java = (info.get("java") or {}).get("path")
             zap_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"zap-{job.id}")
             os.makedirs(zap_dir, exist_ok=True)
-            plan = zap.build_plan(job.target, opts, zap_dir.replace("\\", "/"), "report")
+            found = discovery.discover(job.target)
+            discovered = found.summary()
+            openapi_file = None
+            if found.openapi_doc is not None:
+                openapi_file = os.path.join(zap_dir, "openapi.json").replace("\\", "/")
+                with open(openapi_file, "w", encoding="utf-8") as fh:
+                    json.dump(found.openapi_doc, fh)
+            share = any(j.scanner == "nuclei" for j in scan.jobs)
+            urls_file = os.path.join(zap_dir, "urls.txt").replace("\\", "/") if share else None
+            plan = zap.build_plan(job.target, opts, zap_dir.replace("\\", "/"), "report", seeds=found.seeds,
+                                  openapi_file=openapi_file, urls_file=urls_file)
             plan_path = os.path.join(zap_dir, "plan.yaml")
             with open(plan_path, "w", encoding="utf-8") as fh:
                 json.dump(plan, fh)   # JSON is valid YAML
@@ -368,6 +456,7 @@ def _execute(app, job_id: str) -> None:
             stats = None
             job.parser = "json"
         else:
+            discovered = None
             args = nmap.build_command(info["path"], job.target)
             timeout = config.get("timeout_seconds", 1800)
             on_line, stats = None, None
@@ -390,15 +479,36 @@ def _execute(app, job_id: str) -> None:
             stderr_lines.append(line)
 
     try:
+        began = time.monotonic()
         result = process.run(args, key=job_id, timeout=timeout, on_line=on_line,
                              on_stderr=on_stderr if scanner == "nuclei" else None,
                              capture=scanner != "nuclei",
                              cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap") else None)
+        if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:
+            remaining = timeout - (time.monotonic() - began)
+            if remaining < 30:
+                result.timed_out = True   # no time left for the discovered paths
+            else:
+                second = process.run(path_args, key=job_id, timeout=remaining, on_line=on_line,
+                                     on_stderr=on_stderr, capture=False)
+                result.exit_code = second.exit_code
+                result.timed_out, result.cancelled = second.timed_out, second.cancelled
+                result.stdout_bytes += second.stdout_bytes
+                result.stdout_truncated = result.stdout_truncated or second.stdout_truncated
+                result.errors += second.errors
+                result.stderr_tail = (result.stderr_tail + second.stderr_tail)[-process.STDERR_TAIL_CHARS:]
+                result.ended_at = second.ended_at
     except process.ToolFailed as exc:
         if scanner == "zap":
             shutil.rmtree(zap_dir, ignore_errors=True)
         with app.app_context():
             return _finish(db.session.get(ScanJob, job_id), "failed", str(exc))
+    finally:
+        if scanner == "nuclei" and target_list:
+            try:
+                os.remove(target_list)
+            except OSError:
+                pass
     sink.flush()
 
     with app.app_context():
@@ -411,6 +521,8 @@ def _execute(app, job_id: str) -> None:
         notes = {}
         if stats is not None:
             notes.update(stats.to_dict())
+        if discovered:
+            notes["discovery"] = discovered
 
         if job.scanner == "nikto":
             structured = None
@@ -444,6 +556,12 @@ def _execute(app, job_id: str) -> None:
             except ValueError as exc:
                 notes["report_error"] = f"ZAP report could not be read: {exc}"[:300]
             finally:
+                if urls_file:
+                    try:
+                        notes["discovery"] = {**(notes.get("discovery") or {}),
+                                              "zap_urls_shared": _share_zap_urls(job.scan_id, job.target, urls_file)}
+                    except OSError:
+                        log.warning("could not share ZAP's URLs for scan %s", job.scan_id)
                 shutil.rmtree(zap_dir, ignore_errors=True)
             sink.flush()
             if zap_progress.failed:
@@ -522,6 +640,7 @@ def _finalize(scan_id: str) -> None:
     failed = [f"{j.scanner}: {j.error or j.status}" for j in scan.jobs if j.status != "completed"]
     scan.error = "; ".join(failed)[:500] or None
     scan.finished_at = utcnow()
+    shutil.rmtree(_scan_dir(scan_id), ignore_errors=True)
     if completed:
         ids = {j.id for j in completed}
         counted = [f for f in scan.findings if f.job_id in ids]

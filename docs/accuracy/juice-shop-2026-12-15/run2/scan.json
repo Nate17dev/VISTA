@@ -1,0 +1,157 @@
+{
+  "asset_id": "aa7d3312-18ee-4c5a-adc2-87a7fdcd7318",
+  "confirmed_by": "accuracy-test",
+  "core_score": 33.0,
+  "duration_seconds": 21920.4,
+  "environment": "lab",
+  "error": null,
+  "finding_count": 10,
+  "finished_at": "2026-12-15T11:58:38.633892+00:00",
+  "id": "85a3a06b-4b7b-420d-938b-1e0afaad5523",
+  "jobs": [
+    {
+      "config": {
+        "categories": [],
+        "concurrency": 10,
+        "exclude_ids": [],
+        "interactsh": false,
+        "rate_limit": 50,
+        "request_timeout": 10,
+        "severities": [
+          "critical",
+          "high",
+          "medium",
+          "low"
+        ],
+        "tags": [],
+        "timeout_seconds": 1800
+      },
+      "created_at": "2026-12-15T05:53:18.262547+00:00",
+      "duration_seconds": 21778.0,
+      "error": null,
+      "exit_code": 0,
+      "findings_count": 4,
+      "finished_at": "2026-12-15T11:58:38.598426+00:00",
+      "id": "3f9611e2-c51d-4fcc-b508-7c107d6a8415",
+      "output_bytes": 38277,
+      "output_truncated": false,
+      "parse_notes": {
+        "discovery": {
+          "notes": [
+            "robots.txt: 1 paths, 0 sitemaps",
+            "/sitemap.xml: 0 URLs",
+            "OpenAPI document at /api-docs/swagger-ui-init.js: 1 paths"
+          ],
+          "nuclei_targets": 16,
+          "openapi": "http://127.0.0.1:3000/api-docs/swagger-ui-init.js",
+          "seeds": 2,
+          "zap_urls": 42
+        },
+        "errors": [],
+        "records": 4,
+        "skipped": 0
+      },
+      "parser": "jsonl",
+      "progress": {
+        "errors": 756,
+        "hosts": 15,
+        "matched": 3,
+        "percent": 100,
+        "requests": 57540,
+        "templates": 1169,
+        "total": 57525
+      },
+      "requested_by": "accuracy-test",
+      "scan_id": "85a3a06b-4b7b-420d-938b-1e0afaad5523",
+      "scanner": "nuclei",
+      "scanner_version": "3.11.1",
+      "started_at": "2026-12-15T05:55:40.551028+00:00",
+      "status": "completed",
+      "stderr_tail": "\"57525\"}\n{\"duration\":\"5:54:10\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"83\",\"requests\":\"48250\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:15\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"84\",\"requests\":\"48500\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:20\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"84\",\"requests\":\"48748\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:25\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"85\",\"requests\":\"48957\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:30\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"85\",\"requests\":\"49204\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:35\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"86\",\"requests\":\"49494\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:40\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"86\",\"requests\":\"49750\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:45\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"86\",\"requests\":\"50000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:50\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"87\",\"requests\":\"50201\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:54:55\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"87\",\"requests\":\"50500\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:00\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"88\",\"requests\":\"50706\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:05\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"88\",\"requests\":\"51000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:10\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"89\",\"requests\":\"51250\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:15\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"89\",\"requests\":\"51481\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:20\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"89\",\"requests\":\"51750\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:25\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"90\",\"requests\":\"52000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:30\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"90\",\"requests\":\"52250\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:35\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"91\",\"requests\":\"52500\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:40\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"91\",\"requests\":\"52737\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:45\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"92\",\"requests\":\"53000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:50\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"92\",\"requests\":\"53205\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:55:55\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"93\",\"requests\":\"53500\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:00\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"93\",\"requests\":\"53750\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:05\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"93\",\"requests\":\"54000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:10\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"94\",\"requests\":\"54250\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:15\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"94\",\"requests\":\"54500\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:20\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"95\",\"requests\":\"54750\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:25\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"95\",\"requests\":\"55000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:30\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"96\",\"requests\":\"55245\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:35\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"96\",\"requests\":\"55500\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:40\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"96\",\"requests\":\"55707\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:45\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"97\",\"requests\":\"56000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:50\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"97\",\"requests\":\"56250\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:56:55\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"98\",\"requests\":\"56454\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:57:00\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"98\",\"requests\":\"56750\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:57:05\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"99\",\"requests\":\"57000\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:57:10\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"99\",\"requests\":\"57205\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:57:15\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"99\",\"requests\":\"57488\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:57:20\",\"errors\":\"754\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"100\",\"requests\":\"57537\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"5:57:23\",\"errors\":\"756\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"100\",\"requests\":\"57540\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n[INF] Scan completed in 5h57m. 3 matches found.\n[INF] HTTP connections: 51192 total, 41992 new, 9200 reused (18.0%)\n{\"duration\":\"5:57:23\",\"errors\":\"756\",\"hosts\":\"15\",\"matched\":\"3\",\"percent\":\"100\",\"requests\":\"57540\",\"rps\":\"2\",\"startedAt\":\"2026-12-15T11:31:15.6395561+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n",
+      "target": "http://127.0.0.1:3000/",
+      "warning": "756 of 57540 requests failed (1%). Checks whose requests failed could not report findings, so the results may be incomplete."
+    },
+    {
+      "config": {
+        "timeout_seconds": 1800
+      },
+      "created_at": "2026-12-15T05:53:18.262553+00:00",
+      "duration_seconds": 128.3,
+      "error": null,
+      "exit_code": 0,
+      "findings_count": 0,
+      "finished_at": "2026-12-15T05:55:26.623301+00:00",
+      "id": "369003ab-b36b-4c1e-b2c4-7c175339fb82",
+      "output_bytes": 7319,
+      "output_truncated": false,
+      "parse_notes": null,
+      "parser": "text",
+      "progress": null,
+      "requested_by": "accuracy-test",
+      "scan_id": "85a3a06b-4b7b-420d-938b-1e0afaad5523",
+      "scanner": "nmap",
+      "scanner_version": "7.80",
+      "started_at": "2026-12-15T05:53:18.291492+00:00",
+      "status": "completed",
+      "stderr_tail": null,
+      "target": "127.0.0.1",
+      "warning": null
+    },
+    {
+      "config": {
+        "active_minutes": 20,
+        "mode": "active",
+        "spider_minutes": 5,
+        "timeout_seconds": 1800
+      },
+      "created_at": "2026-12-15T05:53:18.262558+00:00",
+      "duration_seconds": 141.5,
+      "error": null,
+      "exit_code": 0,
+      "findings_count": 6,
+      "finished_at": "2026-12-15T05:55:39.781407+00:00",
+      "id": "f411d8e3-9abc-445b-9dc9-de5b18c92b30",
+      "output_bytes": 3322,
+      "output_truncated": false,
+      "parse_notes": {
+        "discovery": {
+          "notes": [
+            "robots.txt: 1 paths, 0 sitemaps",
+            "/sitemap.xml: 0 URLs",
+            "OpenAPI document at /api-docs/swagger-ui-init.js: 1 paths"
+          ],
+          "openapi": "http://127.0.0.1:3000/api-docs/swagger-ui-init.js",
+          "seeds": 2,
+          "zap_urls_shared": 42
+        }
+      },
+      "parser": "json",
+      "progress": {
+        "jobs_done": 7,
+        "jobs_total": 7,
+        "percent": 100,
+        "phase": "report"
+      },
+      "requested_by": "accuracy-test",
+      "scan_id": "85a3a06b-4b7b-420d-938b-1e0afaad5523",
+      "scanner": "zap",
+      "scanner_version": "2.17.0",
+      "started_at": "2026-12-15T05:53:18.293861+00:00",
+      "status": "completed",
+      "stderr_tail": null,
+      "target": "http://127.0.0.1:3000/",
+      "warning": null
+    }
+  ],
+  "open_ports": 5,
+  "requested_target": "http://127.0.0.1:3000/",
+  "scanners": [
+    "nuclei",
+    "nmap",
+    "zap"
+  ],
+  "stage": null,
+  "started_at": "2026-12-15T05:53:18.258943+00:00",
+  "status": "completed",
+  "target": "127.0.0.1"
+}
