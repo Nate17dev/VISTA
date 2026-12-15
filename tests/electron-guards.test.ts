@@ -83,6 +83,8 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/ops/intel/clamav/update'],
     ['GET', '/api/ops/intel/kev'],
     ['POST', '/api/ops/intel/kev/update'],
+    ['GET', '/api/ops/intel/epss'],
+    ['POST', '/api/ops/intel/epss/update'],
     ['GET', '/api/ops/intel/history?limit=10&source=clamav'],
     ['GET', '/api/ops/intel/history?limit=10&source=cisa_kev'],
     ['POST', '/api/ops/repairs/directories'],
@@ -154,6 +156,10 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/ops/repairs/format-disk'], // fixed repair names only
     ['POST', '/api/ops/intel/nuclei/update'], // nuclei templates use the scanner route
     ['GET', '/api/ops/intel/history?source=web'],
+    ['GET', '/api/ops/intel/epss?cve=CVE-2021-44228'], // no query - CVE IDs never leave in a request
+    ['DELETE', '/api/ops/intel/epss'],
+    ['POST', '/api/ops/intel/epss/../../repairs/directories'],
+    ['GET', '/api/ops/intel/epss/update'],
     ['DELETE', '/api/ops/status'],
     ['DELETE', '/api/recon/ranges/3f2b8c1e-0000-4000-8000-000000000000'], // ranges are deauthorized, not deleted
     ['GET', '/api/recon/ranges?cidr=10.0.0.0/8'], // no query on this route

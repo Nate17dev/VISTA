@@ -270,6 +270,7 @@ export const DEMO_FINDINGS: Finding[] = FINDING_SEEDS.map((s, i) => {
     environment: env,
     has_ai_analysis: false,
     kev_matches: [],
+    epss: null,
     evidence: s.evidence,
   };
 });

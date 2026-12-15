@@ -8,6 +8,10 @@ ClamAV signatures
     The only source is ClamAV's official mirror (database.clamav.net);
     freshclam verifies each database's digital signature itself.
 
+FIRST EPSS scores
+    The daily Exploit Prediction Scoring System file, downloaded whole (no
+    per-CVE queries) and stored by ops.epss in its own SQLite file.
+
 Nuclei templates
     Delegated to the existing operator-initiated updater in
     scanning.registry; its state is reported here alongside.
@@ -26,12 +30,13 @@ from .. import audit
 from .. import config as app_config
 from ..models import db, IntelUpdate, utcnow
 from ..scanning import process
-from . import kev
+from . import epss, kev
 
 CLAMAV_MIRROR = "database.clamav.net"
 FRESHCLAM_TIMEOUT = 1800
 STALE_AFTER_DAYS = 3
 KEV_LABEL = "CISA KEV catalog"
+EPSS_LABEL = "FIRST EPSS scores"
 
 _lock = threading.Lock()
 _running: set[str] = set()
@@ -210,6 +215,38 @@ def start_kev_update(app, actor: str | None) -> str | None:
             _running.discard("cisa_kev")
 
     threading.Thread(target=worker, name="vaoc-kev-update", daemon=True).start()
+    return row_id
+
+
+def start_epss_update(app, actor: str | None) -> str | None:
+    """Starts an EPSS scores download in the background. Returns the update
+    id, or None if one is already running."""
+    with _lock:
+        if "first_epss" in _running:
+            return None
+        _running.add("first_epss")
+    try:
+        row_id = _record_start("first_epss", actor)
+    except Exception:
+        _running.discard("first_epss")
+        raise
+
+    def worker():
+        try:
+            with app.app_context():
+                try:
+                    info = epss.write(epss.fetch())
+                    when = (info["score_date"] or "")[:10] or "unknown date"
+                    _record_finish(row_id, "succeeded",
+                                   f"scores for {when}, {info['count']:,} CVEs (model {info['model_version'] or 'unknown'})",
+                                   info["score_date"], {"count": info["count"], "model_version": info["model_version"]},
+                                   actor, EPSS_LABEL)
+                except (epss.FetchError, ValueError) as exc:
+                    _record_finish(row_id, "failed", str(exc), actor=actor, label=EPSS_LABEL)
+        finally:
+            _running.discard("first_epss")
+
+    threading.Thread(target=worker, name="vaoc-epss-update", daemon=True).start()
     return row_id
 
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, CheckCircle2, ChevronDown, DownloadCloud, FolderCog, HardDrive, Play, ShieldAlert, ShieldCheck, TriangleAlert, Wrench, XCircle } from 'lucide-react';
+import { Activity, CheckCircle2, ChevronDown, Crosshair, DownloadCloud, FolderCog, HardDrive, Play, ShieldAlert, ShieldCheck, TriangleAlert, Wrench, XCircle } from 'lucide-react';
 import { HudFrame } from '@/components/HudFrame';
 import { StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
 import { useSession } from '@/app/session';
@@ -301,6 +301,58 @@ export function KevCard(): JSX.Element {
             )}
           </Detail>
           {k.date_released && <Detail label="Released">{formatDateTime(k.date_released)}</Detail>}
+        </dl>
+      )}
+    </Card>
+  );
+}
+
+export function EpssCard(): JSX.Element {
+  const status = useQuery(paths.epssStatus, api.epssStatus, { poll: 15_000 });
+  const { mode, operator } = useSession();
+  const toast = useToast();
+  const live = mode === 'live';
+  const e = status.data;
+
+  const update = async (): Promise<void> => {
+    try {
+      await api.updateEpss(operator ?? undefined);
+      toast.success('EPSS scores download started', 'The whole daily file from FIRST’s public feed - your CVEs are never sent anywhere.');
+      await invalidate(paths.epssStatus, paths.opsStatus, paths.intelHistory);
+    } catch (err) {
+      toast.error('EPSS scores update could not start', errorMessage(err));
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        title="FIRST EPSS scores"
+        subtitle="Ranks findings by the modelled chance of exploitation in the next 30 days"
+        icon={<Crosshair className="h-4 w-4" />}
+        actions={
+          <Button size="sm" icon={<DownloadCloud className="h-3.5 w-3.5" />} loading={e?.update_running} disabled={!live || e?.update_running} onClick={() => void update()}>
+            {e?.update_running ? 'Downloading…' : e?.available ? 'Update' : 'Download'}
+          </Button>
+        }
+      />
+      {status.loading ? (
+        <SkeletonRows rows={2} />
+      ) : status.error || !e ? (
+        <ErrorState error={status.error} onRetry={status.refresh} />
+      ) : (
+        <dl className="divide-y divide-line px-5 py-2">
+          <Detail label="Status">
+            {e.available ? (
+              <span className="flex items-center gap-2">
+                {e.count.toLocaleString()} CVEs scored{e.model_version ? ` · model ${e.model_version}` : ''}
+                {e.stale && <Badge tone="warn">Stale</Badge>}
+              </span>
+            ) : (
+              <span className="text-ink-faint">not downloaded yet - findings are ranked without it</span>
+            )}
+          </Detail>
+          {e.score_date && <Detail label="Scores for">{formatDateTime(e.score_date)}</Detail>}
         </dl>
       )}
     </Card>

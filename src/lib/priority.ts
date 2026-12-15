@@ -41,6 +41,28 @@ export const SEVERITY_BASE: Record<Severity, number> = {
 
 const ENVIRONMENT_DELTA: Record<Environment, number> = { production: 1.0, staging: 0, lab: -1.0 };
 
+/** Exploit-likelihood evidence. A CVE on CISA's KEV catalog is confirmed as
+ * exploited in the wild; an EPSS score is FIRST's modelled probability of
+ * exploitation in the next 30 days. Both only re-weight a finding a scanner
+ * already reported - they never create or remove one. */
+export const KEV_DELTA = 1.5;
+export const EPSS_HIGH = 0.5;
+export const EPSS_ELEVATED = 0.1;
+const EPSS_HIGH_DELTA = 1.0;
+const EPSS_ELEVATED_DELTA = 0.5;
+
+export function epssPercent(p: number): string {
+  const pct = p * 100;
+  if (pct >= 99.9) return '>99.9%';
+  return pct >= 10 ? `${Math.floor(pct)}%` : pct >= 1 ? `${pct.toFixed(1)}%` : pct >= 0.01 ? `${pct.toFixed(2)}%` : '<0.01%';
+}
+
+/** Where a score sits among all scored CVEs, never rounded up to 100%. */
+export function epssRank(percentile: number): string {
+  if (percentile >= 0.999) return 'among the top 0.1% of scored CVEs';
+  return `higher than ${Math.floor(percentile * 100)}% of scored CVEs`;
+}
+
 /** Remote-access and data services that are high-value when exposed. */
 export const SENSITIVE_PORTS = new Set([21, 22, 23, 445, 1433, 1521, 2375, 3306, 3389, 5432, 5900, 6379, 9200, 11211, 27017]);
 
@@ -91,6 +113,14 @@ export function prioritize(f: Finding): Priority {
   if (f.port !== null && SENSITIVE_PORTS.has(f.port)) add(`Sensitive service exposed (port ${f.port})`, 0.5);
   if (f.verify_status === 'STILL_DETECTED') add('Still detected after a remediation attempt', 0.5);
   if (f.sources.length > 1) add(`Confirmed by ${f.sources.length} scanners`, 0.3);
+
+  if (f.kev_matches?.length) add("On CISA's Known Exploited Vulnerabilities catalog", KEV_DELTA);
+  if (f.epss) {
+    const label = `EPSS ${epssPercent(f.epss.epss)} chance of exploitation in 30 days (${f.epss.cve_id})`;
+    if (f.epss.epss >= EPSS_HIGH) add(label, EPSS_HIGH_DELTA);
+    else if (f.epss.epss >= EPSS_ELEVATED) add(label, EPSS_ELEVATED_DELTA);
+    else factors.push({ label, delta: null });
+  }
 
   // An informational observation never outranks a real weakness.
   if (f.severity === 'info') score = Math.min(score, 1);

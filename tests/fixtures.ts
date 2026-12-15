@@ -40,6 +40,8 @@ export const finding = (patch: Partial<Finding> = {}): Finding => ({
   ai_cvss_vector: null,
   environment: 'staging',
   has_ai_analysis: false,
+  kev_matches: [],
+  epss: null,
   ...patch,
 });
 

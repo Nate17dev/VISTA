@@ -215,6 +215,8 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['POST', re('/api/ops/intel/clamav/update')],
   ['GET', re('/api/ops/intel/kev')],
   ['POST', re('/api/ops/intel/kev/update')],
+  ['GET', re('/api/ops/intel/epss')],
+  ['POST', re('/api/ops/intel/epss/update')],
   ['GET', re('/api/ops/intel/history'), { limit: /^\d{1,3}$/, source: /^(clamav|nuclei|cisa_kev)$/ }],
   ['POST', re('/api/ops/repairs/(directories|detection-cache|selftest-temp)')],
   // reconnaissance: authorized ranges and their sweeps

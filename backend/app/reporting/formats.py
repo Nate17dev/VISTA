@@ -92,6 +92,10 @@ def to_html(data: dict) -> str:
                     rows.append((label, _e(f.get(key), "None reported")))
             if f.get("kev"):
                 rows.append(("CISA KEV", _e([m.get("cve_id") for m in f["kev"].get("matches", [])])))
+            if f.get("epss"):
+                e = f["epss"]
+                rows.append(("EPSS", _e(f"{e['epss'] * 100:.1f}% chance of exploitation in 30 days "
+                                        f"({e['percentile'] * 100:.0f}th percentile, {e['cve_id']})")))
             block = [f"<div class='finding'><p><span class='sev' style='background:{colour}'>{escape(f['severity'].upper())}</span>"
                      f"<b>{i}. {_e(f['title'])}</b></p>", _kv(rows)]
             if f.get("evidence"):
@@ -161,7 +165,8 @@ def to_sarif(data: dict) -> str:
                   "partialFingerprints": {"vistaFindingId": f["id"]},
                   "properties": {"severity": f["severity"], "verification": f.get("verification"),
                                  "cveIds": f.get("cve_ids") or [], "cvss": f.get("cvss"),
-                                 "cisaKev": bool(f.get("kev"))}}
+                                 "cisaKev": bool(f.get("kev")),
+                                 "epss": (f.get("epss") or {}).get("epss")}}
         run["results"].append(result)
     for run in runs.values():
         run["tool"]["driver"].pop("_ids")

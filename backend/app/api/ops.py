@@ -7,13 +7,15 @@ GET  /api/ops/tools/<tool>/history?limit=     persisted checks, newest first
 POST /api/ops/intel/clamav/update             download ClamAV signatures into VISTA's own folder (202)
 GET  /api/ops/intel/kev                       CISA Known Exploited Vulnerabilities catalog status
 POST /api/ops/intel/kev/update                download the CISA KEV catalog into VISTA's own folder (202)
+GET  /api/ops/intel/epss                      FIRST EPSS exploit-likelihood scores status
+POST /api/ops/intel/epss/update               download the EPSS scores into VISTA's own folder (202)
 GET  /api/ops/intel/history?source=&limit=    intelligence update runs
 GET  /api/ops/repairs                         the safe repairs available
 POST /api/ops/repairs/<action>                run one (application-owned state only)
 """
 from flask import Blueprint, current_app, jsonify, request
 
-from ..ops import intel, kev, service, verify
+from ..ops import epss, intel, kev, service, verify
 
 bp = Blueprint("ops", __name__, url_prefix="/api/ops")
 
@@ -85,14 +87,27 @@ def post_kev_update():
     return jsonify({"started": True, "id": row_id}), 202
 
 
+@bp.get("/intel/epss")
+def get_epss_status():
+    return jsonify({**epss.status(), "update_running": intel.is_running("first_epss")})
+
+
+@bp.post("/intel/epss/update")
+def post_epss_update():
+    row_id = intel.start_epss_update(current_app._get_current_object(), _actor())
+    if row_id is None:
+        return jsonify({"error": "an EPSS scores update is already running"}), 409
+    return jsonify({"started": True, "id": row_id}), 202
+
+
 @bp.get("/intel/history")
 def get_intel_history():
     limit = _limit()
     if limit is None:
         return jsonify({"error": "limit must be a number"}), 400
     source = request.args.get("source")
-    if source and source not in ("clamav", "nuclei", "cisa_kev"):
-        return jsonify({"error": "source must be clamav, nuclei or cisa_kev"}), 400
+    if source and source not in ("clamav", "nuclei", "cisa_kev", "first_epss"):
+        return jsonify({"error": "source must be clamav, nuclei, cisa_kev or first_epss"}), 400
     return jsonify(intel.history(source, limit))
 
 

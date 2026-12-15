@@ -11,7 +11,7 @@ import json
 from datetime import datetime, timezone
 
 from ..models import Event, Remediation, Scan
-from ..ops import kev
+from ..ops import epss, kev
 
 UNAVAILABLE = "Not available"
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info", "unclassified"]
@@ -83,11 +83,15 @@ def build(scan: Scan) -> dict:
     data["verification_summary"] = _count([f.verify_status for f in findings])
     data["timeline"] = timeline(scan, findings)
     kev_total = 0
+    epss_high = 0
     for f in findings:
         d = f.to_dict(with_evidence=True)
         evidence = d.get("evidence") or ""
         kev_hits = kev.matches(d["cve_ids"])
         kev_total += len(kev_hits)
+        epss_best = epss.best(d["cve_ids"])
+        if epss_best and epss_best["epss"] >= epss.HIGH:
+            epss_high += 1
         data["findings"].append({
             "id": f.id, "title": f.title, "scanner": d["scanner"], "severity": f.severity,
             "cvss": ({"score": f.cvss_score, "version": f.cvss_version, "vector": f.cvss_vector,
@@ -103,8 +107,11 @@ def build(scan: Scan) -> dict:
             "ai_analysis": analysis_for(f),
             "remediation": remediation_for(f),
             "kev": {"source": "CISA Known Exploited Vulnerabilities catalog", "matches": kev_hits} if kev_hits else None,
+            "epss": {"source": "FIRST EPSS", **epss_best} if epss_best else None,
         })
     data["kev_summary"] = {"source": "CISA KEV catalog", "catalog": kev.status(), "findings_matched": kev_total}
+    data["epss_summary"] = {"source": "FIRST EPSS", "scores": epss.status(), "findings_high": epss_high,
+                            "high_threshold": epss.HIGH}
     data["executive_summary"] = executive_summary(data, findings)
     return data
 
@@ -143,6 +150,10 @@ def executive_summary(data: dict, findings) -> dict:
     if kev_total:
         parts.append(f"{kev_total} finding{'s' if kev_total != 1 else ''} match a CVE on CISA's Known Exploited "
                       "Vulnerabilities catalog - these are confirmed to be actively exploited and should be prioritized.")
+    epss_high = data.get("epss_summary", {}).get("findings_high", 0)
+    if epss_high:
+        parts.append(f"{epss_high} finding{'s' if epss_high != 1 else ''} carr{'y' if epss_high != 1 else 'ies'} a CVE with an EPSS "
+                     "score of 50% or more - FIRST's model estimates at least an even chance of exploitation in the next 30 days.")
     fixed = data["verification_summary"].get("FIXED", 0)
     still = data["verification_summary"].get("STILL_DETECTED", 0)
     plans = sum(data["remediation_summary"].values())
@@ -183,7 +194,7 @@ def _cell(value) -> str:
 
 CSV_COLUMNS = ["id", "title", "scanner", "severity", "cvss_score", "cvss_version", "cvss_verified", "cvss_vector",
                "cve_ids", "url", "port", "verification", "detected_at", "description", "references",
-               "ai_summary", "remediation", "cisa_kev"]
+               "ai_summary", "remediation", "cisa_kev", "epss", "epss_percentile"]
 
 
 def to_csv(data: dict) -> str:
@@ -199,5 +210,6 @@ def to_csv(data: dict) -> str:
             f.get("cve_ids"), f.get("url"), f.get("port"), f.get("verification"), f.get("detected_at"), f.get("description"),
             f.get("references"), (f.get("ai_analysis") or {}).get("summary"), (f.get("remediation") or {}).get("title"),
             kev_ids,
+            (f.get("epss") or {}).get("epss"), (f.get("epss") or {}).get("percentile"),
         )])
     return out.getvalue()

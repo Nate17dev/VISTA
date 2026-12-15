@@ -159,6 +159,10 @@ export interface Finding {
   /** CVEs this finding already carries that CISA's KEV catalog lists as
    * actively exploited. [] when the catalog is not downloaded or nothing matches. */
   kev_matches: KevMatch[];
+  /** The highest FIRST EPSS score among this finding's CVEs - the modelled
+   * probability of exploitation in the next 30 days. null when the scores are
+   * not downloaded or none of its CVEs is scored. */
+  epss: EpssScore | null;
   /** Only on GET /api/findings/:id */
   extracted?: string[];
   evidence?: string | null;
@@ -170,6 +174,25 @@ export interface KevMatch {
   date_added: string | null;
   due_date: string | null;
   known_ransomware_use: string | null;
+}
+
+export interface EpssScore {
+  cve_id: string;
+  /** 0-1: probability of exploitation in the next 30 days. */
+  epss: number;
+  /** 0-1: share of all scored CVEs with a lower score. */
+  percentile: number;
+}
+
+export interface EpssStatus {
+  available: boolean;
+  count: number;
+  model_version: string | null;
+  score_date: string | null;
+  age_days: number | null;
+  stale: boolean;
+  path: string;
+  update_running?: boolean;
 }
 
 export interface KevStatus {
@@ -550,6 +573,7 @@ export interface OpsStatus {
   total: number;
   monitor: { started_at: string | null; last_run: string | null; interval_seconds: number | null; runs: number; last_error: string | null };
   kev: KevStatus;
+  epss?: EpssStatus;
 }
 
 export interface OpsDirectory {

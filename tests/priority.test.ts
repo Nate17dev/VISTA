@@ -2,8 +2,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { currentFindings, prioritize, rank, tierFor, SEVERITY_BASE } from '../src/lib/priority';
-import type { Scan } from '../src/lib/types';
+import { currentFindings, epssPercent, epssRank, prioritize, rank, tierFor, SEVERITY_BASE } from '../src/lib/priority';
+import type { Finding, Scan } from '../src/lib/types';
 import { finding, scan as makeScan } from './fixtures';
 
 describe('scanner-reported severity it cannot read', () => {
@@ -138,5 +138,51 @@ describe('current findings', () => {
       currentFindings(findings, scans).map((f) => f.id),
       ['new-rdp', 'b-tls'],
     );
+  });
+});
+
+describe('exploit likelihood (CISA KEV and FIRST EPSS)', () => {
+  const kev = [{ cve_id: 'CVE-2021-41773', vulnerability_name: null, date_added: null, due_date: null, known_ransomware_use: null }];
+  const epss = (p: number) => ({ cve_id: 'CVE-2021-41773', epss: p, percentile: 0.9 });
+  const base = { cvss_score: 5.0, environment: 'staging' as const, port: 443, sources: ['nuclei'] as Finding['sources'] };
+
+  test('a CVE on the KEV catalog raises priority and says why', () => {
+    const p = prioritize(finding({ ...base, kev_matches: kev }));
+    assert.equal(p.score, 6.5);
+    assert.ok(p.factors.some((x) => /Known Exploited/.test(x.label) && x.delta === 1.5));
+  });
+
+  test('EPSS adds more for a higher modelled likelihood, and only explains a low one', () => {
+    assert.equal(prioritize(finding({ ...base, epss: epss(0.94) })).score, 6.0);
+    assert.equal(prioritize(finding({ ...base, epss: epss(0.2) })).score, 5.5);
+    const low = prioritize(finding({ ...base, epss: epss(0.004) }));
+    assert.equal(low.score, 5.0);
+    const factor = low.factors.find((x) => x.label.startsWith('EPSS'));
+    assert.ok(factor && factor.delta === null && /0\.40%/.test(factor.label));
+  });
+
+  test('without KEV or EPSS data nothing changes', () => {
+    const p = prioritize(finding({ ...base }));
+    assert.equal(p.score, 5.0);
+    assert.ok(!p.factors.some((x) => /EPSS|Known Exploited/.test(x.label)));
+  });
+
+  test('a verified fix still ends at zero, and info stays capped', () => {
+    assert.equal(prioritize(finding({ ...base, kev_matches: kev, epss: epss(0.99), verify_status: 'FIXED' })).score, 0);
+    assert.ok(prioritize(finding({ ...base, severity: 'info', cvss_score: null, kev_matches: kev, epss: epss(0.99) })).score <= 1);
+  });
+
+  test('scores are never rounded up to a certainty', () => {
+    assert.equal(epssPercent(0.99999), '>99.9%');
+    assert.equal(epssPercent(0.946), '94%');
+    assert.equal(epssPercent(0.0123), '1.2%');
+    assert.equal(epssPercent(0.00004), '<0.01%');
+    assert.equal(epssRank(1.0), 'among the top 0.1% of scored CVEs');
+    assert.equal(epssRank(0.9349), 'higher than 93% of scored CVEs');
+  });
+
+  test('the exploited finding ranks above an otherwise identical one', () => {
+    const ranked = rank([finding({ ...base, id: 'plain' }), finding({ ...base, id: 'hot', kev_matches: kev, epss: epss(0.9) })]);
+    assert.equal(ranked[0].finding.id, 'hot');
   });
 });

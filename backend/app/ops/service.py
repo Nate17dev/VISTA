@@ -21,7 +21,7 @@ from .. import audit
 from .. import config as app_config
 from ..models import db, ToolHealthCheck, utcnow
 from ..scanning import registry
-from . import intel, kev, verify
+from . import epss, intel, kev, verify
 
 log = logging.getLogger(__name__)
 
@@ -128,7 +128,9 @@ def status() -> dict:
         tools.append(entry)
     ready = sum(1 for t in tools if t["state"] == "ready")
     kev_status = {**kev.status(), "update_running": intel.is_running("cisa_kev")}
-    return {"tools": tools, "ready": ready, "total": len(tools), "monitor": dict(_monitor), "kev": kev_status}
+    epss_status = {**epss.status(), "update_running": intel.is_running("first_epss")}
+    return {"tools": tools, "ready": ready, "total": len(tools), "monitor": dict(_monitor), "kev": kev_status,
+            "epss": epss_status}
 
 
 # ── environment ──────────────────────────────────────────────────────

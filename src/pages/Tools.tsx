@@ -4,7 +4,7 @@ import { CheckCircle2, Cpu, Database, DownloadCloud, RefreshCw, Stethoscope, Tri
 import { CommandConsole } from '@/components/CommandConsole';
 import { HealthOrb, StatusIndicator, type StatusTone } from '@/components/StatusIndicator';
 import { useDatabase, useLogs, useScanners, useScans } from '@/app/data';
-import { EnvironmentCard, KevCard, OperationsCenter, RepairsCard } from '@/pages/tools/OperationsCenter';
+import { EnvironmentCard, EpssCard, KevCard, OperationsCenter, RepairsCard } from '@/pages/tools/OperationsCenter';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, cn, formatDateTime, timeAgo } from '@/lib/format';
@@ -85,6 +85,7 @@ export function ToolsPage(): JSX.Element {
         <div className="space-y-5">
           <EnvironmentCard />
           <KevCard />
+          <EpssCard />
           <RepairsCard />
           <DatabaseCard />
         </div>

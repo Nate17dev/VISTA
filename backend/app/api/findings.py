@@ -6,7 +6,7 @@ from sqlalchemy import case
 
 from .. import audit
 from ..models import db, Asset, Finding, Scan
-from ..ops import kev
+from ..ops import epss, kev
 from ..scanning import verify
 from ..scanning.process import ToolFailed
 
@@ -38,6 +38,9 @@ def _with_kev(data: dict) -> dict:
     as actively exploited. [] if the catalog is not downloaded or nothing
     matches - never used to add or change a finding's severity."""
     data["kev_matches"] = kev.matches(data.get("cve_ids"))
+    # The highest FIRST EPSS exploit-likelihood score among the CVEs the
+    # finding carries; None if the scores are not downloaded or none match.
+    data["epss"] = epss.best(data.get("cve_ids"))
     return data
 
 
