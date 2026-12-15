@@ -43,10 +43,10 @@ def _clean(text: str) -> str:
     return _ANSI.sub("", text or "")
 
 
-def probe(args: list[str], timeout: int = PROBE_TIMEOUT, cwd: str | None = None) -> tuple[bool, str]:
+def probe(args: list[str], timeout: int = PROBE_TIMEOUT, cwd: str | None = None, env: dict | None = None) -> tuple[bool, str]:
     """Runs a harmless informational command; returns (ran_ok, combined output)."""
     try:
-        result = process.run(args, timeout=timeout, cwd=cwd)
+        result = process.run(args, timeout=timeout, cwd=cwd, env=env)
     except process.ToolFailed as exc:
         return False, str(exc)
     except Exception as exc:  # detection must never take the API down
@@ -126,6 +126,34 @@ def _perl_extra() -> list[str]:
                 os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Strawberry", "perl", "bin", "perl.exe"),
                 r"C:\Perl64\bin\perl.exe", r"C:\Perl\bin\perl.exe"]
     return ["/usr/bin/perl", "/usr/local/bin/perl", "/opt/homebrew/bin/perl"]
+
+
+def perl_env(perl_path: str | None) -> dict | None:
+    r"""The environment to run Perl (and Nikto) with, or None to inherit VISTA's.
+
+    Strawberry Perl keeps the DLLs its modules load (libssl, libcrypto for
+    Net::SSLeay) in its c\bin folder, next to perl\bin. Its installer adds
+    that folder to the system PATH, but VISTA started from an older shell or
+    a desktop launcher may not have it, and then Nikto cannot test HTTPS.
+    Adds the install's own perl\site\bin, perl\bin and c\bin folders that
+    exist and are not on PATH yet, ahead of the rest.
+    """
+    if not perl_path:
+        return None
+    bin_dir = os.path.dirname(os.path.abspath(perl_path))
+    perl_dir = os.path.dirname(bin_dir)
+    if os.path.basename(bin_dir).lower() != "bin" or os.path.basename(perl_dir).lower() != "perl":
+        return None   # not a Strawberry layout
+    root = os.path.dirname(perl_dir)
+    current = os.environ.get("PATH", "")
+    have = {os.path.normcase(os.path.normpath(p)) for p in current.split(os.pathsep) if p}
+    extra = [d for d in (os.path.join(perl_dir, "site", "bin"), bin_dir, os.path.join(root, "c", "bin"))
+             if os.path.isdir(d) and os.path.normcase(os.path.normpath(d)) not in have]
+    if not extra:
+        return None
+    env = dict(os.environ)
+    env["PATH"] = os.pathsep.join([*extra, current] if current else extra)
+    return env
 
 
 def perl_candidates(cfg: dict) -> tuple[list[str], list[str]]:
@@ -332,14 +360,14 @@ def detect_nikto(cfg: dict) -> dict:
         info.update(health="error", message=perl["message"])
         return info
     args = [perl["path"], script, "-Version"] if script.endswith(".pl") else [script, "-Version"]
-    ok, out = probe(args, cwd=os.path.dirname(script))
+    ok, out = probe(args, cwd=os.path.dirname(script), env=perl_env(perl["path"]) if perl["available"] else None)
     version = parse_nikto_version(out)
     if not version:
         info.update(health="error", message=f"Nikto did not report its version: {out[-300:] or 'no output'}")
         return info
     info.update(installed=True, version=version, formats=nikto_output_formats(version), health="ready")
     if perl["available"]:
-        ssl_ok, _ = probe([perl["path"], "-MNet::SSLeay", "-e", "print 1"])
+        ssl_ok, _ = probe([perl["path"], "-MNet::SSLeay", "-e", "print 1"], env=perl_env(perl["path"]))
         info["ssl_support"] = ssl_ok
         if not ssl_ok:
             info.update(health="degraded", message="Perl module Net::SSLeay is missing: Nikto cannot test HTTPS targets. "

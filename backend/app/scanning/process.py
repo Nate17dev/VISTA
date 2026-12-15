@@ -104,13 +104,14 @@ def kill_tree(proc: subprocess.Popen) -> None:
 
 
 def run(args: list[str], *, key: str | None = None, timeout: float, on_line=None, on_stderr=None, capture: bool = True,
-        cwd: str | None = None, max_stdout_bytes: int = MAX_STDOUT_BYTES) -> ProcessResult:
+        cwd: str | None = None, max_stdout_bytes: int = MAX_STDOUT_BYTES, env: dict | None = None) -> ProcessResult:
     """Runs `args` to completion, timeout or cancellation.
 
     `on_line` sees every stdout line, `on_stderr` every stderr line (even
     ones that fall out of the kept tail). Raises ToolFailed if the executable
     cannot be started. Never raises for a non-zero exit, timeout or
-    cancellation - the result says what happened.
+    cancellation - the result says what happened. `env` replaces the
+    child's environment when given (default: inherit VISTA's).
     """
     if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
         raise TypeError("args must be a list of strings")
@@ -122,7 +123,7 @@ def run(args: list[str], *, key: str | None = None, timeout: float, on_line=None
     try:
         proc = subprocess.Popen(
             args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-            text=True, encoding="utf-8", errors="replace", bufsize=1, cwd=cwd, **_popen_options(),
+            text=True, encoding="utf-8", errors="replace", bufsize=1, cwd=cwd, env=env, **_popen_options(),
         )
     except OSError as exc:
         raise ToolFailed(f"{os.path.basename(args[0])} could not be started: {exc.strerror or exc}") from None
