@@ -280,3 +280,11 @@ def test_jobs_interrupted_by_a_restart_are_marked_failed(app, authorized_asset):
     assert db.session.get(Scan, scan.id).status == "partial"
     assert db.session.get(Scan, legacy.id).status == "failed"
     assert jobs.recover_interrupted() == 0   # nothing is re-run or re-marked
+
+
+def test_nikto_job_runs_with_the_perl_environment(client, authorized_asset, fake_scanners, monkeypatch):
+    from app.scanning import registry
+    monkeypatch.setattr(registry, "perl_env", lambda path: {"PATH": f"strawberry-for:{path}"})
+    scan = wait_for_scan(client, start_scan(client, target="http://127.0.0.1:3000/", scanners=["nikto"]).json["id"])
+    assert scan["jobs"][0]["status"] == "completed"
+    assert fake_scanners.envs["nikto"] == {"PATH": r"strawberry-for:C:\fake\perl.exe"}

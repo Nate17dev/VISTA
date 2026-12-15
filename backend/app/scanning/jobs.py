@@ -483,7 +483,8 @@ def _execute(app, job_id: str) -> None:
         result = process.run(args, key=job_id, timeout=timeout, on_line=on_line,
                              on_stderr=on_stderr if scanner == "nuclei" else None,
                              capture=scanner != "nuclei",
-                             cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap") else None)
+                             cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap") else None,
+                             env=registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto" else None)
         if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:
             remaining = timeout - (time.monotonic() - began)
             if remaining < 30:

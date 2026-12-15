@@ -183,6 +183,7 @@ class FakeScanners:
     def __init__(self, tmp_path):
         self.calls: list[list[str]] = []
         self.started: dict[str, str] = {}
+        self.envs: dict[str, dict | None] = {}   # the env each scanner was started with
         templates = tmp_path / "nuclei-templates"
         for d in ("http/cves", "http/misconfiguration", "http/exposures", "http/technologies", "network", "dns"):
             (templates / d).mkdir(parents=True, exist_ok=True)
@@ -213,7 +214,7 @@ class FakeScanners:
     def status(self, refresh=False):
         return {"checked_at": "2026-09-30T10:00:00Z", "scanners": [self.info(n) for n in ("nuclei", "nikto", "nmap", "zap")]}
 
-    def run(self, args, *, key=None, timeout, on_line=None, on_stderr=None, capture=True, cwd=None, max_stdout_bytes=None):
+    def run(self, args, *, key=None, timeout, on_line=None, on_stderr=None, capture=True, cwd=None, max_stdout_bytes=None, env=None):
         from app.scanning import process
 
         self.calls.append(list(args))
@@ -223,6 +224,7 @@ class FakeScanners:
         name = ("zap" if "-autorun" in args else "nikto" if any(a.endswith("nikto.pl") for a in args)
                 else "nmap" if args[0].endswith("nmap.exe") else "nuclei")
         spec = self.outputs[name]
+        self.envs[name] = env
         if key:
             self.started[name] = key
         result = process.ProcessResult(args=list(args), started_at=process._now())

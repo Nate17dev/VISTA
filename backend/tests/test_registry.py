@@ -52,7 +52,7 @@ def cfg():
 def fake_probe(monkeypatch):
     outputs = {}
 
-    def probe(args, timeout=30, cwd=None):
+    def probe(args, timeout=30, cwd=None, env=None):
         for flag, (ok, text) in outputs.items():
             if flag in args:
                 return ok, text
@@ -314,3 +314,63 @@ def test_install_hint_names_this_platform():
 
 def test_install_hint_is_one_line():
     assert "\n" not in registry.NIKTO_INSTALL_HINT
+
+
+# ── Strawberry Perl's DLL folder on Nikto's PATH ─────────────────────
+def _strawberry(root):
+    for d in ("perl/bin", "perl/site/bin", "c/bin"):
+        (root / d).mkdir(parents=True, exist_ok=True)
+    perl = root / "perl" / "bin" / "perl.exe"
+    perl.write_text("")
+    return perl
+
+
+def test_perl_env_puts_strawberry_c_bin_on_path(monkeypatch, tmp_path):
+    perl = _strawberry(tmp_path / "Strawberry")
+    monkeypatch.setenv("PATH", os.pathsep.join(["/usr/bin", "/somewhere/else"]))
+    env = registry.perl_env(str(perl))
+    parts = env["PATH"].split(os.pathsep)
+    c_bin = str(tmp_path / "Strawberry" / "c" / "bin")
+    assert c_bin in parts and parts.index(c_bin) < parts.index("/usr/bin")
+    assert str(perl.parent) in parts and str(tmp_path / "Strawberry" / "perl" / "site" / "bin") in parts
+    assert parts[-2:] == ["/usr/bin", "/somewhere/else"]   # the rest of PATH is kept, in order
+
+
+def test_perl_env_leaves_path_alone_when_strawberry_is_already_on_it(monkeypatch, tmp_path):
+    perl = _strawberry(tmp_path / "Strawberry")
+    root = tmp_path / "Strawberry"
+    monkeypatch.setenv("PATH", os.pathsep.join([str(root / "perl" / "site" / "bin"), str(root / "perl" / "bin"), str(root / "c" / "bin")]))
+    assert registry.perl_env(str(perl)) is None
+
+
+@pytest.mark.parametrize("path", [None, "", "/usr/bin/perl"])
+def test_perl_env_ignores_perls_that_are_not_strawberry(path):
+    assert registry.perl_env(path) is None
+
+
+def test_process_run_passes_the_given_environment(real_processes):
+    import sys
+    env = dict(os.environ, VISTA_TEST_MARKER="strawberry")
+    result = process.run([sys.executable, "-c", "import os; print(os.environ.get('VISTA_TEST_MARKER'))"], timeout=30, env=env)
+    assert result.exit_code == 0 and result.stdout.strip() == "strawberry"
+
+
+def test_nikto_detection_runs_with_the_strawberry_path(monkeypatch, cfg, tmp_path):
+    perl = _strawberry(tmp_path / "Strawberry")
+    script = tmp_path / "nikto.pl"
+    script.write_text("# nikto")
+    monkeypatch.setenv("PATH", "/usr/bin")
+    monkeypatch.setattr(registry, "nikto_candidates", lambda c: ([str(script)], []))
+    monkeypatch.setattr(registry, "detect_perl", lambda c: {"available": True, "path": str(perl), "version": "5.42.3",
+                                                            "skipped": [], "message": None})
+    envs = {}
+
+    def probe(args, timeout=registry.PROBE_TIMEOUT, cwd=None, env=None):
+        envs[args[1]] = env
+        return True, "Nikto 2.6.1"
+    monkeypatch.setattr(registry, "probe", probe)
+    info = registry.detect_nikto(cfg)
+    c_bin = str(tmp_path / "Strawberry" / "c" / "bin")
+    assert info["health"] == "ready" and info["ssl_support"] is True
+    assert c_bin in envs["-MNet::SSLeay"]["PATH"].split(os.pathsep)   # the HTTPS check sees Strawberry's DLLs
+    assert c_bin in envs[str(script)]["PATH"].split(os.pathsep)       # and so does the -Version run
