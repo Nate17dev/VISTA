@@ -12,6 +12,13 @@ Two modes are offered and nothing else:
   active    baseline + ZAP's active scan rules. Sends attack payloads to the
             target - only for systems the operator may actively test.
 
+The AJAX spider (opt-in, either mode) drives a headless browser to find
+pages a single-page app builds with JavaScript. It follows links only: it
+clicks no buttons and types nothing into forms, so it cannot submit,
+delete or buy anything. It stays inside the target's origin (strict scope)
+and needs a browser whose driver matches it (registry.detect_ajax); ZAP
+runs with Selenium's offline mode, so it never downloads a driver.
+
 The parser reads ZAP's `traditional-json` report. One finding per alert per
 site; every affected URL is kept in `extracted` and the raw alert as
 evidence. Alerts ZAP itself marks as false positives (confidence 0) are
@@ -43,12 +50,14 @@ class ZapOptions:
     spider_minutes: int = 3
     active_minutes: int = 10
     timeout_seconds: int = 1800
+    ajax_spider: bool = False
+    ajax_minutes: int = 5
 
     def to_dict(self) -> dict:
         return dict(self.__dict__)
 
 
-LIMITS = {"spider_minutes": (1, 60), "active_minutes": (1, 120), "timeout_seconds": (300, 6 * 3600)}
+LIMITS = {"spider_minutes": (1, 60), "active_minutes": (1, 120), "timeout_seconds": (300, 6 * 3600), "ajax_minutes": (1, 60)}
 
 
 def parse_options(raw, defaults: dict) -> ZapOptions:
@@ -64,6 +73,10 @@ def parse_options(raw, defaults: dict) -> ZapOptions:
         if raw["mode"] not in MODES:
             raise OptionError("mode must be baseline or active")
         opts.mode = raw["mode"]
+    if "ajax_spider" in raw:
+        if not isinstance(raw["ajax_spider"], bool):
+            raise OptionError("ajax_spider must be true or false")
+        opts.ajax_spider = raw["ajax_spider"]
     for name, (low, high) in LIMITS.items():
         if name in raw:
             value = raw[name]
@@ -83,8 +96,17 @@ def origin(url: str) -> str:
     return m.group(1) if m else url
 
 
+def ajax_job(url: str, opts: ZapOptions, browser: str) -> dict:
+    """The AJAX spider: links only, no form input, strict scope, one browser."""
+    return {"type": "spiderAjax", "parameters": {
+        "context": "vista", "url": url, "maxDuration": opts.ajax_minutes, "browserId": browser,
+        "numberOfBrowsers": 1, "maxCrawlDepth": 10, "inScopeOnly": True, "scopeCheck": "Strict",
+        "clickDefaultElems": False, "elements": ["a"], "clickElemsOnce": True, "randomInputs": False,
+    }}
+
+
 def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, seeds: list[str] | None = None,
-               openapi_file: str | None = None, urls_file: str | None = None) -> dict:
+               openapi_file: str | None = None, urls_file: str | None = None, ajax_browser: str | None = None) -> dict:
     """The Automation Framework plan. `url` has passed target validation, so
     it contains no backslash and cannot end the \\Q...\\E literal early.
 
@@ -92,7 +114,10 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
     first so the active scan covers them. `openapi_file` is an OpenAPI
     document saved by discovery; ZAP imports it with every request sent to
     the target's origin, whatever servers the document lists. `urls_file`
-    receives the URLs ZAP found, for Nuclei."""
+    receives the URLs ZAP found, for Nuclei. `ajax_browser` (a ZAP browser id
+    such as chrome-headless) is required when opts.ajax_spider is set."""
+    if opts.ajax_spider and not ajax_browser:
+        raise OptionError("the AJAX spider needs a browser")
     site = origin(url)
     jobs = []
     if seeds:
@@ -103,8 +128,10 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
     jobs += [
         {"type": "spider", "parameters": {"context": "vista", "url": url, "maxDuration": opts.spider_minutes,
                                           "parseRobotsTxt": True, "parseSitemapXml": True}},
-        {"type": "passiveScan-wait", "parameters": {"maxDuration": 5}},
     ]
+    if opts.ajax_spider:
+        jobs.append(ajax_job(url, opts, ajax_browser))
+    jobs.append({"type": "passiveScan-wait", "parameters": {"maxDuration": 5}})
     if opts.mode == "active":
         jobs.append({"type": "activeScan", "parameters": {"context": "vista", "maxScanDurationInMins": opts.active_minutes}})
     if urls_file:
@@ -121,10 +148,26 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
     }
 
 
-def build_command(java_path: str, jar_path: str, home_dir: str, plan_path: str) -> list[str]:
+DRIVER_KEYS = {"chrome-headless": "selenium.chromeDriver", "edge-headless": "selenium.edgeDriver",
+               "firefox-headless": "selenium.firefoxDriver"}
+
+
+def build_command(java_path: str, jar_path: str, home_dir: str, plan_path: str,
+                  browser: str | None = None, driver: str | None = None) -> list[str]:
     """`-silent` stops ZAP making unsolicited requests (update checks,
-    telemetry); `-dir` keeps its state out of the operator's own ZAP profile."""
-    return [java_path, "-Xmx1g", "-jar", jar_path, "-cmd", "-silent", "-dir", home_dir, "-autorun", plan_path]
+    telemetry); `-dir` keeps its state out of the operator's own ZAP profile.
+    `driver` points ZAP's Selenium add-on at the WebDriver VISTA matched to
+    `browser` for the AJAX spider."""
+    args = [java_path, "-Xmx1g", "-jar", jar_path, "-cmd", "-silent", "-dir", home_dir]
+    if browser and driver:
+        args += ["-config", f"{DRIVER_KEYS[browser]}={driver}"]
+    return args + ["-autorun", plan_path]
+
+
+def process_env(base: dict) -> dict:
+    """ZAP's environment: Selenium Manager offline (it would otherwise
+    download a browser driver when none matches) and without usage stats."""
+    return {**base, "SE_OFFLINE": "true", "SE_AVOID_STATS": "true"}
 
 
 # ── progress ─────────────────────────────────────────────────────────

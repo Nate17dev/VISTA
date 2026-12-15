@@ -158,6 +158,49 @@ Raw output is in [`juice-shop-2026-12-15/run3/`](juice-shop-2026-12-15/run3/).
 - **The fix worked as far as this run can tell.** The three Dockerfile false positives are gone, and the four real findings from run 2 are all still found. Because the path pass stopped at 73%, this is not complete proof; the fix itself is also covered by unit tests, which check that file-like paths are never passed to Nuclei.
 - **Nuclei can overwhelm a small target.** A repeat run should use a lower Nuclei rate limit, or confirm the machine is otherwise idle.
 
+## Run 4: ZAP's AJAX spider
+
+**Same setup as run 3**, plus ZAP's AJAX spider (branch `feature/zap-ajax-spider`):
+- headless Chrome 159 driven by ChromeDriver 159.0.8154.59 from Google's Chrome for Testing, with the MD5 checked against the published one
+- a 10-minute limit, links only (no buttons clicked, nothing typed into forms), strict scope, one browser
+- Selenium in offline mode, so ZAP could not download a driver itself
+
+**Run time:** about 21 minutes:
+- nmap and ZAP in parallel: 4 min 38 s. The AJAX spider stopped well before its 10-minute limit, because a links-only crawl of Juice Shop runs out of new pages quickly.
+- Nuclei: about 17 min
+
+Raw output is in [`juice-shop-2026-12-15/run4/`](juice-shop-2026-12-15/run4/).
+
+**Nuclei again stopped early.** It reached 36,896 of 57,525 path-pass requests (64%; 169 failed), then decided Juice Shop had stopped responding. This is the same behaviour as run 3. VISTA marked the job failed and the scan partial.
+
+| | Run 3 | Run 4 |
+|---|---|---|
+| URLs from ZAP passed on | 42 | **107** |
+| URLs Nuclei tested | 16 | 16 |
+| ZAP findings | 6 | **12** |
+| Findings in total | 7 | 13 |
+| High-severity findings | 0 | **1** |
+
+### Findings that are new in run 4
+
+| Finding | Severity | Verdict |
+|---|---|---|
+| **SQL Injection** on `GET /rest/products/search?q=` | high (ZAP confidence: low) | **True positive, checked by hand.** ZAP sent `'(` and got a 500. Sending the same request again returns Juice Shop's error page titled `SQLITE_ERROR: near "(": syntax error`, so the input reaches the SQL statement unescaped. This is the endpoint behind the *Database Schema* and *User Credentials* challenges. Run 1 listed it as missed because "the URL only appears from JavaScript"; the AJAX spider is what put it in front of the attack phase. |
+| Session ID in URL Rewrite | medium | Not yet checked one by one. |
+| Private IP Disclosure | low | Likely true positive, from ZAP's evidence only: `192.168.99.100:3000` and `:4200` appear in a response body. |
+| Timestamp Disclosure – Unix | low | Likely false positive: a number that only looks like a timestamp (it decodes to 2032). |
+| Session Management Response Identified | info | Informational: ZAP noticed the `continueCode` token. |
+
+### Not reproduced
+
+**Application Error Disclosure at `/b2b/v2/orders`**, found in runs 2 and 3, was not reported this time. The OpenAPI document was still found and imported, and the endpoint still returns its 401 error page. ZAP's own log for this run is not kept, so the cause is not known. This needs a repeat run before the AJAX spider is called free of regressions.
+
+### What run 4 shows
+
+- **The AJAX spider does what it was added for.** ZAP's site tree grew from 42 to 107 URLs, and the attack phase found the product-search SQL injection, the most serious real weakness VISTA has reported on Juice Shop so far.
+- **It costs little time here:** under 2 minutes more for ZAP.
+- **One earlier finding went missing**, for an unknown reason (above).
+
 ## Nikto (after run 3)
 
 Nikto was not part of runs 1 to 3. After run 3 it was set up: Strawberry Perl 5.42.3, Nikto 2.6.1, the `XML::Writer` Perl module, and an allow entry in Windows Defender added by the owner. Two problems then had to be fixed before it worked:

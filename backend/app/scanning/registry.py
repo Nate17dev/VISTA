@@ -441,6 +441,122 @@ def detect_java(cfg: dict) -> dict:
     return info
 
 
+# ── AJAX spider: a headless browser and a driver that matches it ─────
+# (ZAP browser id, driver executable, env var for an explicit driver, whether the
+#  driver must match the browser's major version)
+AJAX_BROWSERS = (
+    ("chrome-headless", "chromedriver", "VISTA_CHROMEDRIVER_PATH", True),
+    ("edge-headless", "msedgedriver", "VISTA_EDGEDRIVER_PATH", True),
+    ("firefox-headless", "geckodriver", "VISTA_GECKODRIVER_PATH", False),
+)
+_MAJOR = re.compile(r"(\d+)\.\d+")
+DRIVER_SOURCE = "https://googlechromelabs.github.io/chrome-for-testing/"
+
+
+def _browser_paths(browser: str) -> list[str]:
+    if _WINDOWS:
+        pf, pf86, local = (os.environ.get("ProgramFiles", r"C:\Program Files"),
+                           os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), os.environ.get("LOCALAPPDATA", ""))
+        return {
+            "chrome-headless": [os.path.join(b, "Google", "Chrome", "Application", "chrome.exe") for b in (pf, pf86, local) if b],
+            "edge-headless": [os.path.join(b, "Microsoft", "Edge", "Application", "msedge.exe") for b in (pf86, pf) if b],
+            "firefox-headless": [os.path.join(b, "Mozilla Firefox", "firefox.exe") for b in (pf, pf86) if b],
+        }[browser]
+    names = {"chrome-headless": ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"],
+             "edge-headless": ["microsoft-edge", "microsoft-edge-stable"], "firefox-headless": ["firefox"]}[browser]
+    mac = {"chrome-headless": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+           "edge-headless": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+           "firefox-headless": "/Applications/Firefox.app/Contents/MacOS/firefox"}[browser]
+    return [*(shutil.which(n) for n in names), mac]
+
+
+def browser_version(path: str) -> str | None:
+    """On Windows Chrome and Edge keep a folder named after their version
+    next to the executable; elsewhere the browser prints it."""
+    if _WINDOWS:
+        folder = os.path.dirname(path)
+        versions = [d for d in os.listdir(folder) if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", d) and os.path.isdir(os.path.join(folder, d))]
+        if versions:
+            return max(versions, key=lambda v: tuple(int(x) for x in v.split(".")))
+        if not path.lower().endswith("firefox.exe"):
+            return None
+    ok, out = probe([path, "--version"])
+    m = re.search(r"(\d+\.\d+(?:\.\d+)*)", out) if ok else None
+    return m.group(1) if m else None
+
+
+def _bundled_driver(jar: str, exe: str) -> str | None:
+    """The driver ZAP bundles in its webdriver add-on, extracted once into
+    VISTA's temp folder (ZAP itself unpacks it into its own home)."""
+    import platform
+    import zipfile
+    from .. import config as app_config
+    suffix = ".exe" if _WINDOWS else ""
+    plugin = os.path.join(os.path.dirname(jar), "plugin")
+    addons = sorted(glob.glob(os.path.join(plugin, "webdriver" + ("windows" if _WINDOWS else "macos" if sys.platform == "darwin" else "linux") + "-*.zap")))
+    if not addons:
+        return None
+    addon = addons[-1]
+    want = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "64"
+    try:
+        with zipfile.ZipFile(addon) as z:
+            names = [n for n in z.namelist() if n.endswith("/" + exe + suffix)]
+            name = next((n for n in names if f"/{want}/" in n), None) or (names[0] if names else None)
+            if not name:
+                return None
+            dest_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), "zap-webdriver", os.path.splitext(os.path.basename(addon))[0])
+            dest = os.path.join(dest_dir, os.path.normpath(name))
+            if not os.path.isfile(dest):
+                z.extract(name, dest_dir)
+                if not _WINDOWS:
+                    os.chmod(dest, 0o755)
+            return dest
+    except (OSError, zipfile.BadZipFile):
+        return None
+
+
+def driver_version(path: str) -> str | None:
+    ok, out = probe([path, "--version"])
+    m = re.search(r"(?:ChromeDriver|WebDriver|geckodriver)\s+(\d+\.\d+(?:\.\d+)*)", out) if ok else None
+    return m.group(1) if m else None
+
+
+def _major(version: str | None) -> int | None:
+    m = _MAJOR.match(version or "")
+    return int(m.group(1)) if m else None
+
+
+def detect_ajax(jar: str) -> dict:
+    """Which browser the AJAX spider can use. A driver must exist and, for
+    Chrome and Edge, share the browser's major version: a mismatched driver
+    fails, and ZAP is never allowed to download one."""
+    info = {"available": False, "browser": None, "browser_version": None, "driver": None, "driver_version": None,
+            "message": None}
+    notes = []
+    for browser, exe, env, must_match in AJAX_BROWSERS:
+        found = _existing(_browser_paths(browser))
+        if not found:
+            continue
+        version = browser_version(found[0])
+        drivers = _existing([_env_path(env), shutil.which(exe), _bundled_driver(jar, exe)])
+        label = {"chrome-headless": "Chrome", "edge-headless": "Edge", "firefox-headless": "Firefox"}[browser]
+        if not drivers:
+            notes.append(f"{label} {version or ''} has no {exe} (set {env})".replace("  ", " "))
+            continue
+        seen = []
+        for d in drivers:
+            dv = driver_version(d)
+            seen.append(dv or "unknown")
+            if dv and (not must_match or (_major(dv) is not None and _major(dv) == _major(version))):
+                info.update(available=True, browser=browser, browser_version=version, driver=d, driver_version=dv)
+                return info
+        notes.append(f"{label} {version or 'unknown version'} needs {exe} {_major(version) or ''}; found {', '.join(seen)}")
+    info["message"] = ("The AJAX spider needs a browser and a driver of the same version. "
+                       + ("; ".join(notes) + ". " if notes else "No Chrome, Edge or Firefox was found. ")
+                       + f"Put a matching chromedriver on PATH or set VISTA_CHROMEDRIVER_PATH ({DRIVER_SOURCE}).")
+    return info
+
+
 def detect_zap(cfg: dict) -> dict:
     java = detect_java(cfg)
     info = {"name": "zap", "label": "OWASP ZAP", "installed": False, "path": None, "version": None,
@@ -460,6 +576,10 @@ def detect_zap(cfg: dict) -> dict:
         info.update(health="error", message=java["message"])
         return info
     info.update(installed=True, health="ready")
+    try:
+        info["ajax_spider"] = detect_ajax(jar)
+    except Exception as exc:  # detection must never take the API down
+        info["ajax_spider"] = {"available": False, "message": f"AJAX spider check failed: {exc}"[:300]}
     return info
 
 
@@ -480,6 +600,8 @@ ZAP_OPTIONS = {
     "spider_minutes": {"min": 1, "max": 60, "default": 3},
     "active_minutes": {"min": 1, "max": 120, "default": 10},
     "timeout_seconds": {"min": 300, "max": 6 * 3600},
+    "ajax_spider": {"default": False},
+    "ajax_minutes": {"min": 1, "max": 60, "default": 5},
 }
 
 

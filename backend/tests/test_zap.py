@@ -248,3 +248,135 @@ def test_retest_without_the_alert_is_fixed_and_a_failed_run_is_not(client, autho
     fake_scanners.outputs["zap"] = {"stdout": "", "exit": 1, "structured": None, "stderr": "Automation plan failures:\n\tx\n"}
     client.post(f"/api/findings/{second['id']}/verify", json={})
     assert _wait_verified(client, second["id"]) == "VERIFY_FAILED"
+
+
+# ── AJAX spider ───────────────────────────────────────────────────────
+def test_ajax_spider_is_off_by_default_and_validated():
+    opts = zap.parse_options(None, DEFAULTS)
+    assert opts.ajax_spider is False and opts.ajax_minutes == 5
+    assert zap.parse_options({"ajax_spider": True, "ajax_minutes": 12}, DEFAULTS).ajax_minutes == 12
+    for raw, message in (({"ajax_spider": "yes"}, "true or false"), ({"ajax_minutes": 0}, "between 1 and 60"),
+                         ({"ajax_minutes": 61}, "between 1 and 60")):
+        with pytest.raises(zap.OptionError, match=message):
+            zap.parse_options(raw, DEFAULTS)
+
+
+def test_ajax_spider_follows_links_only_inside_the_target():
+    opts = zap.parse_options({"ajax_spider": True, "ajax_minutes": 4}, DEFAULTS)
+    plan = zap.build_plan("http://127.0.0.1:3000/", opts, "C:/tmp", "report", ajax_browser="chrome-headless")
+    assert [j["type"] for j in plan["jobs"]] == ["spider", "spiderAjax", "passiveScan-wait", "report"]
+    p = plan["jobs"][1]["parameters"]
+    assert p["browserId"] == "chrome-headless" and p["maxDuration"] == 4 and p["url"] == "http://127.0.0.1:3000/"
+    assert p["clickDefaultElems"] is False and p["elements"] == ["a"]          # no buttons, no form submits
+    assert p["randomInputs"] is False                                         # nothing typed into forms
+    assert p["inScopeOnly"] is True and p["scopeCheck"] == "Strict" and p["context"] == "vista"
+    with pytest.raises(zap.OptionError, match="needs a browser"):
+        zap.build_plan("http://127.0.0.1:3000/", opts, "C:/tmp", "report")
+
+
+def test_baseline_plan_without_ajax_is_unchanged():
+    plan = zap.build_plan("http://127.0.0.1:3000/", zap.parse_options(None, DEFAULTS), "C:/tmp", "report",
+                          ajax_browser="chrome-headless")
+    assert "spiderAjax" not in [j["type"] for j in plan["jobs"]]
+
+
+def test_command_points_zap_at_the_matched_driver_and_runs_offline():
+    args = zap.build_command("C:\\java.exe", "C:\\ZAP\\zap-2.17.0.jar", "C:\\home", "C:\\plan.yaml",
+                             browser="chrome-headless", driver="C:\\drivers\\chromedriver.exe")
+    assert args[args.index("-config") + 1] == "selenium.chromeDriver=C:\\drivers\\chromedriver.exe"
+    assert args.index("-config") < args.index("-autorun") and args[-1] == "C:\\plan.yaml"
+    assert "-config" not in zap.build_command("C:\\java.exe", "C:\\z.jar", "C:\\home", "C:\\plan.yaml")
+    env = zap.process_env({"PATH": "x"})
+    assert env["SE_OFFLINE"] == "true" and env["SE_AVOID_STATS"] == "true" and env["PATH"] == "x"
+
+
+def _fake_browsers(monkeypatch, *, chrome=None, edge=None, firefox=None, drivers=None):
+    """Browsers as {path: version}; drivers as {path: version}."""
+    installed = {"chrome-headless": chrome, "edge-headless": edge, "firefox-headless": firefox}
+    drivers = drivers or {}
+    monkeypatch.setattr(registry, "_browser_paths", lambda b: [b] if installed[b] else [])
+    monkeypatch.setattr(registry, "_existing", lambda paths: [p for p in paths if p and (p in installed or p in drivers)])
+    monkeypatch.setattr(registry, "browser_version", lambda path: installed[path])
+    monkeypatch.setattr(registry, "driver_version", lambda path: drivers.get(path))
+    monkeypatch.setattr(registry.shutil, "which", lambda name: name if name in drivers else None)
+    monkeypatch.setattr(registry, "_bundled_driver", lambda jar, exe: f"bundled-{exe}" if f"bundled-{exe}" in drivers else None)
+
+
+def test_ajax_needs_a_driver_of_the_browsers_major_version(monkeypatch):
+    for var in ("VISTA_CHROMEDRIVER_PATH", "VISTA_EDGEDRIVER_PATH", "VISTA_GECKODRIVER_PATH"):
+        monkeypatch.delenv(var, raising=False)
+    # this machine: Chrome 159 with ZAP's bundled ChromeDriver 143, Edge without a driver
+    _fake_browsers(monkeypatch, chrome="159.0.8154.59", edge="159.0.4402.55", drivers={"bundled-chromedriver": "143.0.7499.42"})
+    info = registry.detect_ajax("C:\\ZAP\\zap-2.17.0.jar")
+    assert info["available"] is False
+    assert "Chrome 159.0.8154.59 needs chromedriver 159; found 143.0.7499.42" in info["message"]
+    assert "Edge 159.0.4402.55 has no msedgedriver" in info["message"] and "VISTA_CHROMEDRIVER_PATH" in info["message"]
+
+
+def test_ajax_uses_a_matching_driver_from_path(monkeypatch):
+    monkeypatch.delenv("VISTA_CHROMEDRIVER_PATH", raising=False)
+    _fake_browsers(monkeypatch, chrome="159.0.8154.59",
+                   drivers={"bundled-chromedriver": "143.0.7499.42", "chromedriver": "159.0.8154.10"})
+    info = registry.detect_ajax("C:\\ZAP\\zap-2.17.0.jar")
+    assert info["available"] and info["browser"] == "chrome-headless" and info["driver"] == "chromedriver"
+    assert info["driver_version"] == "159.0.8154.10"
+
+
+def test_firefox_drivers_need_no_version_match(monkeypatch):
+    _fake_browsers(monkeypatch, firefox="140.0", drivers={"bundled-geckodriver": "0.36.0"})
+    info = registry.detect_ajax("C:\\ZAP\\zap-2.17.0.jar")
+    assert info["available"] and info["browser"] == "firefox-headless" and info["driver"] == "bundled-geckodriver"
+
+
+def test_no_browser_at_all(monkeypatch):
+    _fake_browsers(monkeypatch)
+    assert "No Chrome, Edge or Firefox was found" in registry.detect_ajax("C:\\ZAP\\zap.jar")["message"]
+
+
+def _zap_with_ajax(monkeypatch, fake_scanners, ajax):
+    original = fake_scanners.info
+    monkeypatch.setattr(fake_scanners, "info", lambda name: {**original(name), **({"ajax_spider": ajax} if name == "zap" else {})})
+
+
+def test_an_unavailable_ajax_spider_is_refused_before_a_scan_starts(client, authorized_asset, fake_scanners, monkeypatch):
+    _zap_with_ajax(monkeypatch, fake_scanners, {"available": False, "message": "Chrome 159 needs chromedriver 159"})
+    resp = start_scan(client, target="http://127.0.0.1:8099/", scanners=["zap"], options={"zap": {"ajax_spider": True}})
+    assert resp.status_code == 409 and "chromedriver 159" in resp.json["error"]
+    assert fake_scanners.calls == []
+    ok = start_scan(client, target="http://127.0.0.1:8099/", scanners=["zap"])     # without it, ZAP still runs
+    assert ok.status_code == 201
+    wait_for_scan(client, ok.json["id"])
+
+
+def test_zap_job_runs_the_ajax_spider_with_the_matched_browser(client, authorized_asset, fake_scanners, monkeypatch):
+    _zap_with_ajax(monkeypatch, fake_scanners, {"available": True, "browser": "chrome-headless",
+                                                "driver": "C:\\drivers\\chromedriver.exe", "driver_version": "159.0"})
+    scan = wait_for_scan(client, start_scan(client, target="http://127.0.0.1:8099/", scanners=["zap"],
+                                            options={"zap": {"ajax_spider": True, "ajax_minutes": 3}}).json["id"])
+    assert scan["jobs"][0]["status"] == "completed"
+    ajax = next(j for j in fake_scanners.zap_plan["jobs"] if j["type"] == "spiderAjax")
+    assert ajax["parameters"]["browserId"] == "chrome-headless" and ajax["parameters"]["maxDuration"] == 3
+    args = fake_scanners.calls[-1]
+    assert "selenium.chromeDriver=C:\\drivers\\chromedriver.exe" in args
+    assert fake_scanners.envs["zap"]["SE_OFFLINE"] == "true"
+
+
+def test_ajax_availability_that_changes_before_the_run_fails_the_job_without_traffic(client, authorized_asset, fake_scanners, monkeypatch):
+    # Available when the scan is submitted; gone by the time the job starts (Chrome updated meanwhile).
+    lookups = []
+    original = fake_scanners.info
+
+    def info(name):
+        base = original(name)
+        if name != "zap":
+            return base
+        lookups.append(name)
+        ajax = ({"available": True, "browser": "chrome-headless", "driver": r"C:\d.exe"} if len(lookups) == 1
+                else {"available": False, "message": "Chrome was updated: needs chromedriver 160"})
+        return {**base, "ajax_spider": ajax}
+    monkeypatch.setattr(fake_scanners, "info", info)
+    resp = start_scan(client, target="http://127.0.0.1:8099/", scanners=["zap"], options={"zap": {"ajax_spider": True}})
+    assert resp.status_code == 201
+    job = wait_for_scan(client, resp.json["id"])["jobs"][0]
+    assert job["status"] == "failed" and "chromedriver 160" in job["error"]
+    assert fake_scanners.calls == [] and fake_scanners.published == {}   # ZAP never started

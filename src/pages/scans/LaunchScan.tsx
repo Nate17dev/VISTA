@@ -43,6 +43,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const [rateLimit, setRateLimit] = useState(50);
   const [zapMode, setZapMode] = useState<'baseline' | 'active'>('baseline');
   const [spiderMinutes, setSpiderMinutes] = useState(3);
+  const [ajaxSpider, setAjaxSpider] = useState(false);
+  const [ajaxMinutes, setAjaxMinutes] = useState(5);
   const [confirmed, setConfirmed] = useState(false);
   const [mode, setMode] = useState<LaunchMode>(initialMode);
   const [name, setName] = useState('');
@@ -68,6 +70,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       setRateLimit(editing.options.nuclei?.rate_limit ?? 50);
       setZapMode(editing.options.zap?.mode === 'active' ? 'active' : 'baseline');
       setSpiderMinutes(editing.options.zap?.spider_minutes ?? 3);
+      setAjaxSpider(editing.options.zap?.ajax_spider === true);
+      setAjaxMinutes(editing.options.zap?.ajax_minutes ?? 5);
       setName(editing.name);
       setCadence(editing.cadence);
       setWeekday(editing.weekday ?? 6);
@@ -78,6 +82,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setSelectedAsset(assetId ?? authorized[0]?.id ?? '');
     setUrl('');
     setZapMode('baseline');
+    setAjaxSpider(false);
     setName('');
     setCadence('weekly');
     setWeekday(6);
@@ -87,6 +92,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   }, [open, assetId, authorized, available, editing, initialMode]);
 
   const asset = authorized.find((a) => a.id === selectedAsset);
+  const ajax = registry?.find((s) => s.name === 'zap')?.ajax_spider;
+  const ajaxOn = ajaxSpider && ajax?.available === true;
   const urlValid = !url.trim() || (asset ? urlOnHost(url.trim(), asset.host) : false);
   const zapNeedsUrl = chosen.has('zap') && !url.trim();
   const scheduling = mode === 'schedule';
@@ -107,7 +114,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setError(null);
     const options: ScanOptions = {};
     if (chosen.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit };
-    if (chosen.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes };
+    if (chosen.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}) };
     if (scheduling) {
       const input = {
         name: scheduleName,
@@ -313,6 +320,25 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
               <Field label="Spider time limit (minutes)" hint="1 – 60" className="max-w-[200px]">
                 {(id) => <Input id={id} type="number" min={1} max={60} value={spiderMinutes} onChange={(e) => setSpiderMinutes(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />}
               </Field>
+              <div className="border-t border-line pt-3">
+                <label className={cn('flex items-start gap-3', ajax?.available ? 'cursor-pointer' : 'cursor-not-allowed opacity-70')}>
+                  <input type="checkbox" className="mt-0.5 accent-accent" disabled={!ajax?.available} checked={ajaxOn} onChange={(e) => setAjaxSpider(e.target.checked)} />
+                  <span className="text-xs leading-relaxed text-ink-muted">
+                    <span className="font-medium text-ink">AJAX spider</span>
+                    {ajax?.available && ajax.browser && <span className="ml-1.5 font-mono text-2xs text-ink-faint">{ajax.browser.replace('-headless', '')} {ajax.browser_version}</span>}
+                    <span className="block">
+                      Opens the app in a headless browser to find pages built by JavaScript (single-page apps). It follows links only: no buttons are clicked and
+                      nothing is typed into forms. Slower; adds its own time limit.
+                    </span>
+                    {!ajax?.available && <span className="mt-1 block text-warn">{ajax?.message ?? 'Not available: ZAP did not report a usable browser.'}</span>}
+                  </span>
+                </label>
+                {ajaxOn && (
+                  <Field label="AJAX spider time limit (minutes)" hint="1 – 60" className="mt-3 max-w-[200px]">
+                    {(id) => <Input id={id} type="number" min={1} max={60} value={ajaxMinutes} onChange={(e) => setAjaxMinutes(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />}
+                  </Field>
+                )}
+              </div>
             </section>
           )}
 

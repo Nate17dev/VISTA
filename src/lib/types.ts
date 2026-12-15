@@ -360,6 +360,14 @@ export interface ScannerInfo {
   } | null;
   perl?: { available: boolean; path: string | null; version: string | null; message: string | null };
   java?: { available: boolean; path: string | null; version: string | null; message: string | null };
+  /** ZAP only: whether its AJAX spider has a browser with a matching driver */
+  ajax_spider?: {
+    available: boolean;
+    browser?: 'chrome-headless' | 'edge-headless' | 'firefox-headless' | null;
+    browser_version?: string | null;
+    driver_version?: string | null;
+    message: string | null;
+  };
   formats?: string[];
   ssl_support?: boolean | null;
 }
@@ -456,7 +464,7 @@ export interface ScanOptions {
     timeout_seconds?: number;
   };
   nikto?: { port?: number; ssl?: 'auto' | 'force' | 'disable'; timeout_seconds?: number };
-  zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number };
+  zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number; ajax_spider?: boolean; ajax_minutes?: number };
 }
 
 /* ── PDF security scanner ───────────────────────────────────────── */

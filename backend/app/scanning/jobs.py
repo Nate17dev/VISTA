@@ -116,6 +116,9 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
         return {"scanner": "nikto", "target": target.host, "config": config}
     if name == "zap":
         opts = zap.parse_options(raw_options, cfg)
+        ajax = info.get("ajax_spider") or {}
+        if opts.ajax_spider and not ajax.get("available"):
+            raise SubmissionError(ajax.get("message") or "the AJAX spider is unavailable on this machine", 409)
         return {"scanner": "zap", "target": zap.target_url(target), "config": opts.to_dict()}
     if raw_options:
         raise SubmissionError("nmap takes no options")
@@ -437,6 +440,9 @@ def _execute(app, job_id: str) -> None:
         elif job.scanner == "zap":
             opts = zap.ZapOptions(**{k: v for k, v in config.items() if k in zap.ZapOptions.__dataclass_fields__})
             java = (info.get("java") or {}).get("path")
+            ajax = (info.get("ajax_spider") or {}) if opts.ajax_spider else {}
+            if opts.ajax_spider and not ajax.get("available"):
+                return _finish(job, "failed", ajax.get("message") or "the AJAX spider is unavailable on this machine")
             zap_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"zap-{job.id}")
             os.makedirs(zap_dir, exist_ok=True)
             found = discovery.discover(job.target)
@@ -449,12 +455,13 @@ def _execute(app, job_id: str) -> None:
             share = any(j.scanner == "nuclei" for j in scan.jobs)
             urls_file = os.path.join(zap_dir, "urls.txt").replace("\\", "/") if share else None
             plan = zap.build_plan(job.target, opts, zap_dir.replace("\\", "/"), "report", seeds=found.seeds,
-                                  openapi_file=openapi_file, urls_file=urls_file)
+                                  openapi_file=openapi_file, urls_file=urls_file, ajax_browser=ajax.get("browser"))
             plan_path = os.path.join(zap_dir, "plan.yaml")
             with open(plan_path, "w", encoding="utf-8") as fh:
                 json.dump(plan, fh)   # JSON is valid YAML
             output_file = os.path.join(zap_dir, "report.json")
-            args = zap.build_command(java, info["path"], os.path.join(zap_dir, "home"), plan_path)
+            args = zap.build_command(java, info["path"], os.path.join(zap_dir, "home"), plan_path,
+                                     browser=ajax.get("browser"), driver=ajax.get("driver"))
             # The plan's own limits stop ZAP; this is the backstop.
             timeout = opts.timeout_seconds
             zap_progress = zap.Progress(plan)
@@ -494,7 +501,8 @@ def _execute(app, job_id: str) -> None:
                              on_stderr=on_stderr if scanner == "nuclei" else None,
                              capture=scanner != "nuclei",
                              cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap") else None,
-                             env=registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto" else None)
+                             env=(registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto"
+                                  else zap.process_env(dict(os.environ)) if scanner == "zap" else None))
         if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:
             remaining = timeout - (time.monotonic() - began)
             if remaining < 30:
