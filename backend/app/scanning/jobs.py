@@ -20,7 +20,7 @@ from .. import audit
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, zap
+from . import discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -540,6 +540,11 @@ def _execute(app, job_id: str) -> None:
                         pass
             findings, used = nikto.parse_output(structured, opts.format, result.stdout)
             nikto_failures = nikto.failures(structured, opts.format, result.stdout)
+            if findings and not (nikto_failures or result.cancelled or result.timed_out):
+                checked = soft404.check(findings, soft404.nikto_origin(job.target, config["port"], config.get("use_ssl")))
+                findings = checked.kept
+                if checked.dropped or checked.unchecked:
+                    notes["soft_404"] = checked.summary()
             job.parser = used
             db.session.commit()
             for f in findings:

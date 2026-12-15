@@ -1,0 +1,280 @@
+{
+  "report": {
+    "product": "VISTA - Vulnerability Intelligence & Security Testing Assistant",
+    "generated_at": "2026-12-15T16:08:02+00:00",
+    "note": "Findings are scanner results; AI sections are generated interpretations and are labelled as such.",
+    "options": {
+      "audience": "technical",
+      "redact": false,
+      "sections": [
+        "scanners",
+        "findings",
+        "ai",
+        "remediation",
+        "verification",
+        "timeline"
+      ]
+    },
+    "audience": "technical"
+  },
+  "scan": {
+    "id": "a0a04496-7990-4da3-8176-80661f5667be",
+    "target": "http://127.0.0.1:3000/",
+    "host": "127.0.0.1",
+    "environment": "lab",
+    "authorization_ref": "LAB-JUICESHOP-ACCURACY",
+    "permission_confirmed_by": "accuracy-test",
+    "status": "completed",
+    "started_at": "2026-12-15T16:04:41.970355+00:00",
+    "finished_at": "2026-12-15T16:07:39.025962+00:00",
+    "core_score": 94.0,
+    "open_ports": 0
+  },
+  "scanners": [
+    {
+      "scanner": "nikto",
+      "version": "2.6.1",
+      "status": "completed",
+      "exit_code": 0,
+      "findings": 6,
+      "configuration": {
+        "port": 3000,
+        "ssl": "auto",
+        "request_timeout": 10,
+        "timeout_seconds": 1200,
+        "format": "json",
+        "use_ssl": false
+      },
+      "error": null
+    }
+  ],
+  "summary": {
+    "findings": 6,
+    "severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 0,
+      "unclassified": 6
+    },
+    "cvss": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "none": 0,
+      "unavailable": 6
+    }
+  },
+  "findings": [
+    {
+      "id": "12496e89-c6e5-4e05-93ec-cfb2d16d9f88",
+      "title": "/robots.txt: Entry '/ftp/' is returned a non-forbidden or redirect HTTP code (200).",
+      "scanner": "nikto",
+      "severity": "unclassified",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "/ftp/",
+      "port": 3000,
+      "method": "GET",
+      "template_id": null,
+      "scanner_ref": "999997",
+      "description": "/robots.txt: Entry '/ftp/' is returned a non-forbidden or redirect HTTP code (200).",
+      "references": [
+        "https://portswigger.net/kb/issues/00600600_robots-txt-file"
+      ],
+      "evidence": "{\"id\": \"999997\", \"method\": \"GET\", \"msg\": \"/robots.txt: Entry '/ftp/' is returned a non-forbidden or redirect HTTP code (200).\", \"references\": \"https://portswigger.net/kb/issues/00600600_robots-txt-file\", \"url\": \"/ftp/\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T16:07:39.011489+00:00",
+      "rule_based_diagnosis": "nikto reported this as informational context about port 3000 rather than a direct vulnerability.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "884278df-4915-464c-9b60-ba823005adbb",
+      "title": "Retrieved access-control-allow-origin header: \\*.",
+      "scanner": "nikto",
+      "severity": "unclassified",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "/",
+      "port": 3000,
+      "method": "GET",
+      "template_id": null,
+      "scanner_ref": "000287",
+      "description": "Retrieved access-control-allow-origin header: \\*.",
+      "references": [],
+      "evidence": "{\"id\": \"000287\", \"method\": \"GET\", \"msg\": \"Retrieved access-control-allow-origin header: \\\\*.\", \"references\": \"\", \"url\": \"/\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T16:07:39.006728+00:00",
+      "rule_based_diagnosis": "The 3000 service does not set the  \\*. header, leaving responses without a browser-enforced protection that other services on this host do set.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "2b26de80-9b94-431b-9812-0011bb22db64",
+      "title": "Suggested security header missing: strict-transport-security.",
+      "scanner": "nikto",
+      "severity": "unclassified",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "/",
+      "port": 3000,
+      "method": "GET",
+      "template_id": null,
+      "scanner_ref": "013587",
+      "description": "Suggested security header missing: strict-transport-security.",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security"
+      ],
+      "evidence": "{\"id\": \"013587\", \"method\": \"GET\", \"msg\": \"Suggested security header missing: strict-transport-security.\", \"references\": \"https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security\", \"url\": \"/\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T16:07:39.013244+00:00",
+      "rule_based_diagnosis": "The 3000 service does not set the  strict-transport-security. header, leaving responses without a browser-enforced protection that other services on this host do set.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "235ce110-82ef-4624-9b8f-39a3f55896e5",
+      "title": "This might be interesting.",
+      "scanner": "nikto",
+      "severity": "unclassified",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "/ftp/",
+      "port": 3000,
+      "method": "GET",
+      "template_id": null,
+      "scanner_ref": "001675",
+      "description": "This might be interesting.",
+      "references": [],
+      "evidence": "{\"id\": \"001675\", \"method\": \"GET\", \"msg\": \"This might be interesting.\", \"references\": \"\", \"url\": \"/ftp/\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T16:07:39.013980+00:00",
+      "rule_based_diagnosis": "nikto reported this as informational context about port 3000 rather than a direct vulnerability.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "21171d5c-293e-4d88-a3d8-3b45dc046e11",
+      "title": "Uncommon header(s) 'x-recruiting' found, with contents: /#/jobs.",
+      "scanner": "nikto",
+      "severity": "unclassified",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "/",
+      "port": 3000,
+      "method": "GET",
+      "template_id": null,
+      "scanner_ref": "999100",
+      "description": "Uncommon header(s) 'x-recruiting' found, with contents: /#/jobs.",
+      "references": [],
+      "evidence": "{\"id\": \"999100\", \"method\": \"GET\", \"msg\": \"Uncommon header(s) 'x-recruiting' found, with contents: /#/jobs.\", \"references\": \"\", \"url\": \"/\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T16:07:39.009137+00:00",
+      "rule_based_diagnosis": "The 3000 service does not set the  /#/jobs. header, leaving responses without a browser-enforced protection that other services on this host do set.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    },
+    {
+      "id": "d3b5d1b8-a02c-4f12-8d71-c4c016bb8ee6",
+      "title": "contains 1 entry which should be manually viewed.",
+      "scanner": "nikto",
+      "severity": "unclassified",
+      "cvss": null,
+      "ai_proposed_cvss": null,
+      "cve_ids": [],
+      "url": "/robots.txt",
+      "port": 3000,
+      "method": "GET",
+      "template_id": null,
+      "scanner_ref": "999996",
+      "description": "contains 1 entry which should be manually viewed.",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Glossary/Robots.txt"
+      ],
+      "evidence": "{\"id\": \"999996\", \"method\": \"GET\", \"msg\": \"contains 1 entry which should be manually viewed.\", \"references\": \"https://developer.mozilla.org/en-US/docs/Glossary/Robots.txt\", \"url\": \"/robots.txt\"}",
+      "verification": "UNVERIFIED",
+      "detected_at": "2026-12-15T16:07:39.012418+00:00",
+      "rule_based_diagnosis": "nikto reported this as informational context about port 3000 rather than a direct vulnerability.",
+      "ai_analysis": null,
+      "remediation": null,
+      "kev": null,
+      "epss": null
+    }
+  ],
+  "remediation_summary": {},
+  "verification_summary": {
+    "UNVERIFIED": 6
+  },
+  "timeline": [
+    {
+      "ts": "2026-12-15T16:04:41.976480+00:00",
+      "kind": "scan",
+      "action": "started",
+      "actor": "accuracy-test",
+      "message": "Scan of http://127.0.0.1:3000/ started with nikto; permission confirmed by accuracy-test (authorization LAB-JUICESHOP-ACCURACY)"
+    },
+    {
+      "ts": "2026-12-15T16:07:39.019904+00:00",
+      "kind": "scan",
+      "action": "job_completed",
+      "actor": "accuracy-test",
+      "message": "nikto scan of 127.0.0.1 completed: 6 findings"
+    },
+    {
+      "ts": "2026-12-15T16:07:39.028792+00:00",
+      "kind": "scan",
+      "action": "completed",
+      "actor": null,
+      "message": "Scan of http://127.0.0.1:3000/ completed: 6 findings, score 94"
+    }
+  ],
+  "kev_summary": {
+    "source": "CISA KEV catalog",
+    "catalog": {
+      "available": false,
+      "count": 0,
+      "catalog_version": null,
+      "date_released": null,
+      "age_days": null,
+      "stale": true,
+      "path": "C:\\Users\\mugil\\AppData\\Local\\Temp\\claude\\s\\684285364143\\scratchpad\\accuracy\\home\\tools\\intel\\kev_catalog.json"
+    },
+    "findings_matched": 0
+  },
+  "epss_summary": {
+    "source": "FIRST EPSS",
+    "scores": {
+      "available": false,
+      "count": 0,
+      "model_version": null,
+      "score_date": null,
+      "age_days": null,
+      "stale": true,
+      "path": "C:\\Users\\mugil\\AppData\\Local\\Temp\\claude\\s\\684285364143\\scratchpad\\accuracy\\home\\tools\\intel\\epss_scores.sqlite3"
+    },
+    "findings_high": 0,
+    "high_threshold": 0.5
+  },
+  "executive_summary": {
+    "source": "Composed from the scan data by VISTA (not AI-generated)",
+    "text": "The scan of http://127.0.0.1:3000/ recorded 6 findings, none of them critical or high severity. Its core score is 94 out of 100 (100 means nothing was found)."
+  }
+}

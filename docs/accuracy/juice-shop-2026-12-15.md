@@ -179,3 +179,15 @@ Nikto was not part of runs 1 to 3. After run 3 it was set up: Strawberry Perl 5.
 | Shell/database history files, `.htpasswd`, `JAMonAdmin.jsp`, 11 `*.json` files, `/public/` | 19 | **False positives.** Juice Shop returns its home page, with status 200, for any unknown address. Every one of these responses was byte-identical to the home page. |
 
 **What this shows:** Nikto adds the one easy finding the other scanners missed, the `/ftp/` listing. But on a single-page app it reports about three false positives for every real finding, because it mistakes the app's catch-all page for real files. A filter that compares each Nikto hit with the response to a random, non-existent address would remove all 19 here.
+
+### Nikto with the catch-all check
+
+**Built after the scan above.** When Nikto finishes, VISTA fetches each reported path once, together with an address that cannot exist (same folder, same extension). If both answers have the same status and practically the same body (98% alike or more), the finding is the site's catch-all page and is dropped. The root page, findings without a path, and anything that cannot be fetched are always kept. Dropped findings are listed in the job's notes (`soft_404`), not hidden.
+
+Same Nikto scan of Juice Shop, re-run with the check (3 min including the check). Raw output is in [`juice-shop-2026-12-15/nikto-filtered/`](juice-shop-2026-12-15/nikto-filtered/).
+
+| | Before | After |
+|---|---|---|
+| Findings | 25 | **6** |
+| Real findings kept (`/ftp/` ×2, `robots.txt`, CORS, `x-recruiting`, HSTS note) | 6 | 6 |
+| False positives | 19 | **0** (all 19 dropped and listed in the notes) |
