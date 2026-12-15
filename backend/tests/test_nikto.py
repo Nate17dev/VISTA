@@ -148,3 +148,42 @@ def test_identity_key_matches_earlier_vista_versions():
 def test_raw_output_is_preserved_as_evidence():
     f = nikto.parse_json(JSON_25)[0]
     assert json.loads(f.evidence)["id"] == "999986"
+
+
+# ── Nikto 2.6: bracketed ids, and FAIL entries that are not findings ──
+# Captured from Nikto 2.6.1 against a local OWASP Juice Shop (2026-12-15).
+JSON_26_FAIL = json.dumps([{"host": "127.0.0.1", "ip": "127.0.0.1", "port": "3000", "vulnerabilities": [
+    {"id": "FAIL", "method": "GET", "msg": "Unable to connect to 127.0.0.1:3000.", "references": "", "url": "/"}]}])
+
+TEXT_26 = r"""- Nikto v2.6.1
+---------------------------------------------------------------------------
++ Target IP:          127.0.0.1
++ Target Hostname:    127.0.0.1
++ Target Port:        3000
+---------------------------------------------------------------------------
++ [000287] /: Retrieved access-control-allow-origin header: \*.
++ [999100] /: Uncommon header(s) 'x-recruiting' found, with contents: /#/jobs.
+"""
+
+
+def test_nikto_26_text_ids_in_brackets():
+    first, second = nikto.parse_text(TEXT_26)
+    assert first.scanner_ref == "000287" and first.url == "/"
+    assert first.title.startswith("Retrieved access-control-allow-origin")
+    assert second.scanner_ref == "999100"
+
+
+def test_fail_entry_is_a_failure_not_a_finding():
+    assert nikto.parse_json(JSON_26_FAIL) == []
+    assert nikto.failures(JSON_26_FAIL, "json", "") == ["Unable to connect to 127.0.0.1:3000."]
+    line = "+ [FAIL] Unable to connect to 127.0.0.1:3000."
+    assert nikto.parse_text_line(line) is None
+    assert nikto.failures(None, "json", line) == ["Unable to connect to 127.0.0.1:3000."]
+    csv_fail = '"127.0.0.1","127.0.0.1","3000","FAIL","GET","/","Unable to connect to 127.0.0.1:3000."'
+    assert nikto.parse_csv(csv_fail) == []
+    assert nikto.failures(csv_fail, "csv", "") == ["Unable to connect to 127.0.0.1:3000."]
+
+
+def test_a_normal_run_reports_no_failures():
+    assert nikto.failures(JSON_25, "json", TEXT) == []
+    assert nikto.failures(CSV_25, "csv", TEXT) == []

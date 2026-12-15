@@ -152,6 +152,16 @@ def test_nikto_job_parses_its_structured_output(client, authorized_asset, fake_s
     assert finding["scanner"] == "nikto" and finding["severity"] == "unclassified" and finding["cvss_score"] is None
 
 
+
+def test_nikto_that_cannot_connect_fails_the_job_without_a_finding(client, authorized_asset, fake_scanners):
+    fake_scanners.outputs["nikto"]["structured"] = json.dumps([{"host": "127.0.0.1", "port": "3000", "vulnerabilities": [
+        {"id": "FAIL", "method": "GET", "url": "/", "msg": "Unable to connect to 127.0.0.1:3000."}]}])
+    scan = wait_for_scan(client, start_scan(client, target="http://127.0.0.1:3000/", scanners=["nikto"]).json["id"])
+    job = scan["jobs"][0]
+    assert job["status"] == "failed" and job["findings_count"] == 0
+    assert "could not test the target" in job["error"] and "Unable to connect to 127.0.0.1:3000." in job["error"]
+    assert client.get(f"/api/scans/{scan['id']}/findings").json == []
+
 def test_duplicate_scan_of_the_same_target_is_refused(client, authorized_asset, fake_scanners):
     fake_scanners.outputs["nuclei"]["block"] = True
     first = start_scan(client, scanners=["nuclei"]).json

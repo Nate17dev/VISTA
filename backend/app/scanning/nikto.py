@@ -89,7 +89,16 @@ _TEXT_HEADERS = ("target ip:", "target hostname:", "target port:", "start time:"
                  "nikto v", "scan terminated", "error limit", "requests:", "root page / redirects")
 # "+ 8102 requests: 0 error(s) and 3 item(s) reported on remote host", "+ 1 host(s) tested"
 _TEXT_SUMMARY = re.compile(r"^\d+ (requests?:.*item\(s\) reported|host\(s\) tested)", re.I)
-_TEXT_FINDING = re.compile(r"^\+\s+(?:(?P<ref>OSVDB-\d+|\d{6}):\s*)?(?:(?P<uri>/\S*?):\s+)?(?P<msg>.+)$")
+# "+ OSVDB-3268: /backup/: msg" (2.1 - 2.5) and "+ [000287] /: msg" (2.6)
+_TEXT_FINDING = re.compile(r"^\+\s+(?:\[?(?P<ref>OSVDB-\d+|\d{6})\]?:?\s+)?(?:(?P<uri>/\S*?):\s+)?(?P<msg>.+)$")
+# "+ [FAIL] Unable to connect to 127.0.0.1:3000." - Nikto could not test the target. Not a finding.
+_TEXT_FAIL = re.compile(r"^\+\s+\[FAIL\]:?\s*(?P<msg>.+)$", re.I)
+
+
+def _is_fail(ref) -> bool:
+    """Nikto 2.6 reports a target it could not test as an entry with id
+    'FAIL' in its JSON/CSV output, next to the real findings."""
+    return isinstance(ref, str) and ref.strip().upper() == "FAIL"
 
 
 def _finding(msg: str, *, host=None, ip=None, port=None, method=None, uri=None, ref=None, references=None,
@@ -136,7 +145,7 @@ def parse_json(text: str) -> list[ParsedFinding]:
         if not isinstance(vulns, list):
             continue
         for v in vulns:
-            if not isinstance(v, dict):
+            if not isinstance(v, dict) or _is_fail(v.get("id")):
                 continue
             refs = v.get("references")
             refs = [r.strip() for r in re.split(r"[\s,]+", refs) if r.strip()] if isinstance(refs, str) else []
@@ -159,6 +168,8 @@ def parse_csv(text: str) -> list[ParsedFinding]:
         ref, method = (row[3], row[4]) if len(row) >= 7 else (row[3], None)
         uri = row[5] if len(row) >= 7 else None
         msg = row[-1]
+        if _is_fail(ref):
+            continue
         f = _finding(msg, host=host, ip=ip, port=port, method=method, uri=uri, ref=ref, evidence=",".join(row))
         if f:
             findings.append(f)
@@ -169,7 +180,7 @@ def parse_text_line(line: str) -> ParsedFinding | None:
     """A '+ ...' line from Nikto's normal stdout, or None for banners and
     status lines."""
     line = (line or "").strip()
-    if not line.startswith("+ "):
+    if not line.startswith("+ ") or _TEXT_FAIL.match(line):
         return None
     if line[2:].lower().startswith(_TEXT_HEADERS) or _TEXT_SUMMARY.match(line[2:]):
         return None
@@ -181,6 +192,32 @@ def parse_text_line(line: str) -> ParsedFinding | None:
 
 def parse_text(text: str) -> list[ParsedFinding]:
     return [f for f in (parse_text_line(line) for line in (text or "").splitlines()) if f]
+
+
+def failures(structured: str | None, fmt: str, stdout: str) -> list[str]:
+    """Nikto's own reports that it could not test the target (for example
+    "Unable to connect to host:port."), from the structured file and stdout.
+    A run that has any is a failed run, not an empty one."""
+    found = []
+    if structured and structured.strip():
+        try:
+            if fmt == "json":
+                data = json.loads(structured)
+                for h in data if isinstance(data, list) else [data]:
+                    for v in (h.get("vulnerabilities") if isinstance(h, dict) else None) or []:
+                        if isinstance(v, dict) and _is_fail(v.get("id")):
+                            found.append(as_text(v.get("msg") or v.get("message"), 300))
+            else:
+                for row in csv.reader(io.StringIO(structured)):
+                    if len(row) >= 6 and _is_fail(row[3]):
+                        found.append(as_text(row[-1], 300))
+        except (ValueError, csv.Error):
+            pass
+    for line in (stdout or "").splitlines():
+        m = _TEXT_FAIL.match(line.strip())
+        if m:
+            found.append(as_text(m.group("msg"), 300))
+    return list(dict.fromkeys(f for f in found if f))
 
 
 def parse_output(structured: str | None, fmt: str, stdout: str) -> tuple[list[ParsedFinding], str]:

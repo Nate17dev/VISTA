@@ -1,0 +1,53 @@
+{
+    "asset_id": "8dbecd2d-c0a6-4772-ad08-a6971de2158c",
+    "confirmed_by": "accuracy-test",
+    "core_score": 75.0,
+    "duration_seconds": 183.4,
+    "environment": "lab",
+    "error": null,
+    "finding_count": 25,
+    "finished_at": "2026-12-15T15:53:34.779981+00:00",
+    "id": "023728b3-9d6b-47cc-824d-63efdb35358d",
+    "jobs": [
+        {
+            "config": {
+                "format": "json",
+                "port": 3000,
+                "request_timeout": 10,
+                "ssl": "auto",
+                "timeout_seconds": 1200,
+                "use_ssl": false
+            },
+            "created_at": "2026-12-15T15:50:31.361665+00:00",
+            "duration_seconds": 183.3,
+            "error": null,
+            "exit_code": 0,
+            "findings_count": 25,
+            "finished_at": "2026-12-15T15:53:34.698800+00:00",
+            "id": "2804bb6f-bddd-40e2-99c0-6fe253dac290",
+            "output_bytes": 2973,
+            "output_truncated": false,
+            "parse_notes": null,
+            "parser": "json",
+            "progress": null,
+            "requested_by": "accuracy-test",
+            "scan_id": "023728b3-9d6b-47cc-824d-63efdb35358d",
+            "scanner": "nikto",
+            "scanner_version": "2.6.1",
+            "started_at": "2026-12-15T15:50:31.379148+00:00",
+            "status": "completed",
+            "stderr_tail": null,
+            "target": "127.0.0.1",
+            "warning": null
+        }
+    ],
+    "open_ports": 0,
+    "requested_target": "http://127.0.0.1:3000/",
+    "scanners": [
+        "nikto"
+    ],
+    "stage": null,
+    "started_at": "2026-12-15T15:50:31.339499+00:00",
+    "status": "completed",
+    "target": "127.0.0.1"
+}

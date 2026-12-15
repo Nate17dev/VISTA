@@ -126,7 +126,56 @@ Raw output is in [`juice-shop-2026-12-15/run2/`](juice-shop-2026-12-15/run2/).
 ### What run 2 shows
 
 - **Coverage went up, as intended.** The OpenAPI import put an API endpoint in front of ZAP's attack phase for the first time, and that produced a real new finding. Nuclei tested 16 URLs instead of 1.
-- **It also produced a new kind of mistake.** The path pass treated a *file* (`/ftp/acquisitions.md`) as a base URL, and Nuclei added `/Dockerfile` to it. Juice Shop answers that address with the confidential document, which the template mistook for a Dockerfile. **Fixed after this run:** paths whose last segment looks like a file are no longer used as Nuclei bases. This has unit tests, **but has not yet been re-measured against Juice Shop.**
+- **It also produced a new kind of mistake.** The path pass treated a *file* (`/ftp/acquisitions.md`) as a base URL, and Nuclei added `/Dockerfile` to it. Juice Shop answers that address with the confidential document, which the template mistook for a Dockerfile. **Fixed after this run:** paths whose last segment looks like a file are no longer used as Nuclei bases. This has unit tests and was re-measured in run 3: no Dockerfile findings (see below).
 - **Still missed:**
   - **The `/ftp` directory listing.** Nuclei's directory-listing checks are mostly `info` severity, which VISTA's default severity filter (critical to low) leaves out.
   - **SQL injection in product search, DOM XSS, and the other logic challenges.** Reaching these needs a browser-driven crawl, ZAP's AJAX spider, which needs a headless browser and therefore your approval.
+
+## Run 3: re-measuring the false-positive fix
+
+**Same setup as run 2**, on the build that skips file-like paths as Nuclei bases (commit `2056e7a`).
+
+**Run time:** about 22 minutes:
+- nmap and ZAP in parallel: 3 min
+- Nuclei, both passes: about 19 min
+
+Raw output is in [`juice-shop-2026-12-15/run3/`](juice-shop-2026-12-15/run3/).
+
+**Nuclei did not finish its path pass.** After 42,074 of 57,525 requests (73%), Nuclei decided Juice Shop had stopped responding (repeated connection errors; 221 requests, 1%, failed) and stopped testing it. VISTA recorded the job as failed and the scan as partial, and said so on the job. Juice Shop answered normally a minute later. This was most likely a short overload: other installs were running on the same machine at the time. The path pass in run 2 sent about the same number of requests and completed.
+
+| | Run 2 | Run 3 |
+|---|---|---|
+| Paths found by discovery | 2 | 2 (same) |
+| URLs from ZAP passed on | 42 | 42 |
+| URLs Nuclei tested | 16 | 16 |
+| Nuclei path-pass requests sent | 57,540 (complete) | 42,074 of 57,525 (**stopped at 73%**) |
+| Findings | 10 | 7 |
+| Real weaknesses found | 4 | 4 (the same four) |
+| **"Dockerfile – Detect" false positives** | **3** | **0** |
+
+### What run 3 shows
+
+- **The fix worked as far as this run can tell.** The three Dockerfile false positives are gone, and the four real findings from run 2 are all still found. Because the path pass stopped at 73%, this is not complete proof; the fix itself is also covered by unit tests, which check that file-like paths are never passed to Nuclei.
+- **Nuclei can overwhelm a small target.** A repeat run should use a lower Nuclei rate limit, or confirm the machine is otherwise idle.
+
+## Nikto (after run 3)
+
+Nikto was not part of runs 1 to 3. After run 3 it was set up: Strawberry Perl 5.42.3, Nikto 2.6.1, the `XML::Writer` Perl module, and an allow entry in Windows Defender added by the owner. Two problems then had to be fixed before it worked:
+
+1. **Nikto could not connect to anything.** A bug in LibWhisker, the HTTP library bundled with Nikto: on Windows it hard-codes the Winsock error numbers 10035/10036 for "operation in progress", but current Perl on Windows reports them as 140/112, so every connection attempt counted as a failure. **Patched locally** in `C:\Tools\nikto\program\plugins\LW2.pm` (two lines that also accept Perl's error names). Not a VISTA change.
+2. **VISTA saved that failure as a finding.** Nikto 2.6 writes "Unable to connect" into its JSON output as an entry with id `FAIL`. VISTA stored it as a completed job with one finding. **Fixed in VISTA:** `FAIL` entries (JSON, CSV or text) now mark the job as failed with Nikto's message, and never become findings. VISTA's text parser also now reads Nikto 2.6's bracketed ids (`+ [000287] /: ...`). Covered by new tests.
+
+### Nikto-only scan of Juice Shop
+
+3 minutes, 25 findings. Each one was checked against the live site:
+
+| Finding | Count | Verdict |
+|---|---|---|
+| `/ftp/` returns 200 (listed in robots.txt), and is "interesting" | 2 | **True positive.** It is a directory listing that holds the confidential documents. Runs 1 to 3 did not report it. |
+| `robots.txt` has an entry worth reviewing | 1 | True positive (informational) |
+| CORS header `access-control-allow-origin: *` | 1 | True positive. ZAP reports it too. |
+| Uncommon header `x-recruiting` | 1 | True (informational) |
+| Strict-Transport-Security missing | 1 | Not meaningful here: the lab target is plain HTTP |
+| Shell/database history files, `.htpasswd`, `JAMonAdmin.jsp`, 11 `*.json` files, `/public/` | 19 | **False positives.** Juice Shop returns its home page, with status 200, for any unknown address. Every one of these responses was byte-identical to the home page. |
+
+**What this shows:** Nikto adds the one easy finding the other scanners missed, the `/ftp/` listing. But on a single-page app it reports about three false positives for every real finding, because it mistakes the app's catch-all page for real files. A filter that compares each Nikto hit with the response to a random, non-existent address would remove all 19 here.

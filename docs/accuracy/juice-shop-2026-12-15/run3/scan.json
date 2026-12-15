@@ -1,0 +1,157 @@
+{
+    "asset_id": "8dbecd2d-c0a6-4772-ad08-a6971de2158c",
+    "confirmed_by": "accuracy-test",
+    "core_score": 73.0,
+    "duration_seconds": 1313.2,
+    "environment": "lab",
+    "error": "nuclei: Nuclei stopped testing 127.0.0.1:3000 because it stopped responding (repeated connection errors). The results are incomplete; 1 findings were recorded before that. Try again with a lower rate limit or concurrency.",
+    "finding_count": 7,
+    "finished_at": "2026-12-15T15:42:17.422428+00:00",
+    "id": "e62735db-9964-472d-a28f-7070fe349cb8",
+    "jobs": [
+        {
+            "config": {
+                "categories": [],
+                "concurrency": 10,
+                "exclude_ids": [],
+                "interactsh": false,
+                "rate_limit": 50,
+                "request_timeout": 10,
+                "severities": [
+                    "critical",
+                    "high",
+                    "medium",
+                    "low"
+                ],
+                "tags": [],
+                "timeout_seconds": 1800
+            },
+            "created_at": "2026-12-15T15:20:24.268386+00:00",
+            "duration_seconds": 1124.7,
+            "error": "Nuclei stopped testing 127.0.0.1:3000 because it stopped responding (repeated connection errors). The results are incomplete; 1 findings were recorded before that. Try again with a lower rate limit or concurrency.",
+            "exit_code": 0,
+            "findings_count": 1,
+            "finished_at": "2026-12-15T15:42:17.413865+00:00",
+            "id": "83ea3075-3968-47dc-bc1a-28fe16ef6de1",
+            "output_bytes": 29222,
+            "output_truncated": false,
+            "parse_notes": {
+                "discovery": {
+                    "notes": [
+                        "robots.txt: 1 paths, 0 sitemaps",
+                        "/sitemap.xml: 0 URLs",
+                        "OpenAPI document at /api-docs/swagger-ui-init.js: 1 paths"
+                    ],
+                    "nuclei_targets": 16,
+                    "openapi": "http://127.0.0.1:3000/api-docs/swagger-ui-init.js",
+                    "seeds": 2,
+                    "zap_urls": 42
+                },
+                "errors": [],
+                "records": 1,
+                "skipped": 0
+            },
+            "parser": "jsonl",
+            "progress": {
+                "errors": 221,
+                "hosts": 15,
+                "matched": 0,
+                "percent": 73,
+                "requests": 42074,
+                "templates": 1169,
+                "total": 57525
+            },
+            "requested_by": "accuracy-test",
+            "scan_id": "e62735db-9964-472d-a28f-7070fe349cb8",
+            "scanner": "nuclei",
+            "scanner_version": "3.11.1",
+            "started_at": "2026-12-15T15:23:32.708474+00:00",
+            "status": "failed",
+            "stderr_tail": "s\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"56\",\"requests\":\"32565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:10:55\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"57\",\"requests\":\"32815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:00\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"57\",\"requests\":\"33065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:05\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"57\",\"requests\":\"33315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:10\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"58\",\"requests\":\"33565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:15\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"58\",\"requests\":\"33815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:20\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"59\",\"requests\":\"34065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:25\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"59\",\"requests\":\"34315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:30\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"60\",\"requests\":\"34565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:35\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"60\",\"requests\":\"34815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:40\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"60\",\"requests\":\"35065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:45\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"61\",\"requests\":\"35314\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:50\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"61\",\"requests\":\"35565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:11:55\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"62\",\"requests\":\"35815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:00\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"62\",\"requests\":\"36065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:05\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"63\",\"requests\":\"36315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:10\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"63\",\"requests\":\"36565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:15\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"63\",\"requests\":\"36806\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:20\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"64\",\"requests\":\"37064\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:25\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"64\",\"requests\":\"37315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:30\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"65\",\"requests\":\"37565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:35\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"65\",\"requests\":\"37815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:40\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"66\",\"requests\":\"38065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:45\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"66\",\"requests\":\"38315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:50\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"67\",\"requests\":\"38565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:12:55\",\"errors\":\"191\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"67\",\"requests\":\"38815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:00\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"67\",\"requests\":\"39065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:05\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"68\",\"requests\":\"39315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:10\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"68\",\"requests\":\"39565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:15\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"69\",\"requests\":\"39815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:20\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"69\",\"requests\":\"40056\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:25\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"70\",\"requests\":\"40315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:30\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"70\",\"requests\":\"40565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:35\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"70\",\"requests\":\"40815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:40\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"71\",\"requests\":\"41065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:45\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"71\",\"requests\":\"41315\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:50\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"72\",\"requests\":\"41565\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:13:55\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"72\",\"requests\":\"41815\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:14:00\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"73\",\"requests\":\"42065\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n{\"duration\":\"0:14:01\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"73\",\"requests\":\"42074\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n[INF] Scan completed in 14m. No results found.\n[INF] HTTP connections: 40564 total, 34511 new, 6053 reused (14.9%)\n{\"duration\":\"0:14:01\",\"errors\":\"221\",\"hosts\":\"15\",\"matched\":\"0\",\"percent\":\"73\",\"requests\":\"42074\",\"rps\":\"50\",\"startedAt\":\"2026-12-15T20:58:16.6003616+05:30\",\"templates\":\"1169\",\"total\":\"57525\"}\n",
+            "target": "http://127.0.0.1:3000/",
+            "warning": "221 of 42074 requests failed (1%). Checks whose requests failed could not report findings, so the results may be incomplete."
+        },
+        {
+            "config": {
+                "timeout_seconds": 1800
+            },
+            "created_at": "2026-12-15T15:20:24.268400+00:00",
+            "duration_seconds": 131.3,
+            "error": null,
+            "exit_code": 0,
+            "findings_count": 0,
+            "finished_at": "2026-12-15T15:22:35.576359+00:00",
+            "id": "d6ae6f3d-af13-4f43-8dae-9cc4fe6f3ad9",
+            "output_bytes": 7322,
+            "output_truncated": false,
+            "parse_notes": null,
+            "parser": "text",
+            "progress": null,
+            "requested_by": "accuracy-test",
+            "scan_id": "e62735db-9964-472d-a28f-7070fe349cb8",
+            "scanner": "nmap",
+            "scanner_version": "7.80",
+            "started_at": "2026-12-15T15:20:24.299559+00:00",
+            "status": "completed",
+            "stderr_tail": null,
+            "target": "127.0.0.1",
+            "warning": null
+        },
+        {
+            "config": {
+                "active_minutes": 20,
+                "mode": "active",
+                "spider_minutes": 5,
+                "timeout_seconds": 1800
+            },
+            "created_at": "2026-12-15T15:20:24.268413+00:00",
+            "duration_seconds": 186.1,
+            "error": null,
+            "exit_code": 0,
+            "findings_count": 6,
+            "finished_at": "2026-12-15T15:23:30.352134+00:00",
+            "id": "4f062bee-2ebc-4eca-9e3e-32eef1f0b660",
+            "output_bytes": 3322,
+            "output_truncated": false,
+            "parse_notes": {
+                "discovery": {
+                    "notes": [
+                        "robots.txt: 1 paths, 0 sitemaps",
+                        "/sitemap.xml: 0 URLs",
+                        "OpenAPI document at /api-docs/swagger-ui-init.js: 1 paths"
+                    ],
+                    "openapi": "http://127.0.0.1:3000/api-docs/swagger-ui-init.js",
+                    "seeds": 2,
+                    "zap_urls_shared": 42
+                }
+            },
+            "parser": "json",
+            "progress": {
+                "jobs_done": 7,
+                "jobs_total": 7,
+                "percent": 100,
+                "phase": "report"
+            },
+            "requested_by": "accuracy-test",
+            "scan_id": "e62735db-9964-472d-a28f-7070fe349cb8",
+            "scanner": "zap",
+            "scanner_version": "2.17.0",
+            "started_at": "2026-12-15T15:20:24.301427+00:00",
+            "status": "completed",
+            "stderr_tail": null,
+            "target": "http://127.0.0.1:3000/",
+            "warning": null
+        }
+    ],
+    "open_ports": 5,
+    "requested_target": "http://127.0.0.1:3000/",
+    "scanners": [
+        "nuclei",
+        "nmap",
+        "zap"
+    ],
+    "stage": null,
+    "started_at": "2026-12-15T15:20:24.262814+00:00",
+    "status": "partial",
+    "target": "127.0.0.1"
+}

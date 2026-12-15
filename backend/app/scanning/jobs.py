@@ -539,6 +539,7 @@ def _execute(app, job_id: str) -> None:
                     except OSError:
                         pass
             findings, used = nikto.parse_output(structured, opts.format, result.stdout)
+            nikto_failures = nikto.failures(structured, opts.format, result.stdout)
             job.parser = used
             db.session.commit()
             for f in findings:
@@ -596,6 +597,9 @@ def _execute(app, job_id: str) -> None:
                                           "(repeated connection errors). The results are incomplete"
                                           + (f"; {sink.stored} findings were recorded before that" if sink.stored else "")
                                           + ". Try again with a lower rate limit or concurrency.")
+        if scanner == "nikto" and nikto_failures:
+            return _finish(job, "failed", f"Nikto could not test the target: {'; '.join(nikto_failures)}"[:900]
+                           + (f" ({sink.stored} findings were recorded before that)" if sink.stored else ""))
         if scanner == "zap" and (result.exit_code != 0 or "report_error" in notes):
             reason = "; ".join(zap_failures) or notes.get("report_error") or f"ZAP exited with code {result.exit_code}"
             return _finish(job, "failed", f"ZAP could not complete the scan: {reason}"[:900]
