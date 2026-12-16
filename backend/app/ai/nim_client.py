@@ -33,6 +33,7 @@ class AIError(Exception):
         "not_configured": 503,
         "auth_failed": 502,
         "model_not_found": 502,
+        "model_retired": 502,
         "rate_limited": 503,
         "timeout": 504,
         "unavailable": 502,
@@ -153,6 +154,9 @@ def _raise_for_status(resp, model: str, label: str = "NVIDIA") -> None:
         raise AIError("auth_failed", f"The {label} API rejected the configured key (unauthorized)")
     if status == 404:
         raise AIError("model_not_found", f"The model '{model}' was not found at the configured endpoint")
+    if status == 410:
+        raise AIError("model_retired", f"The model '{model}' has been retired by the provider. "
+                      "Choose a current model in Settings → AI.")
     if status == 429:
         raise AIError("rate_limited", f"The {label} API rate limit was reached. Try again shortly.")
     if status == 422 or status == 400:

@@ -109,7 +109,7 @@ class FakeResponse:
         self.status_code = status
         self.ok = 200 <= status < 300
         self._body = body if body is not None else {
-            "model": "meta/llama-3.3-70b-instruct",
+            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
             "choices": [{"message": {"content": content or ""}}],
         }
 

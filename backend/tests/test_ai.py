@@ -61,7 +61,7 @@ def test_config_update_persists_non_secret_settings(client):
 def test_full_settings_form_saves_and_is_used(client):
     """Exactly what the Settings screen sends. `max_tokens` contains "token"
     and must not be mistaken for a credential; `actor` is for the audit log."""
-    form = {"enabled": False, "base_url": "http://127.0.0.1:8000/v1", "model": "meta/llama-3.3-70b-instruct",
+    form = {"enabled": False, "base_url": "http://127.0.0.1:8000/v1", "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
             "timeout_seconds": 30, "temperature": 0.1, "max_tokens": 1024, "actor": "Priya"}
     resp = client.put("/api/ai/config", json=form)
     assert resp.status_code == 200, resp.json
@@ -114,6 +114,7 @@ def test_disabled_provider_is_reported(client, finding, nim):
 @pytest.mark.parametrize("response, code", [
     (FakeResponse(401), "auth_failed"),
     (FakeResponse(404), "model_not_found"),
+    (FakeResponse(410), "model_retired"),
     (requests.Timeout(), "timeout"),
 ])
 def test_provider_failures_are_typed(client, finding, nim, response, code):
