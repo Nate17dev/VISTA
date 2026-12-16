@@ -201,6 +201,56 @@ Raw output is in [`juice-shop-2026-12-15/run4/`](juice-shop-2026-12-15/run4/).
 - **It costs little time here:** under 2 minutes more for ZAP.
 - **One earlier finding went missing**, for an unknown reason (above).
 
+## Run 5: reproducibility, ZAP's log, and the missing finding
+
+**Same setup as run 4** (ZAP active + AJAX spider), on the build that keeps a tail
+of ZAP's own log on the job (`zap_log` in the job notes). Nuclei's rate limit was
+lowered to 20 req/s. Chrome 159 with ChromeDriver 159.
+
+**ZAP finished in 6 min 38 s** and reported the **same 12 findings as run 4**, SQL
+injection included. From ZAP's kept log:
+- standard spider: 73 URLs in 18 s
+- AJAX spider: 144 URLs in 21 s
+- active scan: 5 min 26 s
+- 366 URLs exported for Nuclei
+
+**Nuclei was cut off by the session ending, not by the target.** VISTA was stopped
+mid-run; on restart it marked the scan `partial` with "interrupted: VISTA stopped
+before this scan finished". So run 5 is a complete ZAP measurement and no Nuclei
+measurement.
+
+### The missing finding is caused by the AJAX spider (now explained)
+
+Keeping ZAP's log made this answerable. "Application Error Disclosure" at
+`/b2b/v2/orders`, seen in runs 2 and 3, is **absent whenever the AJAX spider runs**
+(runs 4 and 5) and **present whenever it does not**. Confirmed by re-running run 3's
+exact setup (active, no AJAX): the finding came back.
+
+- It comes from one request in ZAP's active scan: `POST /b2b/v2/orders`, which
+  returns `500 Internal Server Error`.
+- A plain `POST` to that endpoint now returns `401`, so whether the 500 is produced
+  depends on the exact request ZAP replays, which differs once the AJAX spider has
+  filled the site tree with many more nodes to attack within the same 20-minute budget.
+- **Verdict: a real trade-off, not a regression.** The AJAX spider trades one
+  low-severity, informational error-page finding for a confirmed **high-severity SQL
+  injection**. Both relate to the same area (error handling / the B2B order endpoint).
+
+### Does a lower Nuclei rate stop the early cut-off?
+
+Suggestive, not proven. At 50 req/s Nuclei twice decided the target had stopped
+responding (runs 3 and 4, stopping at 73% and 64%). At 20 req/s a follow-up Nuclei
+job **completed without that failure**, but under a lighter load: in that run ZAP's
+spider hit a transient connection timeout, failed, and shared no URL list, so Nuclei
+only ran its single base pass (7,670 requests, not ~57,500). Juice Shop recovered on
+its own minutes later.
+
+**What this shows about VISTA (not about Juice Shop):** across five runs, whenever a
+scanner could not finish, VISTA recorded the job as failed with a specific reason and
+marked the scan `partial` rather than reporting a clean result. It never invented
+coverage it did not have. The target's instability under back-to-back scans on a
+shared laptop is an environment limit; a fair Nuclei coverage number needs an idle
+machine or a lower rate with ZAP succeeding first.
+
 ## Nikto (after run 3)
 
 Nikto was not part of runs 1 to 3. After run 3 it was set up: Strawberry Perl 5.42.3, Nikto 2.6.1, the `XML::Writer` Perl module, and an allow entry in Windows Defender added by the owner. Two problems then had to be fixed before it worked:

@@ -505,7 +505,7 @@ function JobRow({ job, now }: { job: ScanJob; now: number }): JSX.Element {
   const [pending, setPending] = useState(false);
   const percent = jobPercent(job);
   const active = job.status === 'running' || job.status === 'initializing' || job.status === 'queued';
-  const notes = job.parse_notes ?? {};
+  const { zap_log: zapLog, ...notes } = job.parse_notes ?? {};
   const config = Object.entries(job.config ?? {}).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0));
 
   const cancel = async (): Promise<void> => {
@@ -570,6 +570,9 @@ function JobRow({ job, now }: { job: ScanJob; now: number }): JSX.Element {
                 </Badge>
               ))}
             </div>
+          )}
+          {typeof zapLog === 'string' && zapLog && (
+            <CommandConsole title="zap · log" lines={zapLog.split(/\r?\n/)} empty="" height={220} />
           )}
           <CommandConsole
             title={`${job.scanner} · stderr`}

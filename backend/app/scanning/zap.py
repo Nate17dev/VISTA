@@ -164,6 +164,17 @@ def build_command(java_path: str, jar_path: str, home_dir: str, plan_path: str,
     return args + ["-autorun", plan_path]
 
 
+LOG_TAIL_LINES = 200
+LOG_TAIL_CHARS = 16000
+
+
+def log_tail(stdout: str) -> str:
+    """The end of ZAP's own log (which plan jobs ran, how many URLs each
+    found, warnings), kept on the job so a run can be explained afterwards."""
+    lines = [line.rstrip() for line in stdout.splitlines() if line.strip()]
+    return "\n".join(lines[-LOG_TAIL_LINES:])[-LOG_TAIL_CHARS:]
+
+
 def process_env(base: dict) -> dict:
     """ZAP's environment: Selenium Manager offline (it would otherwise
     download a browser driver when none matches) and without usage stats."""

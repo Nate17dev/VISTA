@@ -571,6 +571,8 @@ def _execute(app, job_id: str) -> None:
             sink.flush()
         elif job.scanner == "zap":
             zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)
+            if result.stdout.strip():
+                notes["zap_log"] = zap.log_tail(result.stdout)
             try:
                 if os.path.exists(output_file) and os.path.getsize(output_file) <= MAX_STRUCTURED_BYTES:
                     with open(output_file, encoding="utf-8", errors="replace") as fh:

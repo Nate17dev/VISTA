@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/jobs.py": {
-    "mtime": 1797355171.5894432,
-    "seen": 1797355426.2499871,
-    "ast_hash": "818f66e3bf2e1f82df77ace4019190cf",
+    "mtime": 1797357543.126711,
+    "seen": 1797392057.618665,
+    "ast_hash": "de91c22588a08fe29c69e9d777e83457",
     "semantic_hash": ""
   },
   "backend/app/scanning/nikto.py": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/registry.py": {
-    "mtime": 1797355147.4213068,
-    "seen": 1797355426.2499962,
-    "ast_hash": "024f494b25af5905c0a5238a0a05c1d6",
+    "mtime": 1797356974.7321367,
+    "seen": 1797392057.6186795,
+    "ast_hash": "3fe9fc8daeb0bc419ad128bda458ef82",
     "semantic_hash": ""
   },
   "backend/app/scanning/settings.py": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/zap.py": {
-    "mtime": 1797355112.2270517,
-    "seen": 1797355426.2500055,
-    "ast_hash": "a6c6228f737c44507bde1a4b3ce5f41d",
+    "mtime": 1797357543.1289282,
+    "seen": 1797392057.6186943,
+    "ast_hash": "01f0551e6f00b7723d70c9d9a85e2f63",
     "semantic_hash": ""
   },
   "backend/app/security.py": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_zap.py": {
-    "mtime": 1797355263.859609,
-    "seen": 1797355426.2500532,
-    "ast_hash": "3b47bb761245d681b1ea0494a1439776",
+    "mtime": 1797357543.1319337,
+    "seen": 1797392057.6187718,
+    "ast_hash": "babdd69eb027aaed8ada1917bab34665",
     "semantic_hash": ""
   },
   "electron/backend.ts": {
@@ -876,9 +876,9 @@
     "semantic_hash": ""
   },
   "src/lib/types.ts": {
-    "mtime": 1797355373.990306,
-    "seen": 1797355426.250162,
-    "ast_hash": "a55e1b8dc708d4b793554baf353e5c81",
+    "mtime": 1797356974.7669575,
+    "seen": 1797392057.6189504,
+    "ast_hash": "4877a01176c2fa057ba7aa07961baf5b",
     "semantic_hash": ""
   },
   "src/main.tsx": {
@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "src/pages/Scans.tsx": {
-    "mtime": 1797354613.8238246,
-    "seen": 1797354628.0761974,
-    "ast_hash": "daa0e46392a065b1e8c046a95d45d6a5",
+    "mtime": 1797357565.2204828,
+    "seen": 1797392057.618974,
+    "ast_hash": "6f16ad5c44d51e4729c78e474a2c8cbc",
     "semantic_hash": ""
   },
   "src/pages/Settings.tsx": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "src/pages/scans/LaunchScan.tsx": {
-    "mtime": 1797355374.1839817,
-    "seen": 1797355426.2501872,
-    "ast_hash": "33cdf432718c9a5e1ac2c2461b3c0d00",
+    "mtime": 1797356974.769094,
+    "seen": 1797392057.618991,
+    "ast_hash": "8afc2c231ad1cfb49a44331844c1070c",
     "semantic_hash": ""
   },
   "src/pages/scans/ScanningView.tsx": {
@@ -1878,9 +1878,9 @@
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15.md": {
-    "mtime": 1797356915.9627879,
-    "seen": 1797356929.0579784,
-    "ast_hash": "02658cf010d1a531f67a1a0fa88760ac",
+    "mtime": 1797392037.3764224,
+    "seen": 1797392057.6191428,
+    "ast_hash": "0665b38f48d7d581b54441285da62db4",
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15/run1/findings.json": {
@@ -2064,14 +2064,14 @@
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15/run4/findings.json": {
-    "mtime": 1797356898.0150285,
-    "seen": 1797356929.0577705,
+    "mtime": 1797356974.7366662,
+    "seen": 1797392057.6188066,
     "ast_hash": "ca69ccc729ed839c30aad6ff31b0d1c7",
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15/run4/scan.json": {
-    "mtime": 1797356897.866691,
-    "seen": 1797356929.0577729,
+    "mtime": 1797356974.7366662,
+    "seen": 1797392057.6188085,
     "ast_hash": "e3b0177074f5b84d26f53da393ba8dcf",
     "semantic_hash": ""
   },

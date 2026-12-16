@@ -380,3 +380,16 @@ def test_ajax_availability_that_changes_before_the_run_fails_the_job_without_tra
     job = wait_for_scan(client, resp.json["id"])["jobs"][0]
     assert job["status"] == "failed" and "chromedriver 160" in job["error"]
     assert fake_scanners.calls == [] and fake_scanners.published == {}   # ZAP never started
+
+
+def test_zaps_log_is_kept_on_the_job(client, authorized_asset, fake_scanners):
+    scan = wait_for_scan(client, start_scan(client, target="http://127.0.0.1:8099/", scanners=["zap"]).json["id"])
+    notes = scan["jobs"][0]["parse_notes"]
+    assert "Job spider started" in notes["zap_log"]
+
+
+def test_log_tail_keeps_the_end_and_drops_blank_lines():
+    text = "\n".join(f"line {i}" for i in range(500)) + "\n\n   \n"
+    tail = zap.log_tail(text)
+    assert tail.splitlines()[0] == "line 300" and tail.splitlines()[-1] == "line 499"
+    assert len(zap.log_tail("x" * 40000)) == zap.LOG_TAIL_CHARS
