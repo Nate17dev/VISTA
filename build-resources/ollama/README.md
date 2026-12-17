@@ -1,37 +1,34 @@
-# Bundling the local AI runtime (Ollama) with the VISTA installer
+# Local AI runtime (Ollama)
 
-Place the Ollama Windows installer here as **`OllamaSetup.exe`** before building
-the VISTA installer:
+By default VISTA **downloads the Ollama runtime once on first launch** — you do
+**not** need to place anything here. The installer stays small and works
+normally.
 
-1. Download it from https://ollama.com/download/OllamaSetup.exe
-2. Save it in this folder as `OllamaSetup.exe`.
-3. Build VISTA normally (`npm run dist` / `electron-builder`).
+## Why not bundle it in the installer?
 
-`electron-builder` then ships it to `resources/ollama/OllamaSetup.exe` inside the
-app (see `build.extraResources` in `package.json`).
-
-## What happens on the user's machine
+The official Ollama installer is ~2 GB. NSIS (the Windows installer format
+`electron-builder` uses) **cannot embed a payload larger than ~2 GB** — it fails
+with `failed creating mmap of ...nsis.7z`. So the runtime is fetched at first
+run instead of being baked into `VISTA Setup.exe`.
 
 On first launch, VISTA (`electron/localAi.ts` → `ensureLocalAi`) checks whether a
 local AI is already usable. If not, it:
 
-1. installs this bundled Ollama runtime silently (per-user, no admin prompt),
+1. downloads + installs Ollama silently (per-user, no admin prompt) — or uses a
+   bundled copy if one is present here (see below),
 2. starts the Ollama service,
-3. downloads the model VISTA ships with (`llama3.2:3b`, ~2 GB — needs the
-   internet once), and
+3. downloads the model VISTA ships with (`llama3.2:3b`, ~2 GB), and
 4. selects the local provider.
 
-From then on the AI runs fully offline on the user's own machine.
+After that the AI runs fully offline on the user's machine. The one-time
+first-run downloads (~4 GB total) need the internet; nothing after does.
 
-## If this file is absent
+## Optional: bundle a runtime here
 
-The build still succeeds — the folder is simply bundled empty. On a machine that
-already has Ollama installed, first-run setup still works (it just skips the
-install step). On a machine without Ollama and without this bundled installer,
-VISTA reports that a provider must be chosen in **Settings → AI** instead of
-failing. So shipping `OllamaSetup.exe` here is what makes AI automatic for
-*everyone*; without it, users would install Ollama themselves.
+If you want to ship a runtime in the installer (for fully offline first-run),
+place it here as `OllamaSetup.exe`. **Only do this if the whole packaged app
+stays under ~2 GB**, or the NSIS build will fail. The official 2 GB installer is
+too large to bundle — this is why download-on-first-run is the default.
 
-> This folder is intentionally kept in git (via `.gitkeep`) so the build always
-> finds it. `OllamaSetup.exe` itself is **not** committed (it is large and is a
-> third-party binary) — it is added at build time.
+> This folder is kept in git (via `.gitkeep`) so the build always finds it.
+> `OllamaSetup.exe` is **not** committed and is gitignored.

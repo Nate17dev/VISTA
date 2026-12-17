@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, net } from 'electron';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -20,7 +20,11 @@ import { callBackend } from './backend';
 
 const OLLAMA_HOST = 'http://127.0.0.1:11434';
 const DEFAULT_MODEL = 'llama3.2:3b';
-const INSTALL_WAIT_MS = 180_000;
+// The official Ollama runtime. It is ~2 GB - too large to embed in an NSIS
+// installer (NSIS cannot mmap a >2 GB payload), so it is fetched once on first
+// run instead of being bundled. A build may still bundle it (see bundledInstaller).
+const OLLAMA_INSTALLER_URL = 'https://ollama.com/download/OllamaSetup.exe';
+const INSTALL_WAIT_MS = 300_000;
 const SERVE_WAIT_MS = 30_000;
 
 export interface AiSetupProgress {
@@ -83,9 +87,44 @@ function bundledInstaller(): string | null {
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
 
-/** Install Ollama from the bundled runtime (per-user, no admin prompt). */
+/** Download the official Ollama runtime to a temp file (follows redirects). */
+function downloadInstaller(emit: Emit): Promise<string | null> {
+  return new Promise((resolve) => {
+    emit({ phase: 'installing-ollama', detail: 'Downloading the local AI runtime…', percent: 0 });
+    const dest = path.join(app.getPath('temp'), 'vista-OllamaSetup.exe');
+    let file: fs.WriteStream;
+    try {
+      file = fs.createWriteStream(dest);
+    } catch {
+      resolve(null);
+      return;
+    }
+    const fail = (): void => { file.close(() => fs.promises.rm(dest, { force: true }).catch(() => {})); resolve(null); };
+    const request = net.request(OLLAMA_INSTALLER_URL); // electron net follows redirects
+    request.on('response', (response) => {
+      if (response.statusCode < 200 || response.statusCode >= 300) { fail(); return; }
+      const total = Number(response.headers['content-length'] ?? 0);
+      let received = 0;
+      response.on('data', (chunk: Buffer) => {
+        received += chunk.length;
+        file.write(chunk);
+        if (total) emit({ phase: 'installing-ollama', detail: 'Downloading the local AI runtime…', percent: Math.round((received / total) * 100) });
+      });
+      response.on('end', () => file.end(() => resolve(fs.existsSync(dest) ? dest : null)));
+      response.on('error', fail);
+    });
+    request.on('error', fail);
+    request.end();
+  });
+}
+
+/**
+ * Install Ollama (per-user, no admin prompt). Prefers a runtime bundled with
+ * the build; otherwise downloads the official one once. Returns true once
+ * ollama.exe is present.
+ */
 async function installOllama(emit: Emit): Promise<boolean> {
-  const installer = bundledInstaller();
+  const installer = bundledInstaller() ?? (await downloadInstaller(emit));
   if (!installer) return false;
   emit({ phase: 'installing-ollama', detail: 'Installing the local AI runtime…' });
   try {

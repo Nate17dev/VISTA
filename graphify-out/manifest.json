@@ -2100,15 +2100,15 @@
     "semantic_hash": ""
   },
   "electron/localAi.ts": {
-    "mtime": 1797499586.3182802,
-    "seen": 1797499751.3823805,
-    "ast_hash": "d4f80064bff2eee6a88507c3ae178726",
+    "mtime": 1797500206.905285,
+    "seen": 1797500339.0189464,
+    "ast_hash": "b4d72b153cf7b97b68cd59b14f4e4079",
     "semantic_hash": ""
   },
   "build-resources/ollama/README.md": {
-    "mtime": 1797499669.3179307,
-    "seen": 1797499751.3826315,
-    "ast_hash": "1cbbdeb68068428acb12b4153416c3d6",
+    "mtime": 1797500222.3144588,
+    "seen": 1797500339.0191934,
+    "ast_hash": "6082cc678452ce77c40cebdfe14a4480",
     "semantic_hash": ""
   },
   "package-lock.json": {
