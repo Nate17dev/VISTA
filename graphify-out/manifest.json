@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "backend/app/api/ai.py": {
-    "mtime": 1797497979.5508142,
-    "seen": 1797498231.6910748,
-    "ast_hash": "ded7a13f8e404a7a039caef14830af8e",
+    "mtime": 1797498949.2849092,
+    "seen": 1797499353.2535477,
+    "ast_hash": "18649cb57c1572de0b30cfbefda13923",
     "semantic_hash": ""
   },
   "backend/app/api/assets.py": {
@@ -2085,6 +2085,18 @@
     "mtime": 1797402072.491292,
     "seen": 1797495288.8408437,
     "ast_hash": "fb88a68c0785d8733088474182674e34",
+    "semantic_hash": ""
+  },
+  "backend/app/ai/local_setup.py": {
+    "mtime": 1797498931.318875,
+    "seen": 1797499353.2535326,
+    "ast_hash": "e784b0bced6404ba184a8885bbc87c29",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_local_setup.py": {
+    "mtime": 1797499000.6965806,
+    "seen": 1797499353.2536745,
+    "ast_hash": "37e7ccb4ef1c0bff77d152ec1fd49fcb",
     "semantic_hash": ""
   },
   "package-lock.json": {

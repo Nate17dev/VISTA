@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, request
 
 from .. import audit
 from ..ai import service, settings as ai_settings
-from ..ai import nim_client
+from ..ai import nim_client, local_setup
 from ..ai.nim_client import AIError
 from ..models import db, Finding
 
@@ -67,6 +67,30 @@ def list_models():
         return jsonify(exc.to_dict()), exc.http_status
     return jsonify({"provider": settings["provider"], "model": settings["model"],
                     "models": nim_client.available_models(settings, key)})
+
+
+# ── local, self-hosted AI (Ollama) ─────────────────────────────────────
+@bp.get("/ai/local/status")
+def local_status():
+    """Whether a local Ollama is running and which models it holds, plus the
+    model VISTA ships with. Advisory - used by the first-run setup screen."""
+    status = local_setup.ollama_status()
+    return jsonify({**status, "default_model": local_setup.DEFAULT_LOCAL_MODEL,
+                    "has_default": local_setup.has_model(local_setup.DEFAULT_LOCAL_MODEL, status)})
+
+
+@bp.post("/ai/local/setup")
+def local_setup_run():
+    """Make the local model usable and select it (pull it if missing). Runs on
+    first launch so AI works with no manual Settings. Blocks until the model is
+    ready; the caller shows a progress screen."""
+    payload = request.get_json(silent=True) or {}
+    model = payload.get("model") if isinstance(payload.get("model"), str) else local_setup.DEFAULT_LOCAL_MODEL
+    report = local_setup.ensure(model)
+    if report["ok"]:
+        audit.record("settings", "ai_config", f"Local AI provisioned ({report['model']})", commit=True)
+        return jsonify(report)
+    return jsonify(report), 503
 
 
 # ── analysis ──────────────────────────────────────────────────────────
