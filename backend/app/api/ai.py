@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, request
 
 from .. import audit
 from ..ai import service, settings as ai_settings
+from ..ai import nim_client
 from ..ai.nim_client import AIError
 from ..models import db, Finding
 
@@ -53,6 +54,19 @@ def test_connection():
         return jsonify(service.test_connection())
     except AIError as exc:
         return jsonify(exc.to_dict()), exc.http_status
+
+
+@bp.get("/ai/models")
+def list_models():
+    """Models the configured provider currently serves, for the Settings picker.
+    Advisory: an empty list means the provider did not return a list (it does
+    not stop a scan or analysis)."""
+    try:
+        settings, key = nim_client.ensure_available()
+    except AIError as exc:
+        return jsonify(exc.to_dict()), exc.http_status
+    return jsonify({"provider": settings["provider"], "model": settings["model"],
+                    "models": nim_client.available_models(settings, key)})
 
 
 # ── analysis ──────────────────────────────────────────────────────────

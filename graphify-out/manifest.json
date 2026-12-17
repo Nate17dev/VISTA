@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "backend/app/ai/nim_client.py": {
-    "mtime": 1797401419.7934227,
-    "seen": 1797495288.840392,
-    "ast_hash": "d0eba2ebd3621fbbc5493f2af258ab33",
+    "mtime": 1797497971.228433,
+    "seen": 1797498231.6910603,
+    "ast_hash": "9c951a0c155805d9c393d28b5a40df19",
     "semantic_hash": ""
   },
   "backend/app/ai/plan_checks.py": {
@@ -84,15 +84,15 @@
     "semantic_hash": ""
   },
   "backend/app/ai/service.py": {
-    "mtime": 1794422156.6050494,
-    "seen": 1796886220.6306498,
-    "ast_hash": "55f94f4a91b84d8fc400b018b41a105b",
+    "mtime": 1797497988.4750881,
+    "seen": 1797498231.6910691,
+    "ast_hash": "517f6ea64d225a7eaa131174bdbc46cf",
     "semantic_hash": ""
   },
   "backend/app/ai/settings.py": {
-    "mtime": 1797401419.7934227,
-    "seen": 1797495288.8404016,
-    "ast_hash": "a80a2cd1bc2312fb1179752879177322",
+    "mtime": 1797497942.4352882,
+    "seen": 1797498231.6910713,
+    "ast_hash": "7206af30164f72db92250e6f6d1fde67",
     "semantic_hash": ""
   },
   "backend/app/api/activity.py": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "backend/app/api/ai.py": {
-    "mtime": 1797308407.130514,
-    "seen": 1797308866.3146257,
-    "ast_hash": "9c69cb897ef79a1bbe0f095745c287f7",
+    "mtime": 1797497979.5508142,
+    "seen": 1797498231.6910748,
+    "ast_hash": "ded7a13f8e404a7a039caef14830af8e",
     "semantic_hash": ""
   },
   "backend/app/api/assets.py": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "backend/app/api/scans.py": {
-    "mtime": 1797494934.2905633,
-    "seen": 1797495288.8404284,
-    "ast_hash": "2096f95db41a3634bf32d38b9cffff92",
+    "mtime": 1797495372.5788867,
+    "seen": 1797498231.6910968,
+    "ast_hash": "94ee7ce00f9dec015c44e4058990be1e",
     "semantic_hash": ""
   },
   "backend/app/api/tools.py": {
@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "backend/tests/conftest.py": {
-    "mtime": 1797401419.7934227,
-    "seen": 1797495288.8405106,
-    "ast_hash": "cc7bc11b22f2371124aa099e49e016ed",
+    "mtime": 1797498045.0903773,
+    "seen": 1797498231.6911938,
+    "ast_hash": "453ffa836051b287d899594858b489ec",
     "semantic_hash": ""
   },
   "backend/tests/fixtures/zap-2.17-traditional.json": {
@@ -402,9 +402,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_ai.py": {
-    "mtime": 1797401419.7934227,
-    "seen": 1797495288.8405147,
-    "ast_hash": "15973cc8b7897a399f153b2a00182131",
+    "mtime": 1797498066.2689037,
+    "seen": 1797498231.6911972,
+    "ast_hash": "f9f20593ba4c1d1ffd1742ed72d222de",
     "semantic_hash": ""
   },
   "backend/tests/test_api.py": {
@@ -600,8 +600,8 @@
     "semantic_hash": ""
   },
   "src/app/data.ts": {
-    "mtime": 1797495067.4157405,
-    "seen": 1797495288.8406148,
+    "mtime": 1797495372.7650661,
+    "seen": 1797498231.6913042,
     "ast_hash": "ccf5c9025b7ce1e7aff75a68529aa3dc",
     "semantic_hash": ""
   },
@@ -810,8 +810,8 @@
     "semantic_hash": ""
   },
   "src/lib/api.ts": {
-    "mtime": 1797495067.2678285,
-    "seen": 1797495288.8406816,
+    "mtime": 1797495372.7650661,
+    "seen": 1797498231.6913779,
     "ast_hash": "306ca135dc3487bfa1ab86ffc3140af0",
     "semantic_hash": ""
   },
@@ -876,8 +876,8 @@
     "semantic_hash": ""
   },
   "src/lib/types.ts": {
-    "mtime": 1797495057.1668751,
-    "seen": 1797495288.8406994,
+    "mtime": 1797495372.7650661,
+    "seen": 1797498231.6913972,
     "ast_hash": "a9f811862cc158023bca3bd955cf4594",
     "semantic_hash": ""
   },
@@ -942,8 +942,8 @@
     "semantic_hash": ""
   },
   "src/pages/Scans.tsx": {
-    "mtime": 1797495110.6744432,
-    "seen": 1797495288.8407168,
+    "mtime": 1797495372.7809176,
+    "seen": 1797498231.6914167,
     "ast_hash": "de289f4de7f9aaf260747ef312e065b5",
     "semantic_hash": ""
   },
@@ -2076,9 +2076,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_scan_delta.py": {
-    "mtime": 1797494977.7340298,
-    "seen": 1797495288.840545,
-    "ast_hash": "4322d126ef7c76aea03a77a7d1913876",
+    "mtime": 1797495372.5977817,
+    "seen": 1797498231.6912267,
+    "ast_hash": "a58abc494215df1bd7ba4cd1a962c8b3",
     "semantic_hash": ""
   },
   "docs/VISTA-Review-Runbook.md": {

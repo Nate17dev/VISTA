@@ -106,9 +106,11 @@ def clean_chat_messages(raw) -> list[dict]:
 def chat(messages: list[dict], route: str | None) -> dict:
     system = {"role": "system", "content": prompts.chat_system_prompt(workspace_summary(), route)}
     result = nim_client.chat([system, *messages], max_tokens=1024, temperature=0.3)
-    return {"reply": result["content"], "model": result["model"], "latency_ms": result["latency_ms"]}
+    return {"reply": result["content"], "model": result["model"], "latency_ms": result["latency_ms"],
+            "fallback": result.get("fallback")}
 
 
 def test_connection() -> dict:
     result = nim_client.chat([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=16, temperature=0)
-    return {"ok": True, "model": result["model"], "latency_ms": result["latency_ms"]}
+    return {"ok": True, "model": result["model"], "latency_ms": result["latency_ms"],
+            "fallback": result.get("fallback")}

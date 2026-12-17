@@ -69,6 +69,50 @@ def ensure_available() -> tuple[dict, str | None]:
     return settings, key
 
 
+_NON_CHAT = ("embed", "rerank", "reward", "guard", "ocr", "whisper")
+
+
+def available_models(settings: dict | None = None, key: str | None = None) -> list[str]:
+    """Model ids the configured provider currently serves (its /models list).
+
+    Returns [] on any failure - this is advisory (used for the Settings picker
+    and for auto-fallback), never a hard error that would take AI offline."""
+    if settings is None:
+        settings, key = ensure_available()
+    url = f"{settings['base_url']}/models"
+    headers = {"Accept": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
+    try:
+        resp = requests.get(url, headers=headers, timeout=(CONNECT_TIMEOUT, settings["timeout_seconds"]))
+    except requests.RequestException:
+        return []
+    if not resp.ok:
+        return []
+    try:
+        data = resp.json()
+    except ValueError:
+        return []
+    items = data.get("data") if isinstance(data, dict) else data
+    out: list[str] = []
+    if isinstance(items, list):
+        for it in items:
+            mid = it.get("id") if isinstance(it, dict) else (it if isinstance(it, str) else None)
+            if isinstance(mid, str) and mid.strip():
+                out.append(mid.strip())
+    return out
+
+
+def _pick_fallback_model(models: list[str], failed_model: str) -> str | None:
+    """Choose a current chat model to replace one the provider no longer serves.
+    Skips embedding/rerank/guard models; prefers an instruct/chat model."""
+    cands = [m for m in models if m and m != failed_model and not any(x in m.lower() for x in _NON_CHAT)]
+    if not cands:
+        return None
+    for m in cands:
+        if "instruct" in m.lower() or "chat" in m.lower():
+            return m
+    return cands[0]
+
+
 def _known_hosts() -> list[str]:
     """Names and addresses VISTA holds, so a bare mention of one is redacted too."""
     try:
@@ -108,6 +152,7 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
     timeout = (CONNECT_TIMEOUT, settings["timeout_seconds"])
 
     started = time.monotonic()
+    fell_back = None
     for attempt in (1, 2):
         try:
             resp = requests.post(url, json=body, headers=headers, timeout=timeout)
@@ -127,10 +172,28 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
             continue
         break
 
+    # The provider is reachable but the configured model is gone (retired=410,
+    # not served=404). Rather than fail, pick a current model and try once more
+    # so a stale default never silently takes AI offline.
+    if resp.status_code in (404, 410) and settings.get("auto_fallback", True):
+        replacement = _pick_fallback_model(available_models(settings, key), body["model"])
+        if replacement:
+            log.warning("AI model %s unavailable (HTTP %s); falling back to %s", body["model"], resp.status_code, replacement)
+            failed_model = body["model"]
+            body["model"] = replacement
+            try:
+                alt = requests.post(url, json=body, headers=headers, timeout=timeout)
+            except requests.RequestException:
+                alt = None
+            if alt is not None:
+                resp = alt
+                if alt.ok:
+                    fell_back = {"from": failed_model, "to": replacement}
+
     latency_ms = int((time.monotonic() - started) * 1000)
-    log.info("AI call provider=%s model=%s status=%s latency_ms=%s redacted=%s", settings["provider"], settings["model"],
-             resp.status_code, latency_ms, bool(redactor))
-    _raise_for_status(resp, settings["model"], label)
+    log.info("AI call provider=%s model=%s status=%s latency_ms=%s redacted=%s fallback=%s", settings["provider"],
+             body["model"], resp.status_code, latency_ms, bool(redactor), bool(fell_back))
+    _raise_for_status(resp, body["model"], label)
 
     try:
         data = resp.json()
@@ -142,8 +205,9 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
     content = _THINK.sub("", content).strip()
     if redactor:
         content = redactor.restore(content)
-    return {"content": content, "model": data.get("model") or settings["model"], "latency_ms": latency_ms,
-            "provider": settings["provider"], "redacted": len(redactor.originals) if redactor else 0}
+    return {"content": content, "model": data.get("model") or body["model"], "latency_ms": latency_ms,
+            "provider": settings["provider"], "redacted": len(redactor.originals) if redactor else 0,
+            "fallback": fell_back}
 
 
 def _raise_for_status(resp, model: str, label: str = "NVIDIA") -> None:

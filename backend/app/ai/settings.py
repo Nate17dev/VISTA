@@ -53,6 +53,9 @@ DEFAULTS = {
     "max_tokens": 2048,
     # replace hostnames and IP addresses with placeholders before anything is sent to the model
     "redact_evidence": False,
+    # if the configured model is retired/unknown but the provider is reachable,
+    # pick a current model and retry once instead of failing the call
+    "auto_fallback": True,
 }
 
 _MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:-]{0,127}$")
@@ -138,6 +141,10 @@ def validate(patch: dict, *, partial: bool, provider: str | None = None) -> dict
         if not isinstance(patch["enabled"], bool):
             raise SettingsError("enabled must be true or false")
         out["enabled"] = patch["enabled"]
+    if "auto_fallback" in patch:
+        if not isinstance(patch["auto_fallback"], bool):
+            raise SettingsError("auto_fallback must be true or false")
+        out["auto_fallback"] = patch["auto_fallback"]
     if "base_url" in patch:
         out["base_url"] = _validate_base_url(patch["base_url"], local_only=PROVIDERS[provider]["local_only"])
     if "model" in patch:

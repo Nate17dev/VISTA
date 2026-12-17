@@ -66,8 +66,9 @@ def test_full_settings_form_saves_and_is_used(client):
     resp = client.put("/api/ai/config", json=form)
     assert resp.status_code == 200, resp.json
     settings = client.get("/api/ai/config").json["settings"]
-    # read back from ai.json, not ignored; provider and redaction keep their defaults
-    assert settings == {**{k: v for k, v in form.items() if k != "actor"}, "provider": "nvidia-nim", "redact_evidence": False}
+    # read back from ai.json, not ignored; provider, redaction and fallback keep their defaults
+    assert settings == {**{k: v for k, v in form.items() if k != "actor"}, "provider": "nvidia-nim",
+                        "redact_evidence": False, "auto_fallback": True}
     event = Event.query.filter_by(action="ai_config").order_by(Event.ts.desc()).first()
     assert event.actor == "Priya"
 
@@ -129,6 +130,54 @@ def test_rate_limit_is_retried_once_then_reported(client, finding, nim):
     resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
     assert resp.json["code"] == "rate_limited"
     assert len(nim.calls) == 2
+
+
+# ── auto-fallback when the configured model is gone ────────────────────
+def test_retired_model_falls_back_to_a_current_one(client, finding, nim):
+    """The default was retired (410) but the provider still serves other
+    models: VISTA picks a current instruct model and the analysis succeeds."""
+    nim.models = ["nvidia/embed-qa-4", "nvidia/llama-3.3-nemotron-super-49b-instruct"]
+    nim.responses.extend([FakeResponse(410), FakeResponse(content=json.dumps(GOOD_ANALYSIS))])
+    resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
+    assert resp.status_code == 201
+    assert AIAnalysis.query.count() == 1
+    # two chat attempts; the second used a current chat model, not the embedder
+    assert len(nim.calls) == 2
+    assert nim.calls[1]["json"]["model"] == "nvidia/llama-3.3-nemotron-super-49b-instruct"
+
+
+def test_connection_test_reports_which_model_it_fell_back_to(client, nim):
+    nim.models = ["meta/llama-3.1-8b-instruct"]
+    nim.responses.extend([FakeResponse(404), FakeResponse(content="ready")])
+    resp = client.post("/api/ai/test", json={})
+    assert resp.status_code == 200 and resp.json["ok"] is True
+    assert resp.json["fallback"] == {"from": "nvidia/nemotron-3.5-lightning-30b-a3b",
+                                     "to": "meta/llama-3.1-8b-instruct"}
+
+
+def test_fallback_can_be_turned_off(client, finding, nim):
+    client.put("/api/ai/config", json={"auto_fallback": False})
+    nim.models = ["meta/llama-3.1-8b-instruct"]
+    nim.responses.append(FakeResponse(410))
+    resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
+    assert resp.json["code"] == "model_retired"
+    assert len(nim.calls) == 1            # no second attempt was made
+
+
+def test_fallback_gives_up_when_no_other_model_is_served(client, finding, nim):
+    nim.models = []                        # the provider lists nothing usable
+    nim.responses.append(FakeResponse(410))
+    resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
+    assert resp.json["code"] == "model_retired"
+    assert len(nim.calls) == 1
+
+
+def test_models_endpoint_lists_what_the_provider_serves(client, nim):
+    nim.models = ["nvidia/nemotron-3.5-lightning-30b-a3b", "meta/llama-3.1-8b-instruct"]
+    resp = client.get("/api/ai/models")
+    assert resp.status_code == 200
+    assert resp.json["provider"] == "nvidia-nim"
+    assert resp.json["models"] == nim.models
 
 
 def test_unparseable_model_output_is_rejected(client, finding, nim):

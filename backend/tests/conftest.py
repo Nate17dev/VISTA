@@ -119,13 +119,17 @@ class FakeResponse:
 
 @pytest.fixture()
 def nim(monkeypatch):
-    """Configures a key and captures every outgoing provider request."""
+    """Configures a key and captures every outgoing provider request. `models`
+    is the list the provider's /models endpoint returns (for the picker and
+    auto-fallback); `get_calls` records those lookups."""
     monkeypatch.setenv("NVIDIA_API_KEY", AI_KEY)
     from app.ai import nim_client
 
     monkeypatch.setattr(nim_client.time, "sleep", lambda s: None)
     calls = []
     responses = []
+    get_calls = []
+    nim_obj = type("Nim", (), {"calls": calls, "responses": responses, "get_calls": get_calls, "models": []})
 
     def fake_post(url, json=None, headers=None, timeout=None):
         calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
@@ -134,8 +138,13 @@ def nim(monkeypatch):
             raise item
         return item
 
+    def fake_get(url, headers=None, timeout=None):
+        get_calls.append({"url": url, "headers": headers, "timeout": timeout})
+        return FakeResponse(body={"data": [{"id": m} for m in nim_obj.models]})
+
     monkeypatch.setattr(nim_client.requests, "post", fake_post)
-    return type("Nim", (), {"calls": calls, "responses": responses})
+    monkeypatch.setattr(nim_client.requests, "get", fake_get)
+    return nim_obj
 
 
 @pytest.fixture(autouse=True)
