@@ -114,6 +114,29 @@ export interface Scan {
   jobs?: ScanJob[];
 }
 
+/** One finding as it appears in a scan delta (compact summary). */
+export interface DeltaFinding {
+  id: string;
+  title: string;
+  severity: Severity;
+  scanner: ScannerName | null;
+  url: string | null;
+  identity_key: string;
+  cvss_score: number | null;
+}
+
+/** What changed versus the previous finished scan of the same asset. */
+export interface ScanDelta {
+  scan_id: string;
+  previous_scan_id: string | null;
+  baseline: boolean;
+  previous_started_at?: string | null;
+  counts: { new: number; fixed: number; unchanged: number };
+  new: DeltaFinding[];
+  fixed: DeltaFinding[];
+  unchanged: DeltaFinding[];
+}
+
 export type VerifyStatus = 'UNVERIFIED' | 'VERIFYING' | 'STILL_DETECTED' | 'FIXED' | 'VERIFY_FAILED';
 export type CvssSource = 'scanner' | 'ai';
 

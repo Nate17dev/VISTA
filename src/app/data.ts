@@ -59,6 +59,10 @@ export function useScanners() {
 export const useScanFindings = (scanId: string | null) =>
   useQuery(scanId ? paths.scanFindings(scanId) : null, () => api.scanFindings(scanId as string));
 
+/** What changed versus the previous finished scan of the same asset. */
+export const useScanDelta = (scanId: string | null) =>
+  useQuery(scanId ? paths.scanDelta(scanId) : null, () => api.scanDelta(scanId as string));
+
 export function useRemediations() {
   const [active, setActive] = useState(false);
   const poll = useAdaptivePoll(active, 3000, false);

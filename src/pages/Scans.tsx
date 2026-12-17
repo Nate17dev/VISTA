@@ -9,14 +9,14 @@ import { HudFrame } from '@/components/HudFrame';
 import { ScanPipeline } from '@/components/ScanPipeline';
 import { ScanRadar } from '@/components/ScanRadar';
 import { SeverityStrip } from '@/components/SeverityStrip';
-import { isActiveScan, useActivity, useFindings, useRemediations, useScanFindings, useScanners, useScans } from '@/app/data';
+import { isActiveScan, useActivity, useFindings, useRemediations, useScanDelta, useScanFindings, useScanners, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, cn, duration, formatDateTime, scoreTone, SCANNER_LABEL, seconds, severityCounts, timeAgo } from '@/lib/format';
 import { jobDetail, jobPercent, pipelineFor, scanPercent } from '@/lib/pipeline';
 import { rank } from '@/lib/priority';
 import { invalidate } from '@/lib/query';
-import type { Scan, ScanJob, ScanSchedule, ScanStatus } from '@/lib/types';
+import type { Scan, ScanDelta, ScanJob, ScanSchedule, ScanStatus } from '@/lib/types';
 import {
   Badge,
   Button,
@@ -291,6 +291,53 @@ function Score({ value }: { value: number | null }): JSX.Element {
   );
 }
 
+/** "Since last scan" — new / fixed / still-present versus the previous scan of
+ *  the same asset. Something no stateless scanner wrapper can show. */
+function ScanDeltaCard({ scanId }: { scanId: string }): JSX.Element | null {
+  const delta = useScanDelta(scanId);
+  const d: ScanDelta | undefined = delta.data ?? undefined;
+  if (delta.loading || !d) return null;
+  if (d.baseline) {
+    return (
+      <Card className="p-5">
+        <h3 className="label mb-2">Since last scan</h3>
+        <p className="text-xs text-ink-faint">First scan of this asset — nothing to compare yet. The next scan will show what is new, fixed or still present.</p>
+      </Card>
+    );
+  }
+  const { new: added, fixed, unchanged } = d.counts;
+  return (
+    <Card className="p-5">
+      <h3 className="label mb-3">Since last scan</h3>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg border border-bad/30 bg-bad/10 py-2">
+          <div className="font-mono text-lg font-semibold text-bad tabular">+{added}</div>
+          <div className="text-2xs text-ink-faint">new</div>
+        </div>
+        <div className="rounded-lg border border-ok/30 bg-ok/10 py-2">
+          <div className="font-mono text-lg font-semibold text-ok tabular">{fixed}</div>
+          <div className="text-2xs text-ink-faint">fixed</div>
+        </div>
+        <div className="rounded-lg border border-line bg-panel py-2">
+          <div className="font-mono text-lg font-semibold text-ink tabular">{unchanged}</div>
+          <div className="text-2xs text-ink-faint">unchanged</div>
+        </div>
+      </div>
+      {added > 0 && (
+        <ul className="mt-3 space-y-1.5">
+          {d.new.slice(0, 4).map((f) => (
+            <li key={f.id} className="flex items-center gap-2 text-xs">
+              <SeverityBadge severity={f.severity} />
+              <span className="truncate text-ink">{f.title}</span>
+            </li>
+          ))}
+          {added > 4 && <li className="text-2xs text-ink-faint">+{added - 4} more new</li>}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 // ── detail ───────────────────────────────────────────────────────────
 function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
   const navigate = useNavigate();
@@ -417,6 +464,7 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
                   </ul>
                   {Object.values(counts).every((n) => n === 0) && <p className="mt-2 text-xs text-ink-faint">Nothing open.</p>}
                 </Card>
+                {!isActiveScan(scan) && <ScanDeltaCard scanId={scan.id} />}
               </div>
 
               <div className="min-w-0 space-y-5">
