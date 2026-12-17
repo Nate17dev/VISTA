@@ -9,6 +9,9 @@ release-build/
 test-results/
 .env
 
+# Bundled third-party AI runtime installer (added at build time, not committed)
+build-resources/ollama/OllamaSetup.exe
+
 # Python backend
 __pycache__/
 *.pyc

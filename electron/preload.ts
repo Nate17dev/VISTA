@@ -39,6 +39,14 @@ const api = {
     analyzePdf: (bytes: Uint8Array, filename: string, force = false) => ipcRenderer.invoke('vista:pdf:analyze', bytes, filename, force),
     exportPdfAnalysis: (id: string, format: 'json' | 'csv') => ipcRenderer.invoke('vista:pdf:export', id, format),
   },
+  /** First-run / self-heal local-AI setup progress (install, model download, selection). */
+  ai: {
+    onSetup: (cb: (p: { phase: string; detail: string; percent?: number }) => void) => {
+      const listener = (_e: unknown, p: { phase: string; detail: string; percent?: number }) => cb(p);
+      ipcRenderer.on('vista:ai-setup', listener);
+      return () => ipcRenderer.removeListener('vista:ai-setup', listener);
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld('vista', api);

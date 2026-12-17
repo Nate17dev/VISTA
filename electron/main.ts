@@ -18,6 +18,7 @@ import {
   startBackend,
   stopBackend,
 } from './backend';
+import { ensureLocalAi } from './localAi';
 
 const DEV_SERVER = process.env.VISTA_DEV_SERVER;
 const isDev = Boolean(DEV_SERVER);
@@ -164,6 +165,22 @@ function createWindow(): void {
   }
 }
 
+/**
+ * First-run / self-heal AI setup: once the backend is ready, make sure a local
+ * model is available and selected (installs the bundled Ollama runtime and
+ * pulls the model on a fresh machine). Runs once per launch, in the background,
+ * and streams progress to the window; it never blocks startup.
+ */
+let aiSetupStarted = false;
+function startLocalAiSetup(): void {
+  const off = onBackendStatus((next) => {
+    if (next.state !== 'ready' || aiSetupStarted) return;
+    aiSetupStarted = true;
+    off();
+    void ensureLocalAi((progress) => mainWindow?.webContents.send('vista:ai-setup', progress));
+  });
+}
+
 app.whenReady().then(() => {
   nativeTheme.themeSource = 'dark';
   // Deny every permission except the microphone, which dictation uses - and
@@ -173,6 +190,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(allow(contents, permission)));
   session.defaultSession.setPermissionCheckHandler((contents, permission) => allow(contents, permission));
   startBackend();
+  startLocalAiSetup();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

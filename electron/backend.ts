@@ -201,6 +201,9 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['GET', re('/api/ai/config')],
   ['PUT', re('/api/ai/config')],
   ['POST', re('/api/ai/(test|chat)')],
+  // local, self-hosted AI (Ollama): status for the Settings picker, and setup/self-heal
+  ['GET', re('/api/ai/local/status')],
+  ['POST', re('/api/ai/local/setup')],
   ['GET', re(`/api/findings/${ID}/(analysis|remediation)`)],
   ['POST', re(`/api/findings/${ID}/(analysis|remediation)`)],
   // remediation review - there is deliberately no "execute"
@@ -279,7 +282,7 @@ export const maxBodyFor = (method: ApiMethod, apiPath: string): number =>
 const REQUEST_TIMEOUT_MS = 15_000;
 /** AI generation waits on the provider: the backend allows up to 120s plus one retry. */
 const AI_TIMEOUT_MS = 150_000;
-const AI_GENERATION = new RegExp(`^/api/(ai/(test|chat)|findings/${ID}/(analysis|remediation))$`);
+const AI_GENERATION = new RegExp(`^/api/(ai/(test|chat|local/setup)|findings/${ID}/(analysis|remediation))$`);
 
 /** Scanner detection and diagnostics start processes (version probes, template listing). */
 const SCANNER_TIMEOUT_MS = 120_000;

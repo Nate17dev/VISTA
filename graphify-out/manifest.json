@@ -516,21 +516,21 @@
     "semantic_hash": ""
   },
   "electron/backend.ts": {
-    "mtime": 1797354613.7895856,
-    "seen": 1797354628.076099,
-    "ast_hash": "6947ba7673856235bdc4b346b8b573d8",
+    "mtime": 1797499632.5292,
+    "seen": 1797499751.3823771,
+    "ast_hash": "da05dc2b384a9ae1b05e88b73815d0dd",
     "semantic_hash": ""
   },
   "electron/main.ts": {
-    "mtime": 1797308407.4552064,
-    "seen": 1797308866.3147688,
-    "ast_hash": "4e05e68a4996fdec59560593a24f3cd3",
+    "mtime": 1797499616.2604084,
+    "seen": 1797499751.3823829,
+    "ast_hash": "b27895a0ee7be98081d8ddff44b76baf",
     "semantic_hash": ""
   },
   "electron/preload.ts": {
-    "mtime": 1797308407.457939,
-    "seen": 1797308866.3147707,
-    "ast_hash": "135ce38c04022e6822ed0149805c0f80",
+    "mtime": 1797499643.6382546,
+    "seen": 1797499751.3823843,
+    "ast_hash": "9f8db464752241ee0d468396880bbd01",
     "semantic_hash": ""
   },
   "electron/store.ts": {
@@ -540,9 +540,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797308407.504907,
-    "seen": 1797308866.3147736,
-    "ast_hash": "16a821afa92fe351c24d23c274868dcb",
+    "mtime": 1797499656.0972068,
+    "seen": 1797499751.382388,
+    "ast_hash": "fa93e0b9a86825a77c36b200a4007ef9",
     "semantic_hash": ""
   },
   "postcss.config.cjs": {
@@ -2097,6 +2097,18 @@
     "mtime": 1797499000.6965806,
     "seen": 1797499353.2536745,
     "ast_hash": "37e7ccb4ef1c0bff77d152ec1fd49fcb",
+    "semantic_hash": ""
+  },
+  "electron/localAi.ts": {
+    "mtime": 1797499586.3182802,
+    "seen": 1797499751.3823805,
+    "ast_hash": "d4f80064bff2eee6a88507c3ae178726",
+    "semantic_hash": ""
+  },
+  "build-resources/ollama/README.md": {
+    "mtime": 1797499669.3179307,
+    "seen": 1797499751.3826315,
+    "ast_hash": "1cbbdeb68068428acb12b4153416c3d6",
     "semantic_hash": ""
   },
   "package-lock.json": {
