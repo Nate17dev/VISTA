@@ -280,6 +280,16 @@ def test_analysis_prompt_carries_evidence_as_data_and_only_verified_cvss(client,
     assert "do not describe the vulnerability as confirmed" in prompt
 
 
+def test_analysis_prompt_carries_cvss_metric_guidance(client, finding, nim):
+    """Small models otherwise mis-pick the Attack Vector; the prompt must map
+    the evidence to each CVSS metric (e.g. a network-reachable port is AV:N)."""
+    nim.responses.append(FakeResponse(content=json.dumps(GOOD_ANALYSIS)))
+    client.post(f"/api/findings/{finding.id}/analysis", json={})
+    prompt = nim.calls[0]["json"]["messages"][1]["content"]
+    assert "Attack Vector" in prompt and "AV:N" in prompt
+    assert "Use null only when the evidence does not even identify" in prompt
+
+
 def test_analysis_keeps_facts_apart_from_interpretation(client, finding, nim):
     nim.responses.append(FakeResponse(content=json.dumps({
         **GOOD_ANALYSIS, "evidence_facts": ["nmap reported ms-wbt-server on 3389"], "evidence_conclusive": False,

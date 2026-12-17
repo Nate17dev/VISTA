@@ -35,6 +35,25 @@ ANALYSIS_SCHEMA = {
     "limitations": "what this analysis cannot know from the available data",
 }
 
+# A short, evidence-grounded rubric for the CVSS metrics. Small models otherwise
+# guess the Attack Vector (e.g. AV:P for a network-reachable port); this maps the
+# scanner evidence to each metric without inventing anything.
+CVSS_GUIDANCE = (
+    "Choosing cvss_vector: derive each CVSS 3.1 metric from the evidence, not by habit.\n"
+    "- AV (Attack Vector): a service, port, URL or host the scan reached over the network is AV:N. "
+    "Use AV:A only for same-subnet-only access, AV:L for local shell/file access, and AV:P only for "
+    "physical access to the device. A scanner finding on a port or URL is almost always AV:N.\n"
+    "- PR (Privileges Required): N if nothing needs authenticating to reach or trigger it; L or H only if "
+    "the evidence shows credentials are required first.\n"
+    "- UI (User Interaction): N for server-side issues; R only when a user must be lured into an action "
+    "(e.g. reflected XSS, opening a link).\n"
+    "- AC (Attack Complexity): L unless the evidence shows a specific precondition or race.\n"
+    "- S (Scope): U unless the weakness lets an attacker affect components beyond the vulnerable one.\n"
+    "- C/I/A: rate from what this specific issue exposes or changes; do not inflate beyond the evidence.\n"
+    "A reachable port, URL or service is itself sufficient evidence to set AV, PR, UI, AC and S, so fill in the "
+    "vector in that case. Use null only when the evidence does not even identify what kind of weakness this is."
+)
+
 REMEDIATION_SCHEMA = {
     "title": "short name of the fix",
     "explanation": "why this fix addresses the root cause",
@@ -86,6 +105,7 @@ def analysis_messages(finding) -> list[dict]:
             "Analyze this vulnerability finding. Keep what the scanner data shows (evidence_facts) apart from your "
             "interpretation, and do not describe the vulnerability as confirmed unless the evidence is conclusive.\n\n"
             f"{finding_context(finding)}\n\n"
+            f"{CVSS_GUIDANCE}\n\n"
             "Respond with only a JSON object with exactly these keys:\n"
             f"{json.dumps(ANALYSIS_SCHEMA, indent=2)}"
         )},
