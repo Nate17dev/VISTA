@@ -60,8 +60,8 @@
     "semantic_hash": ""
   },
   "backend/app/ai/nim_client.py": {
-    "mtime": 1797497971.228433,
-    "seen": 1797498231.6910603,
+    "mtime": 1797500377.936847,
+    "seen": 1797500814.6068122,
     "ast_hash": "9c951a0c155805d9c393d28b5a40df19",
     "semantic_hash": ""
   },
@@ -84,14 +84,14 @@
     "semantic_hash": ""
   },
   "backend/app/ai/service.py": {
-    "mtime": 1797497988.4750881,
-    "seen": 1797498231.6910691,
-    "ast_hash": "517f6ea64d225a7eaa131174bdbc46cf",
+    "mtime": 1797500377.939212,
+    "seen": 1797500814.6068194,
+    "ast_hash": "8b378a131f6d70c5ac2568fa90237711",
     "semantic_hash": ""
   },
   "backend/app/ai/settings.py": {
-    "mtime": 1797497942.4352882,
-    "seen": 1797498231.6910713,
+    "mtime": 1797500377.940661,
+    "seen": 1797500814.606821,
     "ast_hash": "7206af30164f72db92250e6f6d1fde67",
     "semantic_hash": ""
   },
@@ -102,8 +102,8 @@
     "semantic_hash": ""
   },
   "backend/app/api/ai.py": {
-    "mtime": 1797498949.2849092,
-    "seen": 1797499353.2535477,
+    "mtime": 1797500377.940661,
+    "seen": 1797500814.6068246,
     "ast_hash": "18649cb57c1572de0b30cfbefda13923",
     "semantic_hash": ""
   },
@@ -390,8 +390,8 @@
     "semantic_hash": ""
   },
   "backend/tests/conftest.py": {
-    "mtime": 1797498045.0903773,
-    "seen": 1797498231.6911938,
+    "mtime": 1797500377.9417741,
+    "seen": 1797500814.6069345,
     "ast_hash": "453ffa836051b287d899594858b489ec",
     "semantic_hash": ""
   },
@@ -402,8 +402,8 @@
     "semantic_hash": ""
   },
   "backend/tests/test_ai.py": {
-    "mtime": 1797498066.2689037,
-    "seen": 1797498231.6911972,
+    "mtime": 1797500377.9417741,
+    "seen": 1797500814.6069381,
     "ast_hash": "f9f20593ba4c1d1ffd1742ed72d222de",
     "semantic_hash": ""
   },
@@ -516,20 +516,20 @@
     "semantic_hash": ""
   },
   "electron/backend.ts": {
-    "mtime": 1797499632.5292,
-    "seen": 1797499751.3823771,
+    "mtime": 1797500377.9417741,
+    "seen": 1797500814.6070154,
     "ast_hash": "da05dc2b384a9ae1b05e88b73815d0dd",
     "semantic_hash": ""
   },
   "electron/main.ts": {
-    "mtime": 1797499616.2604084,
-    "seen": 1797499751.3823829,
+    "mtime": 1797500377.9466004,
+    "seen": 1797500814.6070185,
     "ast_hash": "b27895a0ee7be98081d8ddff44b76baf",
     "semantic_hash": ""
   },
   "electron/preload.ts": {
-    "mtime": 1797499643.6382546,
-    "seen": 1797499751.3823843,
+    "mtime": 1797500377.9466004,
+    "seen": 1797500814.6070204,
     "ast_hash": "9f8db464752241ee0d468396880bbd01",
     "semantic_hash": ""
   },
@@ -540,8 +540,8 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797499656.0972068,
-    "seen": 1797499751.382388,
+    "mtime": 1797500377.9908516,
+    "seen": 1797500814.6070235,
     "ast_hash": "fa93e0b9a86825a77c36b200a4007ef9",
     "semantic_hash": ""
   },
@@ -2088,27 +2088,27 @@
     "semantic_hash": ""
   },
   "backend/app/ai/local_setup.py": {
-    "mtime": 1797498931.318875,
-    "seen": 1797499353.2535326,
-    "ast_hash": "e784b0bced6404ba184a8885bbc87c29",
+    "mtime": 1797500377.936847,
+    "seen": 1797500814.6068091,
+    "ast_hash": "90e724da64838e8f395230558d1b7971",
     "semantic_hash": ""
   },
   "backend/tests/test_local_setup.py": {
-    "mtime": 1797499000.6965806,
-    "seen": 1797499353.2536745,
-    "ast_hash": "37e7ccb4ef1c0bff77d152ec1fd49fcb",
+    "mtime": 1797500377.9417741,
+    "seen": 1797500814.606952,
+    "ast_hash": "e6090169bf91519dc707f17c55b5df0e",
     "semantic_hash": ""
   },
   "electron/localAi.ts": {
-    "mtime": 1797500206.905285,
-    "seen": 1797500339.0189464,
-    "ast_hash": "b4d72b153cf7b97b68cd59b14f4e4079",
+    "mtime": 1797500772.163852,
+    "seen": 1797500814.6070173,
+    "ast_hash": "e2843615957d271b59194ce39a040fe2",
     "semantic_hash": ""
   },
   "build-resources/ollama/README.md": {
-    "mtime": 1797500222.3144588,
-    "seen": 1797500339.0191934,
-    "ast_hash": "6082cc678452ce77c40cebdfe14a4480",
+    "mtime": 1797500377.9417741,
+    "seen": 1797500814.607269,
+    "ast_hash": "499d6444a8512531de768e15d7153c31",
     "semantic_hash": ""
   },
   "package-lock.json": {

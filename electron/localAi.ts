@@ -105,9 +105,16 @@ function downloadInstaller(emit: Emit): Promise<string | null> {
       if (response.statusCode < 200 || response.statusCode >= 300) { fail(); return; }
       const total = Number(response.headers['content-length'] ?? 0);
       let received = 0;
+      // Electron's IncomingMessage is a readable stream at runtime; its type omits pause/resume.
+      const stream = response as unknown as NodeJS.ReadableStream;
       response.on('data', (chunk: Buffer) => {
         received += chunk.length;
-        file.write(chunk);
+        // Respect backpressure: if the file buffer is full, pause until it drains
+        // so a ~2 GB download never piles up in memory.
+        if (!file.write(chunk)) {
+          stream.pause();
+          file.once('drain', () => stream.resume());
+        }
         if (total) emit({ phase: 'installing-ollama', detail: 'Downloading the local AI runtime…', percent: Math.round((received / total) * 100) });
       });
       response.on('end', () => file.end(() => resolve(fs.existsSync(dest) ? dest : null)));
@@ -123,17 +130,25 @@ function downloadInstaller(emit: Emit): Promise<string | null> {
  * the build; otherwise downloads the official one once. Returns true once
  * ollama.exe is present.
  */
-async function installOllama(emit: Emit): Promise<boolean> {
-  const installer = bundledInstaller() ?? (await downloadInstaller(emit));
-  if (!installer) return false;
-  emit({ phase: 'installing-ollama', detail: 'Installing the local AI runtime…' });
-  try {
-    // Ollama's installer is Inno Setup: /VERYSILENT installs to %LOCALAPPDATA% without elevation.
-    spawnSync(installer, ['/VERYSILENT', '/NORESTART'], { windowsHide: true, timeout: INSTALL_WAIT_MS });
-  } catch {
-    return false;
-  }
-  return findOllamaExe() !== null;
+function installOllama(emit: Emit): Promise<boolean> {
+  return new Promise((resolve) => {
+    void (async () => {
+      const installer = bundledInstaller() ?? (await downloadInstaller(emit));
+      if (!installer) { resolve(false); return; }
+      emit({ phase: 'installing-ollama', detail: 'Installing the local AI runtime…' });
+      // Async spawn (not spawnSync) so the installer never blocks the main
+      // process / freezes the window while it runs.
+      try {
+        // Ollama's installer is Inno Setup: /VERYSILENT installs to %LOCALAPPDATA% without elevation.
+        const proc = spawn(installer, ['/VERYSILENT', '/NORESTART'], { windowsHide: true });
+        const timer = setTimeout(() => proc.kill(), INSTALL_WAIT_MS);
+        proc.on('error', () => { clearTimeout(timer); resolve(false); });
+        proc.on('exit', () => { clearTimeout(timer); resolve(findOllamaExe() !== null); });
+      } catch {
+        resolve(false);
+      }
+    })();
+  });
 }
 
 /** Start `ollama serve` detached and wait until it answers. */
