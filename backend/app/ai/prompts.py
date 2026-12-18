@@ -23,7 +23,7 @@ ANALYSIS_SCHEMA = {
     "attack_scenario": "high-level description of how this weakness is typically abused (no exploit steps)",
     "affected_component": "service/software/configuration affected",
     "cvss_vector": "CVSS:3.1/AV:_/AC:_/PR:_/UI:_/S:_/C:_/I:_/A:_ or null if the evidence is insufficient",
-    "cvss_rationale": "one sentence per metric choice that is not obvious",
+    "cvss_rationale": "a sentence or two of plain prose explaining the non-obvious metric choices (not a per-metric list)",
     "confidence": "low | medium | high - confidence that this is a true positive",
     "false_positive_indicators": "what would suggest this finding is a false positive",
     "references": ["well-known references such as OWASP or vendor docs; empty if unsure"],
@@ -35,23 +35,23 @@ ANALYSIS_SCHEMA = {
     "limitations": "what this analysis cannot know from the available data",
 }
 
-# A short, evidence-grounded rubric for the CVSS metrics. Small models otherwise
-# guess the Attack Vector (e.g. AV:P for a network-reachable port); this maps the
-# scanner evidence to each metric without inventing anything.
+# Evidence-grounded CVSS guidance, in prose. It is deliberately written WITHOUT
+# "AV:"/"PR:"-style metric labels: when those appeared as a bullet list, models
+# echoed them back as extra JSON keys ("PR:N": ...) and broke the object. Plain
+# wording maps the evidence to each metric without inviting that.
 CVSS_GUIDANCE = (
-    "Choosing cvss_vector: derive each CVSS 3.1 metric from the evidence, not by habit.\n"
-    "- AV (Attack Vector): a service, port, URL or host the scan reached over the network is AV:N. "
-    "Use AV:A only for same-subnet-only access, AV:L for local shell/file access, and AV:P only for "
-    "physical access to the device. A scanner finding on a port or URL is almost always AV:N.\n"
-    "- PR (Privileges Required): N if nothing needs authenticating to reach or trigger it; L or H only if "
-    "the evidence shows credentials are required first.\n"
-    "- UI (User Interaction): N for server-side issues; R only when a user must be lured into an action "
-    "(e.g. reflected XSS, opening a link).\n"
-    "- AC (Attack Complexity): L unless the evidence shows a specific precondition or race.\n"
-    "- S (Scope): U unless the weakness lets an attacker affect components beyond the vulnerable one.\n"
-    "- C/I/A: rate from what this specific issue exposes or changes; do not inflate beyond the evidence.\n"
-    "A reachable port, URL or service is itself sufficient evidence to set AV, PR, UI, AC and S, so fill in the "
-    "vector in that case. Use null only when the evidence does not even identify what kind of weakness this is."
+    "Choose each CVSS 3.1 metric from the evidence, not by habit. A service, port, URL or host the scan "
+    "reached over the network has a network attack vector; reserve adjacent for same-subnet-only access, "
+    "local for shell or file access, and physical only for hands-on access to the device - a scanner "
+    "finding on a port or URL is almost always network. Require no privileges when nothing needs "
+    "authenticating to reach or trigger it, and user interaction only when a user must be lured into an "
+    "action such as opening a link. Keep attack complexity low unless the evidence shows a specific "
+    "precondition or race, and leave scope unchanged unless the weakness reaches components beyond the "
+    "vulnerable one. Rate confidentiality, integrity and availability from what this issue actually "
+    "exposes or changes, without inflating. A reachable port, URL or service is itself enough to fill in "
+    "the vector; use null only when the evidence does not even identify what kind of weakness this is. "
+    "Put the whole justification in cvss_rationale as a sentence or two of prose, and add no keys to the "
+    "JSON beyond those listed below."
 )
 
 REMEDIATION_SCHEMA = {

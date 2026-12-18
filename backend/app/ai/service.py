@@ -16,13 +16,19 @@ MAX_CHAT_MESSAGES = 12
 MAX_CHAT_CHARS = 4000
 
 
-def _call_structured(messages: list[dict], schema):
-    result = nim_client.chat(messages)
-    try:
-        return parse(schema, result["content"]), result
-    except BadModelOutput as exc:
-        log.warning("model output rejected: %s", exc)
-        raise AIError("bad_response", f"The AI response could not be used ({exc}). Try again.") from None
+def _call_structured(messages: list[dict], schema, *, attempts: int = 2):
+    """Local models occasionally emit a malformed object; a single re-ask almost
+    always lands clean, so retry once before giving up (the output is re-asked,
+    never patched up)."""
+    last: BadModelOutput | None = None
+    for attempt in range(1, attempts + 1):
+        result = nim_client.chat(messages)
+        try:
+            return parse(schema, result["content"]), result
+        except BadModelOutput as exc:
+            last = exc
+            log.warning("model output rejected (attempt %d/%d): %s", attempt, attempts, exc)
+    raise AIError("bad_response", f"The AI response could not be used ({last}). Try again.") from None
 
 
 def analyze_finding(finding: Finding) -> AIAnalysis:

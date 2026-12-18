@@ -181,10 +181,23 @@ def test_models_endpoint_lists_what_the_provider_serves(client, nim):
 
 
 def test_unparseable_model_output_is_rejected(client, finding, nim):
+    # Both the first response and the single retry are unusable, so the request
+    # fails (the conftest fake returns "{}" once the queued responses run out).
     nim.responses.append(FakeResponse(content="Sure! Here is my analysis: it is bad."))
     resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
     assert resp.status_code == 502 and resp.json["code"] == "bad_response"
     assert AIAnalysis.query.count() == 0
+
+
+def test_a_malformed_response_is_re_asked_once(client, finding, nim):
+    """Local models occasionally emit a malformed object; one re-ask recovers
+    instead of failing the whole request."""
+    nim.responses.extend([FakeResponse(content="oops, not json after all"),
+                          FakeResponse(content=json.dumps(GOOD_ANALYSIS))])
+    resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
+    assert resp.status_code == 201
+    assert resp.json["analysis"]["summary"].startswith("Remote desktop")
+    assert AIAnalysis.query.count() == 1
 
 
 # ── successful analysis ───────────────────────────────────────────────
@@ -286,8 +299,11 @@ def test_analysis_prompt_carries_cvss_metric_guidance(client, finding, nim):
     nim.responses.append(FakeResponse(content=json.dumps(GOOD_ANALYSIS)))
     client.post(f"/api/findings/{finding.id}/analysis", json={})
     prompt = nim.calls[0]["json"]["messages"][1]["content"]
-    assert "Attack Vector" in prompt and "AV:N" in prompt
-    assert "Use null only when the evidence does not even identify" in prompt
+    assert "network attack vector" in prompt
+    assert "use null only when the evidence does not even identify" in prompt
+    # The guidance must NOT carry "AV:"/"PR:"-style labels: models echoed them
+    # back as extra JSON keys and broke the object.
+    assert "add no keys to the JSON beyond those listed" in prompt
 
 
 def test_analysis_keeps_facts_apart_from_interpretation(client, finding, nim):
