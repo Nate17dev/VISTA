@@ -19,7 +19,7 @@ import { callBackend } from './backend';
  */
 
 const OLLAMA_HOST = 'http://127.0.0.1:11434';
-const DEFAULT_MODEL = 'llama3.2:3b';
+const DEFAULT_MODEL = 'llama3.1:8b';
 // The official Ollama runtime. It is ~2 GB - too large to embed in an NSIS
 // installer (NSIS cannot mmap a >2 GB payload), so it is fetched once on first
 // run instead of being bundled. A build may still bundle it (see bundledInstaller).

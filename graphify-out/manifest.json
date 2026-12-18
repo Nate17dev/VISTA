@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "backend/app/ai/settings.py": {
-    "mtime": 1797500377.940661,
-    "seen": 1797500814.606821,
-    "ast_hash": "7206af30164f72db92250e6f6d1fde67",
+    "mtime": 1797588441.326815,
+    "seen": 1797588921.478838,
+    "ast_hash": "f1ce89fa1b5beed58457e0d5fd709b5c",
     "semantic_hash": ""
   },
   "backend/app/api/activity.py": {
@@ -2088,27 +2088,27 @@
     "semantic_hash": ""
   },
   "backend/app/ai/local_setup.py": {
-    "mtime": 1797500377.936847,
-    "seen": 1797500814.6068091,
-    "ast_hash": "90e724da64838e8f395230558d1b7971",
+    "mtime": 1797588441.1201375,
+    "seen": 1797588921.4788275,
+    "ast_hash": "c3c4d6bab4e2c3d9417157e0031cc701",
     "semantic_hash": ""
   },
   "backend/tests/test_local_setup.py": {
-    "mtime": 1797500377.9417741,
-    "seen": 1797500814.606952,
-    "ast_hash": "e6090169bf91519dc707f17c55b5df0e",
+    "mtime": 1797588460.2584422,
+    "seen": 1797588921.4789667,
+    "ast_hash": "c8f55970c689ca56655062c1a274022d",
     "semantic_hash": ""
   },
   "electron/localAi.ts": {
-    "mtime": 1797500772.163852,
-    "seen": 1797500814.6070173,
-    "ast_hash": "e2843615957d271b59194ce39a040fe2",
+    "mtime": 1797588441.2347376,
+    "seen": 1797588921.4790342,
+    "ast_hash": "a0e32171bf428b6f71a97c5f2979f8c8",
     "semantic_hash": ""
   },
   "build-resources/ollama/README.md": {
-    "mtime": 1797500377.9417741,
-    "seen": 1797500814.607269,
-    "ast_hash": "499d6444a8512531de768e15d7153c31",
+    "mtime": 1797588467.2040596,
+    "seen": 1797588921.479286,
+    "ast_hash": "7386419bc6df4c8454d4f614be9aae26",
     "semantic_hash": ""
   },
   "package-lock.json": {

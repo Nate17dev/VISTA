@@ -16,7 +16,7 @@ def test_status_reports_ollama_absent(client, monkeypatch):
 
 def test_status_lists_served_models(client, monkeypatch):
     monkeypatch.setattr(local_setup, "ollama_status",
-                        lambda host=local_setup.OLLAMA_HOST: {"running": True, "models": ["llama3.2:3b", "qwen2.5:7b"]})
+                        lambda host=local_setup.OLLAMA_HOST: {"running": True, "models": [local_setup.DEFAULT_LOCAL_MODEL, "qwen2.5:7b"]})
     body = client.get("/api/ai/local/status").json
     assert body["running"] is True and body["has_default"] is True
     assert "qwen2.5:7b" in body["models"]
@@ -39,18 +39,18 @@ def test_model_family_matching(client):
 # ── setup / self-heal ──────────────────────────────────────────────────
 def test_setup_selects_local_when_model_already_present(client, monkeypatch):
     monkeypatch.setattr(local_setup, "ollama_status",
-                        lambda host=local_setup.OLLAMA_HOST: {"running": True, "models": ["llama3.2:3b"]})
+                        lambda host=local_setup.OLLAMA_HOST: {"running": True, "models": [local_setup.DEFAULT_LOCAL_MODEL]})
     resp = client.post("/api/ai/local/setup", json={})
     assert resp.status_code == 200 and resp.json["ok"] is True
-    assert resp.json["provider"] == "local" and resp.json["model"] == "llama3.2:3b"
+    assert resp.json["provider"] == "local" and resp.json["model"] == local_setup.DEFAULT_LOCAL_MODEL
     cfg = client.get("/api/ai/config").json["settings"]
-    assert cfg["provider"] == "local" and cfg["model"] == "llama3.2:3b"
+    assert cfg["provider"] == "local" and cfg["model"] == local_setup.DEFAULT_LOCAL_MODEL
     assert cfg["base_url"] == "http://localhost:11434/v1" and cfg["enabled"] is True
 
 
 def test_setup_pulls_the_model_when_missing_then_configures(client, monkeypatch):
-    seq = iter([{"running": True, "models": []},                 # before pull
-                {"running": True, "models": ["llama3.2:3b"]}])    # after pull
+    seq = iter([{"running": True, "models": []},                            # before pull
+                {"running": True, "models": [local_setup.DEFAULT_LOCAL_MODEL]}])  # after pull
     monkeypatch.setattr(local_setup, "ollama_status", lambda host=local_setup.OLLAMA_HOST: next(seq))
     pulled = {}
 
@@ -60,8 +60,8 @@ def test_setup_pulls_the_model_when_missing_then_configures(client, monkeypatch)
     monkeypatch.setattr(local_setup, "pull_model", fake_pull)
     resp = client.post("/api/ai/local/setup", json={})
     assert resp.status_code == 200 and resp.json["ok"] is True
-    assert pulled["name"] == "llama3.2:3b"
-    assert client.get("/api/ai/config").json["settings"]["model"] == "llama3.2:3b"
+    assert pulled["name"] == local_setup.DEFAULT_LOCAL_MODEL
+    assert client.get("/api/ai/config").json["settings"]["model"] == local_setup.DEFAULT_LOCAL_MODEL
 
 
 def test_setup_reports_when_ollama_is_not_running(client, monkeypatch):

@@ -34,7 +34,7 @@ PROVIDERS: dict[str, dict] = {
                    "key_required": True, "local_only": False},
     "openai": {"label": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini",
                "keys": ("OPENAI_API_KEY",), "key_required": True, "local_only": False},
-    "local": {"label": "Local model server", "base_url": "http://localhost:11434/v1", "model": "llama3.1",
+    "local": {"label": "Local model server", "base_url": "http://localhost:11434/v1", "model": "llama3.1:8b",
               "keys": ("VISTA_LOCAL_AI_KEY",), "key_required": False, "local_only": True,
               "hint": "Ollama, LM Studio, llama.cpp or a NIM container on this machine"},
     "custom": {"label": "OpenAI-compatible endpoint", "base_url": None, "model": None,

@@ -17,11 +17,13 @@ local AI is already usable. If not, it:
 1. downloads + installs Ollama silently (per-user, no admin prompt) — or uses a
    bundled copy if one is present here (see below),
 2. starts the Ollama service,
-3. downloads the model VISTA ships with (`llama3.2:3b`, ~2 GB), and
+3. downloads the model VISTA ships with (`llama3.1:8b`, ~4.7 GB), and
 4. selects the local provider.
 
 After that the AI runs fully offline on the user's machine. The one-time
-first-run downloads (~4 GB total) need the internet; nothing after does.
+first-run downloads (~6–7 GB total) need the internet; nothing after does. On a
+weak (CPU-only) machine a smaller model such as `llama3.2:3b` can be selected in
+Settings → AI instead.
 
 ## Optional: bundle a runtime here
 

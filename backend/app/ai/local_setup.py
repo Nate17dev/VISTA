@@ -18,9 +18,10 @@ from . import settings as ai_settings
 
 log = logging.getLogger(__name__)
 
-# The model VISTA ships with. Small enough to run on any machine (CPU-only
-# included); a capable host can be pointed at a larger one in Settings.
-DEFAULT_LOCAL_MODEL = "llama3.2:3b"
+# The model VISTA ships with. llama3.1:8b reasons well enough for the CVSS and
+# analysis work (runs on a GPU or a capable CPU); a weaker machine can be
+# pointed at a smaller model (e.g. llama3.2:3b) in Settings.
+DEFAULT_LOCAL_MODEL = "llama3.1:8b"
 OLLAMA_HOST = "http://localhost:11434"          # Ollama's native API
 OLLAMA_OPENAI_BASE = "http://localhost:11434/v1"  # the OpenAI-compatible base VISTA speaks
 _STATUS_TIMEOUT = (4, 10)
