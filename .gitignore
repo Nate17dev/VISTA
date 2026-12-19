@@ -32,3 +32,7 @@ graphify-out/cache/
 
 # Downloaded research papers: copyrighted, kept locally only (see docs/papers/README.md)
 docs/papers/*.pdf
+
+# Presentation decks: large binaries, kept locally, not versioned
+*.pptx
+*.key
