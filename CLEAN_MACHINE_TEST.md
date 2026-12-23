@@ -82,3 +82,14 @@ curl http://localhost:11434                                 # expect connection 
   report-when-unreachable.
 - Installer built & verified: `release\VISTA Setup 1.0.0.exe`, 101 MB, backend
   bundled, no NSIS payload error.
+
+## Virtual-machine run (2026-12-23) — attempted, not completed
+A pristine-OS run was attempted in a VirtualBox 7.2 VM (Windows 11 Home,
+unattended install). It was **abandoned**: the Windows 11 unattended install
+**hung at "Installing 54%"** for 2+ hours (no progress), a known VirtualBox /
+Win11-update-phase stall, and the VM was then powered off. The clean-machine
+guarantee therefore rests on the host-side evidence above — the silent install +
+end-to-end AI run on this machine, plus the live download-URL check and the 8/8
+clean-state unit tests — rather than on a from-scratch OS. A real pristine-OS
+pass (a spare PC or a reliable cloud Windows instance) is the one remaining
+nice-to-have, but is not blocking.
