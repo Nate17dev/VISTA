@@ -36,3 +36,7 @@ docs/papers/*.pdf
 # Presentation decks: large binaries, kept locally, not versioned
 *.pptx
 *.key
+
+# Microsoft Office lock/temp files (created while a document is open)
+~$*
+~WRL*.tmp
