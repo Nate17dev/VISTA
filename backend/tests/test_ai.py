@@ -147,12 +147,12 @@ def test_retired_model_falls_back_to_a_current_one(client, finding, nim):
 
 
 def test_connection_test_reports_which_model_it_fell_back_to(client, nim):
-    nim.models = ["meta/llama-3.1-8b-instruct"]
+    nim.models = ["nvidia/llama-3.3-nemotron-super-49b-instruct"]
     nim.responses.extend([FakeResponse(404), FakeResponse(content="ready")])
     resp = client.post("/api/ai/test", json={})
     assert resp.status_code == 200 and resp.json["ok"] is True
-    assert resp.json["fallback"] == {"from": "nvidia/nemotron-3.5-lightning-30b-a3b",
-                                     "to": "meta/llama-3.1-8b-instruct"}
+    assert resp.json["fallback"] == {"from": "meta/llama-3.1-8b-instruct",
+                                     "to": "nvidia/llama-3.3-nemotron-super-49b-instruct"}
 
 
 def test_fallback_can_be_turned_off(client, finding, nim):
@@ -198,6 +198,30 @@ def test_a_malformed_response_is_re_asked_once(client, finding, nim):
     assert resp.status_code == 201
     assert resp.json["analysis"]["summary"].startswith("Remote desktop")
     assert AIAnalysis.query.count() == 1
+
+
+def test_reasoning_model_answer_in_reasoning_content_is_used(client, finding, nim):
+    """A reasoning model may leave `content` empty and carry the answer in
+    `reasoning_content`; VISTA reads it instead of failing the call."""
+    body = {"model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "choices": [{"finish_reason": "stop",
+                         "message": {"content": "", "reasoning_content": json.dumps(GOOD_ANALYSIS)}}]}
+    nim.responses.append(FakeResponse(body=body))
+    resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
+    assert resp.status_code == 201
+    assert resp.json["analysis"]["summary"].startswith("Remote desktop")
+
+
+def test_reply_cut_off_before_any_answer_reports_a_clear_error(client, finding, nim):
+    """An empty reply that stopped on 'length' means the model spent its whole
+    budget thinking; the operator is told to raise max_tokens rather than seeing
+    a bare 'empty response'."""
+    cut = {"model": "m", "choices": [{"finish_reason": "length", "message": {"content": ""}}]}
+    nim.responses.append(FakeResponse(body=cut))
+    resp = client.post(f"/api/findings/{finding.id}/analysis", json={})
+    assert resp.status_code == 502 and resp.json["code"] == "bad_response"
+    assert "max_tokens" in resp.json["error"]
+    assert AIAnalysis.query.count() == 0
 
 
 # ── successful analysis ───────────────────────────────────────────────
@@ -320,7 +344,7 @@ def test_providers_are_listed_without_keys(client, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
     body = client.get("/api/ai/config").json
     ids = {p["id"] for p in body["providers"]}
-    assert ids == {"nvidia-nim", "openai", "local", "custom"}
+    assert ids == {"nvidia-nim", "openai", "gemini", "local", "custom"}
     assert "sk-secret-value" not in client.get("/api/ai/config").get_data(as_text=True)
 
 
@@ -336,6 +360,25 @@ def test_switching_provider_uses_its_endpoint_model_and_key(client, nim, monkeyp
     call = nim.calls[-1]
     assert call["url"] == "https://api.openai.com/v1/chat/completions"
     assert call["headers"]["Authorization"] == "Bearer sk-test-openai"   # not the NVIDIA key
+
+
+def test_gemini_provider_uses_its_openai_compatible_endpoint(client, nim, monkeypatch):
+    """Google Gemini is reached through its OpenAI-compatible endpoint, so it
+    needs no new client code - only the provider entry, its key and model."""
+    monkeypatch.setenv("GEMINI_API_KEY", "gm-test-key")
+    resp = client.put("/api/ai/config", json={"provider": "gemini"})
+    assert resp.status_code == 200, resp.json
+    s = resp.json["settings"]
+    assert s["provider"] == "gemini"
+    assert s["base_url"] == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert s["model"] == "gemini-2.5-flash"
+    assert resp.json["key"]["configured"] and resp.json["key"]["variable"] == "GEMINI_API_KEY"
+    nim.responses.append(FakeResponse(content="ready"))
+    assert client.post("/api/ai/test").status_code == 200
+    # the request went to the Gemini endpoint with the Gemini key as a bearer token
+    call = nim.calls[-1]
+    assert call["url"] == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert call["headers"]["Authorization"] == "Bearer gm-test-key"
 
 
 def test_missing_key_names_the_providers_variable(client, monkeypatch):

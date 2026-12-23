@@ -260,7 +260,7 @@ function AiSection({
                   onClick={() => pick(p.id)}
                   className={cn('rounded-[3px] px-[9px] py-[2px]', form.provider === p.id ? 'bg-elevated text-ink' : 'text-ink-muted hover:text-ink')}
                 >
-                  {p.id === 'nvidia-nim' ? 'NVIDIA NIM' : p.id === 'openai' ? 'OpenAI' : p.id === 'local' ? 'Local' : 'Custom'}
+                  {p.id === 'nvidia-nim' ? 'NVIDIA NIM' : p.id === 'openai' ? 'OpenAI' : p.id === 'gemini' ? 'Gemini' : p.id === 'local' ? 'Local' : 'Custom'}
                 </button>
               ))}
             </div>

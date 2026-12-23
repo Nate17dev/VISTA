@@ -1,17 +1,17 @@
-# Graph Report - VISTA_Core_Model_Final  (2026-12-18)
+# Graph Report - VISTA_Core_Model_Final  (2026-12-23)
 
 ## Corpus Check
-- 292 files · ~283,217 words
+- 293 files · ~284,335 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 15 file(s) not represented in the graph (top: .csv 5, (none) 3, .pptx 2)
+- Unclassified: 13 file(s) not represented in the graph (top: .csv 5, (none) 3, .lock 1)
 
 ## Summary
-- 3488 nodes · 10230 edges · 151 communities (138 shown, 13 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 381 edges (avg confidence: 0.91)
+- 3516 nodes · 10229 edges · 145 communities (130 shown, 15 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 379 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `70f79aed`
+- Built from commit: `c4633dcd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,7 +22,7 @@
 - test_nuclei.py
 - record
 - Remediation.tsx
-- session.tsx
+- bridge.ts
 - nuclei.py
 - test_soft404.py
 - TerrainView.tsx
@@ -34,10 +34,10 @@
 - types.ts
 - pdf_report.py
 - nim_client.py
-- models.py
+- ScanningView.tsx
 - backend.ts
 - ops/service.py
-- re
+- test_pdf_scanner.py
 - start_template_update
 - Activity.tsx
 - ops/verify.py
@@ -48,75 +48,75 @@
 - adapter.ts
 - discovery.py
 - useSession
-- PriorityWheel.tsx
+- Finding
 - ThreatGlobe.tsx
 - intel.py
 - test_vaoc.py
-- parse_output
+- Vulnerabilities.tsx
 - time
 - scanning/recon.py
 - ui-ai-shots.mjs
 - VISTA UI Specification — 14 approved references
 - adapter.ts
-- test_pdf_scanner.py
-- test_zap.py
+- Settings.tsx
+- detect_ajax
 - pdf-scanner.mjs
 - surface.ts
-- prompts.py
+- api/recon.py
 - test_recon.py
 - reports.py
 - test_kev.py
-- Scan
+- scans.py
 - App.tsx
 - build
 - ui-ai-shots.mjs
 - test_reports.py
 - devDependencies
-- reporting/schedules.py
-- assets_import.py
-- console-logic.test.ts
+- package.json
+- scanning/settings.py
+- priority.ts
 - AssetGalaxy.tsx
 - VISTA: References
 - compilerOptions
 - UI Reference Analysis
 - test_scan_schedules.py
-- api/recon.py
+- Asset
 - Reports.tsx
 - journey.mjs
-- tools.py
+- load
 - VISTA — Architecture
 - scripts
 - json
-- Vulnerabilities.tsx
-- ReportSchedule
+- Dashboard.tsx
+- reporting/schedules.py
 - prepare
 - test_security.py
 - compilerOptions
-- pdf.py
+- _iso
 - migrations.py
 - AnalysisViews.tsx
 - Test results (actual, this session)
 - vaoc.mjs
 - VistaRequest
-- ops.py
+- same_origin
 - PDF Security Scanner — Implementation & Test Report
 - prepare
 - main.ts
 - Redactor
 - VISTA UI reference implementation — final report
-- parse_stats
+- soft404.py
 - ScanningView.tsx
 - SurfaceStack.tsx
 - parse_target
 - VISTA — Environment Report
-- test_report_schedules.py
-- ScanSchedule
+- ReasoningLayers.tsx
+- options.py
 - test_epss.py
 - test_registry.py
 - .prettierrc.json
 - VISTA — Dependency Audit Report
 - VISTA — Dependency Security Report
-- scheduling.py
+- VISTA — Clean-Machine First-Run Test
 - mock/recon.ts
 - localAi.ts
 - Claude Skills — Inventory & Usage (2026-11-25)
@@ -125,51 +125,45 @@
 - CLAUDE.md
 - .claude/CLAUDE.md
 - IMPLEMENT_UI_PROMPT.md
-- normalize_target
+- AssetCity.tsx
 - scanning/schedules.py
 - ServiceOrbit.tsx
-- _job_spec
+- nuclei_candidates
 - pytest
 - models.py
 - Event
-- re
-- conftest.py
-- test_assets.py
-- format.ts
+- Finding
+- app/__init__.py
+- VISTA — Initial Architecture Audit
+- cn
 - ai/settings.py
 - VISTA accuracy run 1: OWASP Juice Shop
 - nsis
 - VISTA PHOENIX — Session 3 Report (2026-11-25)
-- targets.py
-- VISTA — Backend API
+- CiaTriangleGauge.tsx
+- FakeScanners
 - test_api.py
 - main.tsx
-- VISTA
-- VISTA — Setup, configuration and troubleshooting
-- query.ts
+- CatchAll
+- AttackScenario.tsx
+- parse_robots
 - build_plan
 - formats.py
 - allowScripts
 - VISTA-Review-Runbook.md
-- upgrade
-- Severity
+- Badge.tsx
 - author
-- worker
-- build_command
-- VISTA — Frontend Integration Map
-- fetch
-- _Site
-- NetworkField.tsx
+- lib/recon.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 172 edges
-2. `Button` - 89 edges
+2. `Button` - 84 edges
 3. `react` - 79 edges
-4. `SkeletonRows()` - 77 edges
+4. `SkeletonRows()` - 73 edges
 5. `useSession()` - 72 edges
 6. `start_scan()` - 63 edges
 7. `wait_for_scan()` - 61 edges
-8. `Scan` - 59 edges
+8. `Scan` - 58 edges
 9. `errorMessage()` - 54 edges
 10. `invalidate()` - 53 edges
 
@@ -178,10 +172,10 @@
   reports/UI_REFERENCE_ANALYSIS.md → backend/app/models.py
 - ``npm run test:e2e` (full Electron app driven end-to-end against a disposable local server)` --references--> `start_template_update()`  [INFERRED]
   reports/INSTALLATION_REPORT.md → backend/app/scanning/registry.py
+- `Scanner tooling on this machine (detected through VISTA's own registry)` --references--> `start_template_update()`  [INFERRED]
+  reports/VISTA_INITIAL_ARCHITECTURE_AUDIT.md → backend/app/scanning/registry.py
 - `When it runs` --references--> `is_due()`  [INFERRED]
   docs/design/scheduled-scans.md → backend/app/reporting/schedules.py
-- `The pipeline in code` --references--> `ParsedFinding`  [INFERRED]
-  VISTA_ARCHITECTURE.md → backend/app/scanning/base.py
 - `10. `Settings.jpeg` — Settings ("Service Orbit")` --references--> `OpsToolStatus`  [INFERRED]
   reports/UI_REFERENCE_ANALYSIS.md → src/lib/types.ts
 
@@ -201,17 +195,17 @@
 - 3-file cycle: `backend/app/__init__.py -> backend/app/scanning/recon.py -> backend/app/scanning/registry.py -> backend/app/__init__.py`
 - 3-file cycle: `backend/app/__init__.py -> backend/app/api/recon.py -> backend/app/scanning/recon.py -> backend/app/__init__.py`
 - 3-file cycle: `backend/app/__init__.py -> backend/app/scanning/recon.py -> backend/app/scanning/jobs.py -> backend/app/__init__.py`
-- 3-file cycle: `backend/app/__init__.py -> backend/app/api/scan_schedules.py -> backend/app/scanning/jobs.py -> backend/app/__init__.py`
 - 3-file cycle: `backend/app/__init__.py -> backend/app/api/scan_schedules.py -> backend/app/scanning/schedules.py -> backend/app/__init__.py`
+- 3-file cycle: `backend/app/__init__.py -> backend/app/api/scan_schedules.py -> backend/app/scanning/jobs.py -> backend/app/__init__.py`
 - 3-file cycle: `backend/app/__init__.py -> backend/app/api/findings.py -> backend/app/scanning/verify.py -> backend/app/__init__.py`
 - 3-file cycle: `backend/app/__init__.py -> backend/app/api/ai.py -> backend/app/ai/settings.py -> backend/app/__init__.py`
-- 3-file cycle: `backend/app/__init__.py -> backend/app/api/ops.py -> backend/app/ops/intel.py -> backend/app/__init__.py`
+- 3-file cycle: `backend/app/__init__.py -> backend/app/api/ops.py -> backend/app/ops/service.py -> backend/app/__init__.py`
 
-## Communities (151 total, 13 thin omitted)
+## Communities (145 total, 15 thin omitted)
 
 ### Community 0 - "Finding"
-Cohesion: 0.13
-Nodes (16): BadQuery, begin_verification(), _csv_param(), get_finding(), _like(), list_all_findings(), list_findings(), _query() (+8 more)
+Cohesion: 0.22
+Nodes (9): BadQuery, _csv_param(), get_finding(), _like(), list_all_findings(), list_findings(), _query(), verify_finding() (+1 more)
 
 ### Community 1 - "local_setup.py"
 Cohesion: 0.11
@@ -219,151 +213,151 @@ Nodes (10): auto_configure(), ensure(), has_model(), ollama_status(), pull_model
 
 ### Community 2 - "Sidebar.tsx"
 Cohesion: 0.07
-Nodes (68): react-router-dom, QA status, UI Implementation Matrix, Why four rows are `deferred` rather than built now, CommandPalette(), Kbd(), Result, isActiveScan() (+60 more)
+Nodes (46): react-router-dom, Assistant(), Message, RobotFace(), SUGGESTIONS, CommandPalette(), Kbd(), Result (+38 more)
 
 ### Community 3 - "test_nuclei.py"
-Cohesion: 0.09
-Nodes (25): dedupe(), build_command(), NucleiOptions, OptionError, parse_options(), template_paths(), unresponsive_hosts(), valid_tag() (+17 more)
+Cohesion: 0.10
+Nodes (23): dedupe(), build_command(), NucleiOptions, OptionError, parse_options(), template_paths(), valid_tag(), test_nuclei_takes_a_list_instead_of_one_target() (+15 more)
 
 ### Community 4 - "record"
-Cohesion: 0.14
-Nodes (18): approve(), _confirmed(), _current_for(), export(), get_for_finding(), get_remediation(), list_remediations(), mark_applied() (+10 more)
+Cohesion: 0.11
+Nodes (19): begin_verification(), approve(), _confirmed(), _current_for(), export(), get_for_finding(), get_remediation(), list_remediations() (+11 more)
 
 ### Community 5 - "Remediation.tsx"
 Cohesion: 0.12
-Nodes (41): useAnalysis(), useFinding(), useFindingRemediation(), AiProviderName(), cveUrl(), cweUrl(), Field(), VulnerabilityDetails() (+33 more)
+Nodes (40): useAiConfig(), useAnalysis(), useFinding(), useFindingRemediation(), AiProviderName(), useAiProviderLabel(), cveUrl(), cweUrl() (+32 more)
 
-### Community 6 - "session.tsx"
-Cohesion: 0.09
-Nodes (30): Ctx, DEFAULT_PREFS, OUTSIDE_DESKTOP, Prefs, readLocal(), readSessionOperator(), SAMPLE_OPERATOR, SessionProvider() (+22 more)
+### Community 6 - "bridge.ts"
+Cohesion: 0.13
+Nodes (17): SessionState, TitleBar(), WindowButton(), analyzePdf(), DataMode, request(), AppInfo, BackendResult (+9 more)
 
 ### Community 7 - "nuclei.py"
 Cohesion: 0.08
 Nodes (27): on_line(), build_command(), failures(), _is_fail(), NiktoOptions, OptionError, parse_csv(), parse_json() (+19 more)
 
 ### Community 8 - "test_soft404.py"
-Cohesion: 0.10
-Nodes (18): check(), nikto_origin(), _probe_path(), Result, same_page(), _shape(), CatchAll, finding() (+10 more)
+Cohesion: 0.28
+Nodes (8): check(), Result, finding(), test_a_site_that_returns_404_for_unknown_paths_keeps_everything(), test_catch_all_hits_are_dropped_and_real_paths_kept(), test_only_the_targets_own_origin_is_fetched(), test_request_budget_keeps_the_rest_unchecked(), test_unreachable_target_keeps_every_finding()
 
 ### Community 9 - "TerrainView.tsx"
-Cohesion: 0.14
-Nodes (24): ENVIRONMENT_WEIGHT, EXPOSURE_EXPLANATION, tint(), Ranked, SENSITIVE_PORTS, Finding, FindingPanel(), Reason (+16 more)
+Cohesion: 0.17
+Nodes (21): ENVIRONMENT_WEIGHT, EXPOSURE_EXPLANATION, exposureScore(), tint(), SENSITIVE_PORTS, isExposed(), METRICS, vectorMetrics() (+13 more)
 
 ### Community 10 - "VISTA — Security model"
-Cohesion: 0.17
-Nodes (12): 1. Authorization to test, 2. Process execution, 3. Backend access, 4. Secrets, 5. Untrusted data (scanner output and AI output), 6. Human-in-the-loop remediation, 7. Verification honesty, 8. No fabricated data (+4 more)
+Cohesion: 0.05
+Nodes (38): CVSS and priority, Documentation, Legal note, Principles, Quick start, The console, VISTA, AI (NVIDIA NIM) (+30 more)
 
 ### Community 11 - "registry.py"
-Cohesion: 0.07
-Nodes (46): _browser_paths(), browser_version(), _bundled_driver(), _check(), _clean(), detect_ajax(), detect_all(), detect_java() (+38 more)
+Cohesion: 0.11
+Nodes (28): browser_version(), _check(), _clean(), detect_all(), detect_java(), detect_nmap(), detect_nuclei(), detect_zap() (+20 more)
 
 ### Community 12 - "Scans.tsx"
-Cohesion: 0.08
-Nodes (40): ScanPipeline(), STATE_STYLE, StateIcon(), SeverityStrip(), Icon(), NODE, SAY, StageTrack() (+32 more)
+Cohesion: 0.14
+Nodes (26): CommandConsole(), ScanPipeline(), STATE_STYLE, StateIcon(), SeverityStrip(), ACCENT_HEX, AI_HEX, bytes() (+18 more)
 
 ### Community 13 - "Recon.tsx"
-Cohesion: 0.10
-Nodes (38): useReconRange(), useReconRanges(), AddressSpaceMap(), AUTH, BlockScope, OUT, assetFor(), Block (+30 more)
+Cohesion: 0.15
+Nodes (26): useReconRanges(), AddressSpaceMap(), AUTH, BlockScope, OUT, plural(), isDbPort(), isWebPort() (+18 more)
 
 ### Community 14 - "ai/service.py"
-Cohesion: 0.09
-Nodes (15): _texts(), validate_plan(), Analysis, BadModelOutput, extract_json(), parse(), RemediationPlan, Step (+7 more)
+Cohesion: 0.10
+Nodes (14): Analysis, BadModelOutput, extract_json(), parse(), RemediationPlan, Step, _Strict, _string_list() (+6 more)
 
 ### Community 15 - "types.ts"
 Cohesion: 0.05
-Nodes (57): modeListeners, StartScanInput, AIProviderId, AIProviderInfo, AssetImportFormat, AssetImportResult, AssetImportRow, AssetOS (+49 more)
+Nodes (57): modeListeners, StartScanInput, AIProviderInfo, Analysis, AssetImportFormat, AssetImportResult, AssetImportRow, AssetOS (+49 more)
 
 ### Community 16 - "pdf_report.py"
 Cohesion: 0.18
 Nodes (3): build_pdf_report(), _t(), _table()
 
 ### Community 17 - "nim_client.py"
-Cohesion: 0.11
-Nodes (16): AIError, available_models(), chat(), _pick_fallback_model(), _raise_for_status(), test_connection(), _ai_error(), chat() (+8 more)
+Cohesion: 0.10
+Nodes (16): AIError, available_models(), chat(), ensure_available(), _pick_fallback_model(), _raise_for_status(), clean_chat_messages(), test_connection() (+8 more)
 
-### Community 18 - "models.py"
-Cohesion: 0.13
-Nodes (12): list_events(), build_component_report(), summary(), create_app(), handle_404(), serve_spa(), _serve_spa(), require_api_token() (+4 more)
+### Community 18 - "ScanningView.tsx"
+Cohesion: 0.10
+Nodes (40): band(), DemoNote(), RingGauge(), formatClock(), jobDetail(), pipelineSteps(), AssetsPage(), CityDetail() (+32 more)
 
 ### Community 19 - "backend.ts"
 Cohesion: 0.07
 Nodes (36): AI_GENERATION, ALLOWED, ApiMethod, ApiResult, BackendState, CONNECT_ATTEMPTS, CONNECT_TIMEOUT_MS, FINDINGS_QUERY (+28 more)
 
 ### Community 20 - "ops/service.py"
-Cohesion: 0.10
-Nodes (21): Config, configure_logging(), ToolHealthCheck, _dir_status(), effective_state(), environment(), latest(), _memory() (+13 more)
+Cohesion: 0.07
+Nodes (36): _actor(), get_environment(), get_epss_status(), get_history(), get_intel_history(), get_repairs(), get_status(), _limit() (+28 more)
 
-### Community 21 - "re"
-Cohesion: 0.12
-Nodes (18): analyze(), _Budget, _classify_url(), _decode_name(), _describe_attachment(), _finding(), _inflate(), _literal_string() (+10 more)
+### Community 21 - "test_pdf_scanner.py"
+Cohesion: 0.05
+Nodes (53): create_analysis(), delete_analysis(), _emit(), export_analysis(), _get(), get_analysis(), list_analyses(), sanitize_filename() (+45 more)
 
 ### Community 22 - "start_template_update"
-Cohesion: 0.10
-Nodes (19): ProcessResult, start_template_update(), finish(), watchdog(), worker(), template_update_state(), test_template_update_never_passes_duc_with_update_templates(), fake_run() (+11 more)
+Cohesion: 0.21
+Nodes (10): start_template_update(), finish(), watchdog(), worker(), template_update_state(), test_template_update_never_passes_duc_with_update_templates(), fake_run(), test_template_update_watchdog_does_not_clobber_a_finished_update() (+2 more)
 
 ### Community 23 - "Activity.tsx"
 Cohesion: 0.15
 Nodes (28): ACTIVITY_POLL_MS, buildChains(), CausalityGraph(), Chain, chainName(), clockHM(), eventColor(), EventStatus (+20 more)
 
 ### Community 24 - "ops/verify.py"
-Cohesion: 0.13
-Nodes (19): SelfTestServer, detect(), _detect_aux(), find_clamscan(), find_yara(), _nuclei_template(), Outcome, _tail() (+11 more)
+Cohesion: 0.15
+Nodes (18): SelfTestServer, detect(), _detect_aux(), find_clamscan(), find_yara(), _nuclei_template(), Outcome, _tail() (+10 more)
 
 ### Community 25 - "jobs.py"
-Cohesion: 0.08
-Nodes (25): database_info(), Diagnosis, ScanJob, generate_diagnosis(), _acquire(), cancel_job(), cancel_session(), _execute() (+17 more)
+Cohesion: 0.07
+Nodes (29): Diagnosis, ParsedFinding, generate_diagnosis(), _acquire(), cancel_job(), cancel_session(), _execute(), _finalize() (+21 more)
 
 ### Community 26 - "test_remediation.py"
-Cohesion: 0.09
-Nodes (13): Event, test_activity_filters_and_limits(), finding(), no_verification_thread(), plan(), test_approval_requires_confirmation_and_approver(), test_dangerous_commands_are_flagged(), test_full_flow_triggers_verification() (+5 more)
+Cohesion: 0.08
+Nodes (18): _texts(), validate_plan(), Event, test_activity_filters_and_limits(), finding(), no_verification_thread(), plan(), test_approval_requires_confirmation_and_approver() (+10 more)
 
 ### Community 27 - "start_scan"
-Cohesion: 0.07
-Nodes (30): start_scan(), wait_for_scan(), jobs_findings(), test_a_failed_first_pass_skips_the_path_pass(), test_no_path_pass_when_the_operator_chose_other_categories(), test_nuclei_alone_still_scans_a_single_target_when_nothing_is_published(), test_nuclei_waits_for_zap_and_tests_what_zap_and_discovery_found(), test_unsafe_or_foreign_urls_are_refused() (+22 more)
+Cohesion: 0.05
+Nodes (53): severity_band(), start_scan(), wait_for_scan(), test_asset_and_scan_actions_are_audited(), test_finding_without_cvss_stays_unscored(), test_scan_records_verified_scanner_cvss(), test_severity_bands(), jobs_findings() (+45 more)
 
 ### Community 28 - "re"
-Cohesion: 0.14
-Nodes (17): as_list(), as_port(), as_text(), cap_evidence(), find_cves(), find_cwes(), normalize_severity(), _finding() (+9 more)
+Cohesion: 0.07
+Nodes (33): as_list(), as_port(), as_text(), cap_evidence(), find_cves(), find_cwes(), normalize_severity(), on_stderr() (+25 more)
 
 ### Community 29 - "adapter.ts"
-Cohesion: 0.08
-Nodes (32): demoScanSchedules(), daysAgo(), daysAhead(), hoursAgo(), minutesAgo(), NOW, ALL_FINDINGS, ASSET_SEEDS (+24 more)
+Cohesion: 0.09
+Nodes (28): demoScanSchedules(), daysAgo(), daysAhead(), hoursAgo(), minutesAgo(), NOW, ALL_FINDINGS, ASSET_SEEDS (+20 more)
 
 ### Community 30 - "discovery.py"
-Cohesion: 0.09
-Nodes (21): discover(), Discovery, _get(), _NoRedirect, nuclei_bases(), openapi_from_swagger_ui_init(), _openapi_from_text(), openapi_seeds() (+13 more)
+Cohesion: 0.12
+Nodes (11): discover(), Discovery, _get(), _NoRedirect, openapi_from_swagger_ui_init(), _openapi_from_text(), openapi_seeds(), parse_sitemap() (+3 more)
 
 ### Community 31 - "useSession"
-Cohesion: 0.07
-Nodes (109): useDatabase(), useSecuritySettings(), LoginScreen(), useSession(), CommandConsole(), HealthOrb(), StatusIndicator(), api (+101 more)
+Cohesion: 0.09
+Nodes (82): useScanSchedules(), useSecuritySettings(), LoginScreen(), Ctx, DEFAULT_PREFS, OUTSIDE_DESKTOP, Prefs, SAMPLE_OPERATOR (+74 more)
 
-### Community 32 - "PriorityWheel.tsx"
-Cohesion: 0.36
-Nodes (9): arc(), polar(), PriorityWheel(), rOf(), STATUS_ARC, VIEW, wedge(), WheelStatus (+1 more)
+### Community 32 - "Finding"
+Cohesion: 0.11
+Nodes (24): arc(), polar(), PriorityWheel(), rOf(), STATUS_ARC, VIEW, wedge(), WheelStatus (+16 more)
 
 ### Community 33 - "ThreatGlobe.tsx"
 Cohesion: 0.21
 Nodes (16): ARCS, cross(), dot(), DOTS, fromLatLon(), HOSTS, land(), norm() (+8 more)
 
 ### Community 34 - "intel.py"
-Cohesion: 0.11
-Nodes (20): IntelUpdate, clamav_db_dir(), clamav_home(), clamav_signatures(), freshclam_conf_text(), mark_interrupted(), _parse_build_time(), parse_cvd_header() (+12 more)
+Cohesion: 0.12
+Nodes (21): IntelUpdate, clamav_db_dir(), clamav_home(), clamav_signatures(), freshclam_conf_text(), history(), mark_interrupted(), _parse_build_time() (+13 more)
 
 ### Community 35 - "test_vaoc.py"
-Cohesion: 0.10
-Nodes (23): detections(), matching(), parse(), _ps_date(), is_running(), verify(), fake_detect(), fake_result() (+15 more)
+Cohesion: 0.11
+Nodes (21): detections(), matching(), parse(), _ps_date(), verify(), fake_detect(), fake_result(), found() (+13 more)
 
-### Community 36 - "parse_output"
-Cohesion: 0.29
-Nodes (4): parse_output(), ParseStats, test_bad_lines_are_skipped_and_counted(), test_empty_output_parses_to_nothing()
+### Community 36 - "Vulnerabilities.tsx"
+Cohesion: 0.16
+Nodes (26): SPECTRUM, ThreatSpectrum(), SEVERITY_HEX, SEVERITY_LABEL, Remediation, AssetView(), FindingPanel(), Reason (+18 more)
 
 ### Community 37 - "time"
-Cohesion: 0.08
-Nodes (24): active_keys(), forget(), kill_all(), kill_tree(), _now(), _popen_options(), run(), get_cached() (+16 more)
+Cohesion: 0.07
+Nodes (27): _wait_for_zap(), active_keys(), forget(), is_cancelled(), kill_all(), kill_tree(), _now(), _popen_options() (+19 more)
 
 ### Community 38 - "scanning/recon.py"
 Cohesion: 0.12
-Nodes (24): cancel_sweep(), ReconHost, ReconSweep, utcnow(), cancel(), create(), discovered(), _end() (+16 more)
+Nodes (23): ReconHost, ReconSweep, utcnow(), cancel(), create(), discovered(), _end(), excluded() (+15 more)
 
 ### Community 39 - "ui-ai-shots.mjs"
 Cohesion: 0.10
@@ -374,48 +368,48 @@ Cohesion: 0.07
 Nodes (28): 0. Global shell (identical on every reference), 10. Demo-workspace dataset, 1. Reports — two views (`01`, `02`), 2. Vulnerabilities — two views (`03`, `04`), 3. Assets — two views (`05`, `06`), 4. Reconnaissance (`07`), 5. Scanning — two views (`08`, `09`), 6. AI Analysis — two views (`10`, `11`) (+20 more)
 
 ### Community 41 - "adapter.ts"
-Cohesion: 0.20
-Nodes (12): activity, aiUnavailable(), demoRequest(), findings, jobsFor(), notFound(), scans, DEMO_SCANS (+4 more)
+Cohesion: 0.12
+Nodes (19): readLocal(), readSessionOperator(), SessionProvider(), writeLocal(), activity, aiUnavailable(), demoCounts, demoRequest() (+11 more)
 
-### Community 42 - "test_pdf_scanner.py"
-Cohesion: 0.13
-Nodes (24): build_pdf(), finding_ids(), stream_obj(), test_api_large_upload_never_touches_disk(), test_api_oversized_body_is_a_json_413(), test_api_rejects_bad_uploads(), test_api_upload_persist_list_get_export_delete(), test_clean_pdf_scores_clean() (+16 more)
-
-### Community 43 - "test_zap.py"
+### Community 42 - "Settings.tsx"
 Cohesion: 0.11
-Nodes (22): parse_report(), test_an_unavailable_ajax_spider_is_refused_before_a_scan_starts(), test_bad_zap_options_are_refused_before_a_scan_starts(), test_false_positives_and_unknown_risks(), test_finding_fields_are_normalized(), test_fingerprint_is_stable_across_instance_order(), test_html_is_reduced_to_text_and_solution_kept(), test_invalid_options() (+14 more)
+Nodes (11): AIProviderId, Form, HEALTH, Preferences(), SafetyPanel(), scannerReady(), ScannersPanel(), SectionId (+3 more)
+
+### Community 43 - "detect_ajax"
+Cohesion: 0.13
+Nodes (15): _browser_paths(), detect_ajax(), _env_path(), _existing(), _is_git_perl(), _major(), nmap_candidates(), perl_candidates() (+7 more)
 
 ### Community 44 - "pdf-scanner.mjs"
 Cohesion: 0.11
 Nodes (13): api, VistaBridge, electron@^32.1.2, electron, dir, errors, failed, fixtures (+5 more)
 
 ### Community 45 - "surface.ts"
-Cohesion: 0.13
-Nodes (23): clamp(), ENVIRONMENT_DELTA, EPSS_ELEVATED, EPSS_HIGH, epssPercent(), epssRank(), Factor, KEV_DELTA (+15 more)
+Cohesion: 0.21
+Nodes (12): SEVERITY_ORDER, ATTACK_SEVERITIES, buildSurface(), domainOf(), isIp(), isTech(), LAYER_LABEL, NodeKind (+4 more)
 
-### Community 46 - "prompts.py"
-Cohesion: 0.28
-Nodes (6): analysis_messages(), chat_system_prompt(), finding_context(), remediation_messages(), chat(), workspace_summary()
+### Community 46 - "api/recon.py"
+Cohesion: 0.24
+Nodes (11): cancel_sweep(), create_range(), get_range(), _lab(), list_ranges(), list_sweeps(), _range_dict(), set_range_authorization() (+3 more)
 
 ### Community 47 - "test_recon.py"
 Cohesion: 0.15
 Nodes (27): parse_xml(), add_range(), fake_nmap(), FakeNmap, host_xml(), nmap_xml(), stage(), start_sweep() (+19 more)
 
 ### Community 48 - "reports.py"
-Cohesion: 0.13
-Nodes (13): download_report(), _format(), generate_report(), _path(), report_exported(), to_json(), choices(), render() (+5 more)
+Cohesion: 0.21
+Nodes (8): download_report(), _format(), generate_report(), _path(), report_exported(), to_json(), choices(), render()
 
 ### Community 49 - "test_kev.py"
-Cohesion: 0.11
-Nodes (28): get_kev_status(), is_running(), home(), invalidate(), _load(), lookup(), matches(), parse() (+20 more)
+Cohesion: 0.10
+Nodes (31): get_kev_status(), is_running(), fetch(), FetchError, home(), invalidate(), _load(), lookup() (+23 more)
 
-### Community 50 - "Scan"
-Cohesion: 0.12
-Nodes (13): _known_hosts(), _asset_lookup(), cancel_job(), cancel_scan(), get_scan(), list_scans(), _previous_scan(), scan_delta() (+5 more)
+### Community 50 - "scans.py"
+Cohesion: 0.24
+Nodes (5): cancel_job(), cancel_scan(), _previous_scan(), scan_delta(), _summary()
 
 ### Community 51 - "App.tsx"
 Cohesion: 0.17
-Nodes (21): ActivityPage, AnalystPage, App(), AssetsPage, AttackSurfacePage, DashboardPage, BootScreen(), shouldBoot() (+13 more)
+Nodes (20): ActivityPage, AnalystPage, App(), AssetsPage, AttackSurfacePage, DashboardPage, shouldBoot(), PdfScannerPage (+12 more)
 
 ### Community 52 - "build"
 Cohesion: 0.13
@@ -426,28 +420,28 @@ Cohesion: 0.10
 Nodes (15): playwright-core@^1.63.0, playwright-core, errors, HOME, OUT, results, ROOT, DIFF (+7 more)
 
 ### Community 54 - "test_reports.py"
-Cohesion: 0.18
-Nodes (16): generate(), generate_with(), test_csv_report_escapes_formulas_and_marks_missing_cvss(), test_executive_audience_leaves_out_raw_detail(), test_executive_summary_says_when_scanners_failed(), test_generation_and_export_are_audited(), test_html_report_is_self_contained_and_escaped(), test_json_report_contents() (+8 more)
+Cohesion: 0.19
+Nodes (15): generate(), generate_with(), test_csv_report_escapes_formulas_and_marks_missing_cvss(), test_executive_audience_leaves_out_raw_detail(), test_executive_summary_says_when_scanners_failed(), test_generation_and_export_are_audited(), test_html_report_is_self_contained_and_escaped(), test_json_report_contents() (+7 more)
 
 ### Community 55 - "devDependencies"
-Cohesion: 0.06
-Nodes (41): description, devDependencies, autoprefixer@^10.4.20, concurrently@^9.0.1, cross-env@^7.0.3, electron-builder@^25.0.5, framer-motion@^11.18.2, lucide-react@^0.446.0 (+33 more)
+Cohesion: 0.09
+Nodes (23): devDependencies, autoprefixer@^10.4.20, concurrently@^9.0.1, electron-builder@^25.0.5, framer-motion@^11.18.2, lucide-react@^0.446.0, react@^18.3.1, react-dom@^18.3.1 (+15 more)
 
-### Community 56 - "reporting/schedules.py"
-Cohesion: 0.18
-Nodes (10): is_due(), newest_scan(), next_slot(), output_dir(), run(), run_due(), _slug(), start() (+2 more)
+### Community 56 - "package.json"
+Cohesion: 0.11
+Nodes (17): description, cross-env@^7.0.3, postcss@^8.4.47, prettier@^3.9.8, tsx@^4.23.15, @vitejs/plugin-react@^4.3.2, license, main (+9 more)
 
-### Community 57 - "assets_import.py"
-Cohesion: 0.27
-Nodes (5): _clean(), ImportError_, parse_csv(), parse_nmap(), plan()
+### Community 57 - "scanning/settings.py"
+Cohesion: 0.07
+Nodes (23): _asset_lookup(), _clean(), ImportError_, parse_csv(), parse_nmap(), plan(), _file(), _int() (+15 more)
 
-### Community 58 - "console-logic.test.ts"
-Cohesion: 0.10
-Nodes (23): compare(), cvssOf(), emptyFilter(), facetCounts(), FindingState, haystack(), matches(), Row (+15 more)
+### Community 58 - "priority.ts"
+Cohesion: 0.12
+Nodes (22): toRows(), clamp(), currentFindings(), ENVIRONMENT_DELTA, EPSS_ELEVATED, EPSS_HIGH, epssPercent(), epssRank() (+14 more)
 
 ### Community 59 - "AssetGalaxy.tsx"
-Cohesion: 0.09
-Nodes (33): AssetCity(), iso(), Placed, Plate, pts(), Anchor, ANCHORS, ANCHORS_COMPACT (+25 more)
+Cohesion: 0.12
+Nodes (23): Anchor, ANCHORS, ANCHORS_COMPACT, AssetGalaxy(), colorOf(), GalaxyGroup, geometry(), groupOf() (+15 more)
 
 ### Community 60 - "VISTA: References"
 Cohesion: 0.14
@@ -465,24 +459,24 @@ Nodes (14): 11. `vista-preview-03-settings.png` — Settings (near-duplicate of 
 Cohesion: 0.26
 Nodes (18): create(), events(), local(), row_of(), test_a_busy_scanner_skips_the_run_and_keeps_the_schedule(), test_a_changed_authorization_pauses_the_schedule(), test_a_due_schedule_starts_its_scan(), test_a_missed_slot_is_recorded_and_starts_nothing() (+10 more)
 
-### Community 64 - "api/recon.py"
-Cohesion: 0.10
-Nodes (21): _apply_authorization(), create_asset(), get_asset(), import_assets(), list_assets(), set_authorization(), set_details(), _text() (+13 more)
+### Community 64 - "Asset"
+Cohesion: 0.12
+Nodes (15): _apply_authorization(), create_asset(), get_asset(), import_assets(), list_assets(), set_authorization(), set_details(), _text() (+7 more)
 
 ### Community 65 - "Reports.tsx"
-Cohesion: 0.17
-Nodes (16): Actions, DeckView(), DEFAULT_OPTIONS, Fig(), FlatView(), FORMAT_TONE, historyOf(), HistoryRow (+8 more)
+Cohesion: 0.07
+Nodes (51): QA status, UI Implementation Matrix, Why four rows are `deferred` rather than built now, isActiveScan(), useActivity(), useAdaptivePoll(), useAssets(), useDatabase() (+43 more)
 
 ### Community 66 - "journey.mjs"
 Cohesion: 0.12
 Nodes (12): aiCalls, failed, HOME, log(), results, ROOT, SCAN_TIMEOUT_MS, server (+4 more)
 
-### Community 67 - "tools.py"
-Cohesion: 0.23
-Nodes (5): tools_health(), _upsert_tool_status(), ToolStatus, detect_all(), detect_tool()
+### Community 67 - "load"
+Cohesion: 0.14
+Nodes (11): put_scanner_settings(), _quarantine_folders(), detect_perl(), invalidate(), parse_perl_version(), load(), _merge(), cfg() (+3 more)
 
 ### Community 68 - "VISTA — Architecture"
-Cohesion: 0.25
+Cohesion: 0.29
 Nodes (7): Data flow, Data modes, Design system, Performance, Renderer structure, The pipeline in code, VISTA — Architecture
 
 ### Community 69 - "scripts"
@@ -490,40 +484,40 @@ Cohesion: 0.13
 Nodes (15): scripts, build, build:backend, build:electron, build:renderer, dev, dev:electron, dist (+7 more)
 
 ### Community 70 - "json"
-Cohesion: 0.06
-Nodes (30): FakeResponse, nim(), fake_get(), fake_post(), finding(), test_a_malformed_response_is_re_asked_once(), test_ai_never_overrides_a_scanner_cvss(), test_analysis_is_stored_and_proposes_cvss() (+22 more)
+Cohesion: 0.05
+Nodes (36): analysis_messages(), chat_system_prompt(), finding_context(), remediation_messages(), FakeResponse, nim(), fake_get(), fake_post() (+28 more)
 
-### Community 71 - "Vulnerabilities.tsx"
+### Community 71 - "Dashboard.tsx"
+Cohesion: 0.10
+Nodes (67): isFinishedScan(), useCurrentFindings(), useFindings(), HudFrame(), paths, pipelineFor(), rank(), FindingsWorkspace() (+59 more)
+
+### Community 72 - "reporting/schedules.py"
 Cohesion: 0.09
-Nodes (65): band(), DemoNote(), RingGauge(), cn(), rank(), Remediation, AssetsPage(), CityDetail() (+57 more)
-
-### Community 72 - "ReportSchedule"
-Cohesion: 0.23
-Nodes (11): _actor(), create_schedule(), delete_schedule(), download(), list_schedules(), run_now(), update_schedule(), _when() (+3 more)
+Nodes (32): _actor(), create_schedule(), delete_schedule(), download(), list_schedules(), run_now(), update_schedule(), _when() (+24 more)
 
 ### Community 73 - "prepare"
-Cohesion: 0.15
-Nodes (12): prepare(), API, Data: migration 8 (needs approval), Decisions to confirm, Interface, Permission, Scheduled scans: design, Size (+4 more)
+Cohesion: 0.08
+Nodes (20): start_scan(), create_session(), _job_spec(), prepare(), start(), SubmissionError, Target, target_url() (+12 more)
 
 ### Community 74 - "test_security.py"
-Cohesion: 0.16
-Nodes (8): _run_scan_to_end(), test_non_zero_exit_is_never_reported_as_completed(), test_nuclei_giving_up_on_the_host_is_not_a_clean_result(), test_report_does_not_leak_paths_and_survives_markup(), test_revoked_authorization_blocks_verification(), test_scan_completes_with_findings_from_each_scanner(), test_scanner_crash_marks_its_job_failed(), test_timeout_is_its_own_status()
+Cohesion: 0.15
+Nodes (9): _run_scan_to_end(), test_cancel_stops_the_scan_and_is_not_overwritten(), test_non_zero_exit_is_never_reported_as_completed(), test_nuclei_giving_up_on_the_host_is_not_a_clean_result(), test_report_does_not_leak_paths_and_survives_markup(), test_revoked_authorization_blocks_verification(), test_scan_completes_with_findings_from_each_scanner(), test_scanner_crash_marks_its_job_failed() (+1 more)
 
 ### Community 75 - "compilerOptions"
 Cohesion: 0.14
 Nodes (13): compilerOptions, esModuleInterop, lib, module, moduleResolution, outDir, rootDir, skipLibCheck (+5 more)
 
-### Community 76 - "pdf.py"
-Cohesion: 0.14
-Nodes (11): create_analysis(), delete_analysis(), _emit(), export_analysis(), _get(), get_analysis(), list_analyses(), sanitize_filename() (+3 more)
+### Community 76 - "_iso"
+Cohesion: 0.19
+Nodes (3): _duration(), _iso(), _json_list()
 
 ### Community 77 - "migrations.py"
-Cohesion: 0.23
-Nodes (11): _add_columns(), _columns(), _index(), _v1_cvss(), _v2_scan_jobs(), _v3_remediation_review(), _v4_job_progress(), _v5_remediation_edits() (+3 more)
+Cohesion: 0.12
+Nodes (19): _add_columns(), _columns(), current_version(), _index(), upgrade(), _v1_cvss(), _v2_scan_jobs(), _v3_remediation_review() (+11 more)
 
 ### Community 78 - "AnalysisViews.tsx"
-Cohesion: 0.12
-Nodes (31): AttackScenario(), EvidenceItem, firstWords(), ScenarioStep, scenarioSteps(), smooth(), wrap(), yAt() (+23 more)
+Cohesion: 0.27
+Nodes (16): firstWords(), scenarioSteps(), parseCiaFromVector(), evidenceOf(), Facts(), FindingTitle(), ImpactRings(), impactRows() (+8 more)
 
 ### Community 79 - "Test results (actual, this session)"
 Cohesion: 0.17
@@ -537,9 +531,9 @@ Nodes (10): api(), errors, failed, HOME, OUT, realErrors, results, ROOT (+2 more
 Cohesion: 0.18
 Nodes (7): VistaRequest, Live results on this machine, Not done / remaining, Priorities 3–5 — VAOC (new: `backend/app/ops/`, `api/ops.py`, Tools page), Priority 1 — PDF scanner audit (bugs found and fixed), Tests, VISTA PHOENIX — Session 2 Report (2026-11-25)
 
-### Community 82 - "ops.py"
-Cohesion: 0.14
-Nodes (17): _actor(), get_environment(), get_epss_status(), get_history(), get_intel_history(), get_repairs(), get_status(), _limit() (+9 more)
+### Community 82 - "same_origin"
+Cohesion: 0.18
+Nodes (8): nuclei_bases(), origin_of(), same_origin(), nikto_origin(), test_default_ports_are_one_origin(), test_nuclei_bases_are_distinct_paths_with_the_target_first(), test_unsafe_or_foreign_urls_are_refused(), test_nikto_origin()
 
 ### Community 83 - "PDF Security Scanner — Implementation & Test Report"
 Cohesion: 0.20
@@ -554,24 +548,24 @@ Cohesion: 0.12
 Nodes (24): BackendStatus, backendStatus(), downloadPdfExport(), downloadRemediation(), downloadReport(), downloadScheduledReport(), fetchBinary(), isId() (+16 more)
 
 ### Community 86 - "Redactor"
-Cohesion: 0.21
-Nodes (4): redactor_for(), redact(), Redactor, test_redactor_handles_hostnames_urls_and_ipv6()
+Cohesion: 0.18
+Nodes (5): _known_hosts(), redactor_for(), redact(), Redactor, test_redactor_handles_hostnames_urls_and_ipv6()
 
 ### Community 87 - "VISTA UI reference implementation — final report"
 Cohesion: 0.25
 Nodes (7): 1. Status by page, 2. Fields the backend does not provide (shown as "—", disabled with a tooltip, or not drawn), 3. Tests (real counts), 4. Changes outside the brief, and why, 5. Decisions that need your approval (not done), 6. Not verified / known issues, VISTA UI reference implementation — final report
 
-### Community 88 - "parse_stats"
-Cohesion: 0.25
-Nodes (6): on_stderr(), error_warning(), last_stats(), parse_stats(), test_error_warning_wording(), test_stats_lines_are_parsed()
+### Community 88 - "soft404.py"
+Cohesion: 0.23
+Nodes (5): _probe_path(), same_page(), _shape(), test_a_catch_all_page_with_a_changing_nonce_still_matches(), test_probe_has_the_same_folder_extension_and_slash()
 
 ### Community 89 - "ScanningView.tsx"
-Cohesion: 0.09
-Nodes (54): byReported(), CARD, ChamberTarget, ENGINE_TONE, EngineModel, engineModels(), EngineState, engineStatusText() (+46 more)
+Cohesion: 0.11
+Nodes (33): byReported(), CARD, ENGINE_TONE, EngineModel, engineModels(), EngineState, engineStatusText(), findingTag() (+25 more)
 
 ### Community 90 - "SurfaceStack.tsx"
-Cohesion: 0.12
-Nodes (22): geometry(), LETTER, NOTE, ReasoningLayers(), TITLE, TONE, clamp01(), ease() (+14 more)
+Cohesion: 0.20
+Nodes (12): clamp01(), ease(), geometry(), LAYER_NOTE, LAYER_SHORT, LAYER_TONE, LINK_NOTE, sevColor() (+4 more)
 
 ### Community 91 - "parse_target"
 Cohesion: 0.27
@@ -581,21 +575,21 @@ Nodes (14): check_destination(), DestinationRefused, parse_target(), resolver(),
 Cohesion: 0.29
 Nodes (6): Host, Known environment constraint, Leftover from a previous attempt, Security scanners, Toolchain, VISTA — Environment Report
 
-### Community 93 - "test_report_schedules.py"
-Cohesion: 0.24
-Nodes (13): latest_slot(), created_at(), local(), make(), test_create_list_update_pause_delete(), test_daily_slot(), test_due_once_per_slot_and_not_for_a_slot_before_creation(), test_paused_schedule_is_never_due() (+5 more)
+### Community 93 - "ReasoningLayers.tsx"
+Cohesion: 0.26
+Nodes (10): EvidenceItem, geometry(), LETTER, NOTE, ReasoningLayers(), TITLE, TONE, clamp01() (+2 more)
 
-### Community 94 - "ScanSchedule"
-Cohesion: 0.22
-Nodes (12): _actor(), create_schedule(), delete_schedule(), list_schedules(), run_now(), update_schedule(), _validate(), _what() (+4 more)
+### Community 94 - "options.py"
+Cohesion: 0.29
+Nodes (5): apply(), _flag(), OptionError, parse(), ReportOptions
 
 ### Community 95 - "test_epss.py"
-Cohesion: 0.11
-Nodes (27): best(), _connect(), _decompress(), home(), parse(), path(), scores(), status() (+19 more)
+Cohesion: 0.09
+Nodes (30): best(), _connect(), _decompress(), fetch(), FetchError, home(), parse(), path() (+22 more)
 
 ### Community 96 - "test_registry.py"
-Cohesion: 0.06
-Nodes (36): detect_nikto(), nikto_candidates(), nikto_output_formats(), nikto_script_in(), parse_nikto_version(), perl_env(), validate_path(), cfg() (+28 more)
+Cohesion: 0.08
+Nodes (29): detect_nikto(), nikto_candidates(), nikto_output_formats(), nikto_script_in(), parse_nikto_version(), perl_env(), validate_path(), _checkout() (+21 more)
 
 ### Community 97 - ".prettierrc.json"
 Cohesion: 0.33
@@ -609,9 +603,9 @@ Nodes (5): Change made this session: SQLAlchemy pinned below 2.1, Node / fronten
 Cohesion: 0.33
 Nodes (5): Assessment, `npm audit`, Python backend, Secrets handling, VISTA — Dependency Security Report
 
-### Community 100 - "scheduling.py"
-Cohesion: 0.19
-Nodes (7): describe(), latest_slot(), local(), next_slot(), pending_slot(), to_utc(), validate_timing()
+### Community 100 - "VISTA — Clean-Machine First-Run Test"
+Cohesion: 0.18
+Nodes (10): Confirm the box is actually clean (PowerShell), If the network is cut on first run (resilience check), Known / acceptable behaviours, Pass criteria — tick each, Pre-flight already verified on the dev machine (2026-12-19), Steps, Virtual-machine run (2026-12-23) — attempted, not completed, VISTA — Clean-Machine First-Run Test (+2 more)
 
 ### Community 101 - "mock/recon.ts"
 Cohesion: 0.16
@@ -626,60 +620,60 @@ Cohesion: 0.50
 Nodes (3): Claude Skills — Inventory & Usage (2026-11-25), Discovered, Used this session
 
 ### Community 104 - "builder.py"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (8): build(), _cell(), _count(), _cvss_band(), executive_summary(), timeline(), to_csv(), 13. `vista-preview-08-reports_1.png` — Reports ("Exploded Deck", alternate concept)
 
 ### Community 105 - "get"
 Cohesion: 0.11
-Nodes (24): _actor(), get_scanner(), get_scanner_settings(), get_security_settings(), list_scanners(), logs(), put_scanner_settings(), put_security_settings() (+16 more)
+Nodes (21): get_analysis(), get_sweep(), _actor(), database_info(), get_scanner(), get_scanner_settings(), get_security_settings(), list_scanners() (+13 more)
 
-### Community 111 - "normalize_target"
-Cohesion: 0.17
-Nodes (9): run_tool(), ScanCancelled, _port(), ensure_safe_argument(), InvalidTarget, normalize_target(), test_invalid_targets_are_rejected(), test_runner_refuses_an_unnormalized_target() (+1 more)
+### Community 111 - "AssetCity.tsx"
+Cohesion: 0.33
+Nodes (8): AssetCity(), iso(), Placed, Plate, pts(), AssetModel, shade(), Asset
 
 ### Community 112 - "scanning/schedules.py"
-Cohesion: 0.15
-Nodes (15): asset_lookup(), ConfirmationRequired, due_action(), _finish(), latest_slot(), next_slot(), _pause(), permission_problem() (+7 more)
+Cohesion: 0.08
+Nodes (32): _actor(), create_schedule(), delete_schedule(), list_schedules(), run_now(), update_schedule(), _validate(), _what() (+24 more)
 
 ### Community 113 - "ServiceOrbit.tsx"
-Cohesion: 0.19
-Nodes (12): 10. `Settings.jpeg` — Settings ("Service Orbit"), COLOR, Legend(), opsNode(), OrbitNode, POS, scannerNode(), ServiceOrbit() (+4 more)
+Cohesion: 0.18
+Nodes (13): 10. `Settings.jpeg` — Settings ("Service Orbit"), COLOR, Legend(), opsNode(), OrbitNode, POS, scannerNode(), ServiceOrbit() (+5 more)
 
-### Community 114 - "_job_spec"
-Cohesion: 0.21
-Nodes (5): _job_spec(), SubmissionError, Target, target_url(), test_bare_hosts_become_http_urls()
+### Community 114 - "nuclei_candidates"
+Cohesion: 0.29
+Nodes (4): _bundled_driver(), _home(), _nikto_roots(), nuclei_candidates()
 
 ### Community 115 - "pytest"
-Cohesion: 0.13
-Nodes (17): assess(), base_score(), InvalidVector, normalize_vector(), parse_vector(), parse_vector_v4(), _roundup(), severity_band() (+9 more)
+Cohesion: 0.12
+Nodes (16): assess(), base_score(), InvalidVector, normalize_vector(), parse_vector(), parse_vector_v4(), _roundup(), version_of() (+8 more)
 
 ### Community 117 - "models.py"
-Cohesion: 0.12
-Nodes (9): _duration(), _iso(), _json_list(), _uuid(), _scan(), test_delta_classifies_new_fixed_and_unchanged(), test_delta_ignores_unfinished_scans_as_baseline(), test_delta_is_baseline_when_no_previous_scan() (+1 more)
+Cohesion: 0.11
+Nodes (13): build_component_report(), summary(), Scan, ScanJob, _uuid(), recover_interrupted(), _scan(), test_delta_classifies_new_fixed_and_unchanged() (+5 more)
 
 ### Community 118 - "Event"
 Cohesion: 0.21
 Nodes (15): reason(), test_any_reporting_scanner_still_seeing_it_wins(), test_finding_no_scanner_can_retest_is_not_fixed(), test_missing_scanner_is_never_reported_as_fixed(), test_nmap_finding_gone_is_fixed(), test_nmap_finding_still_open_is_still_detected(), test_nuclei_retest_runs_only_the_findings_template(), test_nuclei_retest_uses_the_original_target_not_the_matched_url() (+7 more)
 
-### Community 119 - "re"
-Cohesion: 0.15
-Nodes (13): ParsedFinding, build_command(), exposure_findings(), parse_ports(), ToolFailed, _available(), _nuclei_target(), _nuclei_template() (+5 more)
+### Community 119 - "Finding"
+Cohesion: 0.11
+Nodes (21): _run_verification(), Finding, run_tool(), ScanCancelled, ToolFailed, _available(), _nuclei_target(), _nuclei_template() (+13 more)
 
-### Community 121 - "conftest.py"
-Cohesion: 0.09
-Nodes (11): _vista_home(), _AuthedClient, authorized_asset(), client(), fake_scanners(), FakeScanners, fresh_ai_settings(), fresh_scanner_settings() (+3 more)
+### Community 121 - "app/__init__.py"
+Cohesion: 0.06
+Nodes (28): list_events(), Config, _vista_home(), create_app(), handle_404(), serve_spa(), _serve_spa(), configure_logging() (+20 more)
 
-### Community 122 - "test_assets.py"
-Cohesion: 0.24
-Nodes (6): _asset(), test_bad_files_are_refused(), test_csv_import_registers_hosts_unauthorized_and_skips_existing(), test_csv_preview_changes_nothing(), test_details_reject_bad_input_and_never_touch_authorization(), test_owner_and_os_are_stored_and_edited()
+### Community 122 - "VISTA — Initial Architecture Audit"
+Cohesion: 0.25
+Nodes (7): Baseline tests (run 2026-11-25, before changes), Modules vs. the transformation brief, Not done in this session (explicitly), Scanner tooling on this machine (detected through VISTA's own registry), Security model (observed, sound), Stack (observed), VISTA — Initial Architecture Audit
 
-### Community 124 - "format.ts"
-Cohesion: 0.04
-Nodes (76): framer-motion, lucide-react, react, react-dom, Assistant(), Message, RobotFace(), SUGGESTIONS (+68 more)
+### Community 124 - "cn"
+Cohesion: 0.06
+Nodes (50): framer-motion, lucide-react, react, react-dom, BootScreen(), EASE, mulberry32(), NetworkField() (+42 more)
 
 ### Community 125 - "ai/settings.py"
 Cohesion: 0.16
-Nodes (15): ensure_available(), api_key(), _env_defaults(), key_status(), load(), _number(), provider_info(), public_view() (+7 more)
+Nodes (13): _env_defaults(), key_status(), load(), _number(), public_view(), save(), _settings_file(), SettingsError (+5 more)
 
 ### Community 127 - "VISTA accuracy run 1: OWASP Juice Shop"
 Cohesion: 0.09
@@ -693,29 +687,17 @@ Nodes (8): nsis, allowToChangeInstallationDirectory, createDesktopShortcut, crea
 Cohesion: 0.18
 Nodes (10): Backend architecture audit (read-only pass), Backend architecture audit (read-only pass), HUD framing extended to the remaining pages, Known limitations of this increment, Next highest-priority task, Priority 6 scoping decision, Regression checks (nothing from earlier sessions was redone), Scope this session (+2 more)
 
-### Community 130 - "targets.py"
+### Community 130 - "CiaTriangleGauge.tsx"
 Cohesion: 0.29
-Nodes (3): _allowed_by_lab(), _internal(), resolve()
-
-### Community 131 - "VISTA — Backend API"
-Cohesion: 0.25
-Nodes (8): AI (NVIDIA NIM), Assets (authorization gate), Findings and verification, Remediation (human in the loop), Reports, Scanners, settings, system, Scans, VISTA — Backend API
+Nodes (7): AXES, CiaTriangleGauge(), CiaValues, point(), V2_SCALE, V3_SCALE, VB
 
 ### Community 133 - "main.tsx"
 Cohesion: 0.18
 Nodes (10): dependencies, @fontsource-variable/plus-jakarta-sans@^5.3.1, @fontsource-variable/unbounded@^5.3.1, @fontsource-variable/geist@^5.3.0, @fontsource-variable/geist-mono@^5.3.0, @fontsource-variable/geist, @fontsource-variable/geist-mono, @fontsource-variable/plus-jakarta-sans (+2 more)
 
-### Community 134 - "VISTA"
-Cohesion: 0.29
-Nodes (7): CVSS and priority, Documentation, Legal note, Principles, Quick start, The console, VISTA
-
-### Community 135 - "VISTA — Setup, configuration and troubleshooting"
-Cohesion: 0.18
-Nodes (11): Configuration, Environment variables (`config\.env` or the process environment), First scan, Install, NVIDIA NIM, Requirements, Run, Scanning lab or internal hosts (+3 more)
-
-### Community 136 - "query.ts"
-Cohesion: 0.22
-Nodes (9): EMPTY, entries, Entry, listeners, load(), notify(), QueryResult, register() (+1 more)
+### Community 135 - "AttackScenario.tsx"
+Cohesion: 0.53
+Nodes (5): AttackScenario(), ScenarioStep, smooth(), wrap(), yAt()
 
 ### Community 137 - "build_plan"
 Cohesion: 0.12
@@ -729,55 +711,35 @@ Nodes (6): _e(), _kv(), _rule_id(), to_html(), to_sarif(), included()
 Cohesion: 0.50
 Nodes (4): allowScripts, electron@32.3.3, esbuild@0.21.5, esbuild@0.28.2
 
-### Community 142 - "upgrade"
-Cohesion: 0.22
-Nodes (8): current_version(), upgrade(), test_upgrade_adds_owner_and_os_and_keeps_assets(), test_upgrade_adds_remediation_edit_columns_and_keeps_rows(), test_upgrade_moves_ai_cvss_out_of_scanner_columns(), test_versioned_upgrade_of_an_old_database_keeps_rows(), test_upgrade_creates_the_schedule_table(), test_upgrade_adds_the_table_and_the_scan_column()
-
-### Community 143 - "Severity"
-Cohesion: 0.28
-Nodes (8): ASSET_HEX, AssetSlice, DonutTooltip(), SeverityDonut(), SeveritySlice, SurfaceNode, Severity, LogLine
+### Community 143 - "Badge.tsx"
+Cohesion: 0.07
+Nodes (32): recharts, ASSET_HEX, AssetSlice, DonutTooltip(), SeverityDonut(), SeveritySlice, FindingSeed, Tier (+24 more)
 
 ### Community 144 - "author"
 Cohesion: 0.67
 Nodes (3): author, email, name
 
-### Community 145 - "worker"
-Cohesion: 0.33
-Nodes (4): worker(), fetch(), FetchError, boom()
-
-### Community 146 - "build_command"
-Cohesion: 0.33
-Nodes (4): build_command(), process_env(), test_command_points_zap_at_the_matched_driver_and_runs_offline(), test_command_runs_the_jar_with_java_never_a_batch_file()
-
-### Community 147 - "VISTA — Frontend Integration Map"
-Cohesion: 0.33
-Nodes (5): Audit findings that drove the redesign, Data modes, Scanner integration status (this machine, verified end to end), Screens, VISTA — Frontend Integration Map
-
-### Community 148 - "fetch"
-Cohesion: 0.40
-Nodes (3): fetch(), FetchError, boom()
-
-### Community 150 - "NetworkField.tsx"
-Cohesion: 0.67
-Nodes (3): mulberry32(), NetworkField(), Node
+### Community 147 - "lib/recon.ts"
+Cohesion: 0.19
+Nodes (14): assetFor(), Block, DB_PORTS, hilbert(), intToIp(), ipToInt(), layoutBlocks(), parseCidr() (+6 more)
 
 ## Knowledge Gaps
-- **13 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Built this session: CISA KEV catalog integration` connect `intel.py` to `VISTA PHOENIX — Session 3 Report (2026-11-25)`, `useSession`?**
-  _High betweenness centrality (0.415) - this node is a cross-community bridge._
-- **Should `Finding` be split into smaller, more focused modules?**
-  _Cohesion score 0.13230769230769232 - nodes in this community are weakly interconnected._
-- **Why does `KevCard()` connect `useSession` to `intel.py`, `Sidebar.tsx`, `Vulnerabilities.tsx`?**
-  _High betweenness centrality (0.412) - this node is a cross-community bridge._
+  _High betweenness centrality (0.414) - this node is a cross-community bridge._
 - **Should `local_setup.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.10574712643678161 - nodes in this community are weakly interconnected._
-- **Why does `start_clamav_update()` connect `intel.py` to `ops.py`, `test_vaoc.py`, `ops/service.py`?**
-  _High betweenness centrality (0.207) - this node is a cross-community bridge._
+  _Cohesion score 0.11375661375661375 - nodes in this community are weakly interconnected._
+- **Why does `KevCard()` connect `useSession` to `Reports.tsx`, `intel.py`, `Dashboard.tsx`?**
+  _High betweenness centrality (0.413) - this node is a cross-community bridge._
 - **Should `Sidebar.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.07459207459207459 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06779661016949153 - nodes in this community are weakly interconnected._
+- **Why does `start_clamav_update()` connect `intel.py` to `test_vaoc.py`, `ops/service.py`?**
+  _High betweenness centrality (0.207) - this node is a cross-community bridge._
 - **Should `test_nuclei.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.09009009009009009 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10160427807486631 - nodes in this community are weakly interconnected._
+- **Should `record` be split into smaller, more focused modules?**
+  _Cohesion score 0.11428571428571428 - nodes in this community are weakly interconnected._

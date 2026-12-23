@@ -30,10 +30,14 @@ PROVIDER = "nvidia-nim"   # the default provider
 # model. `local_only`: the endpoint must be on this machine.
 PROVIDERS: dict[str, dict] = {
     "nvidia-nim": {"label": "NVIDIA NIM", "base_url": "https://integrate.api.nvidia.com/v1",
-                   "model": "nvidia/nemotron-3.5-lightning-30b-a3b", "keys": ("NVIDIA_API_KEY", "NIM_API_KEY", "NGC_API_KEY"),
+                   "model": "meta/llama-3.1-8b-instruct", "keys": ("NVIDIA_API_KEY", "NIM_API_KEY", "NGC_API_KEY"),
                    "key_required": True, "local_only": False},
     "openai": {"label": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini",
                "keys": ("OPENAI_API_KEY",), "key_required": True, "local_only": False},
+    "gemini": {"label": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+               "model": "gemini-2.5-flash", "keys": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+               "key_required": True, "local_only": False,
+               "hint": "Uses Gemini's OpenAI-compatible endpoint; a Google AI Studio API key"},
     "local": {"label": "Local model server", "base_url": "http://localhost:11434/v1", "model": "llama3.1:8b",
               "keys": ("VISTA_LOCAL_AI_KEY",), "key_required": False, "local_only": True,
               "hint": "Ollama, LM Studio, llama.cpp or a NIM container on this machine"},
@@ -150,7 +154,7 @@ def validate(patch: dict, *, partial: bool, provider: str | None = None) -> dict
     if "model" in patch:
         model = patch["model"]
         if not isinstance(model, str) or not _MODEL.match(model.strip()):
-            raise SettingsError("model must be a model id such as nvidia/nemotron-3.5-lightning-30b-a3b")
+            raise SettingsError("model must be a model id such as meta/llama-3.1-8b-instruct")
         out["model"] = model.strip()
     if "timeout_seconds" in patch:
         out["timeout_seconds"] = _number(patch["timeout_seconds"], "timeout_seconds", 5, 120, integer=True)

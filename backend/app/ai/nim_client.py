@@ -108,7 +108,8 @@ def _pick_fallback_model(models: list[str], failed_model: str) -> str | None:
     if not cands:
         return None
     for m in cands:
-        if "instruct" in m.lower() or "chat" in m.lower():
+        low = m.lower()
+        if "instruct" in low or "chat" in low or low.endswith("-it") or "-it-" in low:
             return m
     return cands[0]
 
@@ -197,12 +198,29 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
 
     try:
         data = resp.json()
-        content = data["choices"][0]["message"]["content"]
+        choice = data["choices"][0]
+        message = choice["message"]
+        content = message.get("content")
     except (ValueError, KeyError, IndexError, TypeError):
         raise AIError("bad_response", "The AI provider returned a response VISTA could not read") from None
+    # Reasoning models (the nemotron "thinking" family and similar) sometimes
+    # leave `content` empty and carry the answer in `reasoning_content`. Use
+    # that instead of mistaking a reasoning model for a failed call; extract_json
+    # still finds the JSON object inside the reasoning text.
+    if not (isinstance(content, str) and content.strip()):
+        reasoning = message.get("reasoning_content")
+        if isinstance(reasoning, str) and reasoning.strip():
+            content = reasoning
     if not isinstance(content, str) or not content.strip():
+        if choice.get("finish_reason") == "length":
+            raise AIError("bad_response", "The AI response was cut off before any text was returned - the model "
+                          "used the whole token budget before answering. Raise max_tokens in Settings \u2192 AI, "
+                          "or choose a non-reasoning model.")
         raise AIError("bad_response", "The AI provider returned an empty response")
     content = _THINK.sub("", content).strip()
+    if not content:
+        # The whole reply was a <think> block with no answer after it.
+        raise AIError("bad_response", "The AI provider returned an empty response")
     if redactor:
         content = redactor.restore(content)
     return {"content": content, "model": data.get("model") or body["model"], "latency_ms": latency_ms,

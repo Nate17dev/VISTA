@@ -422,7 +422,7 @@ export interface Summary {
   total_scans: number;
 }
 
-export type AIProviderId = 'nvidia-nim' | 'openai' | 'local' | 'custom';
+export type AIProviderId = 'nvidia-nim' | 'openai' | 'gemini' | 'local' | 'custom';
 
 export interface AIProviderInfo {
   id: AIProviderId;
