@@ -22,7 +22,7 @@ from .. import audit, notify
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import correlate, delta, discovery, folders, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
+from . import correlate, delta, discovery, folders, logins, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -115,7 +115,7 @@ def prepare(payload: dict, asset_lookup) -> dict:
         try:
             jobs.append(_job_spec(name, target, options.get(name), cfg, info))
         except (nuclei.OptionError, nikto.OptionError, zap.OptionError, testssl.OptionError,
-                trivy.OptionError) as exc:
+                trivy.OptionError, logins.LoginError) as exc:
             raise SubmissionError(str(exc)) from None
     return {"asset": asset, "target": target, "resolved": resolved, "jobs": jobs}
 
@@ -124,6 +124,8 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
     if name == "nuclei":
         opts = nuclei.parse_options(raw_options, cfg)
         nuclei.template_paths(opts, (info.get("templates") or {}).get("directory"))  # validates categories now
+        if opts.login:
+            logins.for_target(opts.login, target.for_scanner())
         return {"scanner": "nuclei", "target": target.for_scanner(), "config": opts.to_dict()}
     if name == "nikto":
         opts = nikto.parse_options(raw_options, cfg, info.get("formats") or ["csv"])
@@ -142,6 +144,8 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
         ajax = info.get("ajax_spider") or {}
         if opts.ajax_spider and not ajax.get("available"):
             raise SubmissionError(ajax.get("message") or "the AJAX spider is unavailable on this machine", 409)
+        if opts.login:
+            logins.for_target(opts.login, zap.target_url(target))
         return {"scanner": "zap", "target": zap.target_url(target), "config": opts.to_dict()}
     if raw_options:
         raise SubmissionError("nmap takes no options")
@@ -171,8 +175,10 @@ def create_session(prepared: dict, requested: str | None, actor: str | None, sch
     for spec in prepared["jobs"]:
         db.session.add(ScanJob(scan_id=scan.id, scanner=spec["scanner"], target=spec["target"],
                                config=json.dumps(spec["config"]), requested_by=actor))
+    used = sorted({spec["config"]["login"] for spec in prepared["jobs"] if spec["config"].get("login")})
+    signed_in = f", signed in with {' and '.join(f'“{n}”' for n in used)}" if used else ""
     audit.record("scan", "started",
-                 f"Scan of {target.for_scanner()} started with {', '.join(s['scanner'] for s in prepared['jobs'])}; "
+                 f"Scan of {target.for_scanner()} started with {', '.join(s['scanner'] for s in prepared['jobs'])}{signed_in}; "
                  f"{permission} (authorization {asset.authorization_ref})",
                  ref_type="scan", ref_id=scan.id, actor=actor)
     db.session.commit()
@@ -420,14 +426,26 @@ def _execute(app, job_id: str) -> None:
         job.scanner_version = info.get("version")
         config = json.loads(job.config or "{}")
         sink = FindingSink(app, job.id, scan.id)
+        login = login_file = None
+        if config.get("login"):
+            try:
+                login = logins.for_target(config["login"], job.target)
+                logins.check(login)
+            except logins.LoginError as exc:
+                return _finish(job, "failed", f"not started: {exc}")
+        # Everything a scanner reports passes through here before it is parsed or stored.
+        scrub = login.scrub if login else str
 
         if job.scanner == "nuclei":
-            opts = nuclei.NucleiOptions(**config)
+            opts = nuclei.NucleiOptions(**{k: v for k, v in config.items() if k in nuclei.NucleiOptions.__dataclass_fields__})
             target_list, discovered = None, None
             if discovery.origin_of(job.target):
                 found = discovery.discover(job.target)
                 shared = _read_shared_urls(scan.id)
-                bases = discovery.nuclei_bases(job.target, found.seeds + shared)
+                urls = found.seeds + shared
+                if login:
+                    urls = [u for u in urls if logins.allowed(u)]
+                bases = discovery.nuclei_bases(job.target, urls)
                 discovered = {**found.summary(), "zap_urls": len(shared), "nuclei_targets": len(bases)}
                 extra = bases[1:PATH_PASS_MAX_URLS + 1]
                 path_cats = [c for c in PATH_PASS_CATEGORIES if not opts.categories or c in opts.categories]
@@ -439,20 +457,23 @@ def _execute(app, job_id: str) -> None:
             templates_dir = (info.get("templates") or {}).get("directory")
             path_args = None
             try:
+                if login:
+                    login_file = logins.write_nuclei_file(login, job.id)
                 # Pass 1: the target with everything selected, as always.
-                args = nuclei.build_command(info["path"], job.target, opts, templates_dir)
+                args = nuclei.build_command(info["path"], job.target, opts, templates_dir, login_file=login_file)
                 # Pass 2: the discovered paths, path-oriented templates only.
                 if target_list:
                     path_opts = nuclei.NucleiOptions(**{**opts.to_dict(), "categories": path_cats})
                     path_args = nuclei.build_command(info["path"], job.target, path_opts, templates_dir,
-                                                     target_list=target_list)
-            except nuclei.OptionError as exc:
+                                                     target_list=target_list, login_file=login_file)
+            except (nuclei.OptionError, OSError) as exc:
                 if target_list:
                     os.remove(target_list)
+                logins.remove_file(login_file)
                 return _finish(job, "failed", str(exc))
             timeout = opts.timeout_seconds
             stats = nuclei.ParseStats()
-            on_line = lambda line: sink.add(nuclei.parse_line(line, stats))  # noqa: E731
+            on_line = lambda line: sink.add(nuclei.parse_line(scrub(line), stats))  # noqa: E731
             job.parser = "jsonl"
         elif job.scanner == "nikto":
             discovered = None
@@ -496,6 +517,10 @@ def _execute(app, job_id: str) -> None:
             zap_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"zap-{job.id}")
             os.makedirs(zap_dir, exist_ok=True)
             found = discovery.discover(job.target)
+            if login:
+                found.seeds = [u for u in found.seeds if logins.allowed(u)]
+                if found.openapi_doc is not None:
+                    found.openapi_doc = logins.safe_openapi(found.openapi_doc, active=opts.mode == "active")
             discovered = found.summary()
             openapi_file = None
             if found.openapi_doc is not None:
@@ -539,6 +564,7 @@ def _execute(app, job_id: str) -> None:
     progress = ProgressRecorder(app, job_id)
 
     def on_stderr(line: str) -> None:
+        line = scrub(line)
         stats = nuclei.parse_stats(line)
         if stats:
             progress.update(stats)
@@ -553,7 +579,7 @@ def _execute(app, job_id: str) -> None:
                              cwd=(run_dir if scanner == "trivy" else
                                   os.path.dirname(info["path"]) if scanner in ("nikto", "zap", "testssl") else None),
                              env=(registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto"
-                                  else zap.process_env(dict(os.environ)) if scanner == "zap"
+                                  else zap.process_env(dict(os.environ), login) if scanner == "zap"
                                   else trivy.process_env(dict(os.environ)) if scanner == "trivy" else None))
         if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:
             remaining = timeout - (time.monotonic() - began)
@@ -582,7 +608,15 @@ def _execute(app, job_id: str) -> None:
                 os.remove(target_list)
             except OSError:
                 pass
+        logins.remove_file(login_file)
     sink.flush()
+    result.stdout, result.stderr_tail = scrub(result.stdout), scrub(result.stderr_tail)
+    login_lost = None
+    if login and not (result.cancelled or result.timed_out):
+        try:
+            logins.check(login)
+        except logins.LoginError as exc:
+            login_lost = str(exc)
 
     with app.app_context():
         job = db.session.get(ScanJob, job_id)
@@ -675,7 +709,7 @@ def _execute(app, job_id: str) -> None:
             try:
                 if os.path.exists(output_file) and os.path.getsize(output_file) <= MAX_STRUCTURED_BYTES:
                     with open(output_file, encoding="utf-8", errors="replace") as fh:
-                        for f in zap.parse_report(fh.read()):
+                        for f in zap.parse_report(scrub(fh.read())):
                             sink.add(f)
                 elif os.path.exists(output_file):
                     notes["structured_output"] = "ZAP report too large to parse"
@@ -736,6 +770,9 @@ def _execute(app, job_id: str) -> None:
             if unread:
                 return _finish(job, "failed", f"no usable testssl results: {unread}")
             return _finish(job, "completed", None)
+        if login_lost and result.exit_code == 0:
+            return _finish(job, "failed", f"the login stopped working during the scan, so the results are incomplete: {login_lost}"
+                           + (f" ({sink.stored} findings were recorded)" if sink.stored else ""))
         if result.exit_code != 0:
             tail = (result.stderr_tail.strip().splitlines() or [""])[-1][:300]
             return _finish(job, "failed", f"{job.scanner} exited with code {result.exit_code}"
@@ -839,6 +876,7 @@ def cancel_session(scan: Scan) -> Scan:
 def recover_interrupted() -> int:
     """At startup: anything still marked active was interrupted when VISTA
     stopped. It is marked failed - never re-run automatically."""
+    logins.clean_leftovers()
     jobs = ScanJob.query.filter(ScanJob.status.in_(JOB_ACTIVE)).all()
     for job in jobs:
         job.status, job.finished_at = "failed", utcnow()

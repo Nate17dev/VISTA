@@ -40,6 +40,7 @@ import type {
   ScannerInfo,
   ScannerName,
   NotificationSettings,
+  SiteLogins,
   ScannerSettings,
   ScanOptions,
   SecuritySettings,
@@ -127,6 +128,7 @@ export const paths = {
   scannerSettings: '/api/settings/scanners',
   securitySettings: '/api/settings/security',
   notificationSettings: '/api/settings/notifications',
+  siteLogins: '/api/settings/logins',
   database: '/api/system/database',
   logs: (lines: number) => `/api/system/logs?lines=${lines}`,
   assets: '/api/assets',
@@ -211,6 +213,8 @@ export const api = {
   saveNotificationSettings: (patch: Partial<NotificationSettings['settings']> & { actor?: string }) =>
     request<NotificationSettings>('PUT', paths.notificationSettings, patch),
   testNotification: (actor?: string) => request<{ ok: true }>('POST', `${paths.notificationSettings}/test`, { actor }),
+  siteLogins: () => request<SiteLogins>('GET', paths.siteLogins),
+  checkSiteLogin: (name: string, actor?: string) => request<{ ok: true }>('POST', `${paths.siteLogins}/${name}/check`, { actor }),
   database: () => request<DatabaseInfo>('GET', paths.database),
   logs: (lines = 200) => request<{ path: string; lines: string[] }>('GET', paths.logs(lines)),
 

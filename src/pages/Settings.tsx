@@ -12,6 +12,7 @@ import { cn, timeAgo } from '@/lib/format';
 import { invalidate, useQuery } from '@/lib/query';
 import type { AIConfig, AIProviderId, ScannerInfo } from '@/lib/types';
 import { NotificationSection } from './settings/NotificationSettings';
+import { SiteLoginsSection } from './settings/SiteLogins';
 import { ScannerPaths, SecuritySection } from './settings/ScannerSettings';
 import { AiUnavailable, Button, Card, CardHeader, Detail, HeaderChip, PageHeader, SkeletonRows, Toggle, useToast } from '@/ui';
 
@@ -25,6 +26,7 @@ const SECTIONS = [
   { id: 'ai', label: 'AI provider' },
   { id: 'scanners', label: 'Scanners' },
   { id: 'security', label: 'Targets & scope' },
+  { id: 'logins', label: 'Site logins' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'preferences', label: 'Appearance' },
   { id: 'about', label: 'About' },
@@ -130,7 +132,7 @@ export function SettingsPage(): JSX.Element {
         <nav className="card flex h-[580px] flex-col p-[9px]" aria-label="Settings sections">
           <ul className="space-y-[4px]">
             {SECTIONS.map((s) => {
-              const tone = s.id === 'scanners' ? (notReady ? 'bg-warn' : 'bg-ok') : s.id === 'ai' ? (config.data && aiConfigured(config.data) ? 'bg-ok' : 'bg-warn') : s.id === 'about' || s.id === 'preferences' || s.id === 'notifications' ? 'bg-ink-faint' : 'bg-ok';
+              const tone = s.id === 'scanners' ? (notReady ? 'bg-warn' : 'bg-ok') : s.id === 'ai' ? (config.data && aiConfigured(config.data) ? 'bg-ok' : 'bg-warn') : s.id === 'about' || s.id === 'preferences' || s.id === 'notifications' || s.id === 'logins' ? 'bg-ink-faint' : 'bg-ok';
               return (
                 <li key={s.id}>
                   <NavLink
@@ -155,6 +157,7 @@ export function SettingsPage(): JSX.Element {
           )}
           {current === 'scanners' && <ScannerPaths />}
           {current === 'security' && <SecuritySection />}
+          {current === 'logins' && <SiteLoginsSection />}
           {current === 'notifications' && <NotificationSection />}
           {current === 'preferences' && <Preferences />}
           {current === 'about' && <About />}

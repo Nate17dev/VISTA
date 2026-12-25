@@ -419,6 +419,23 @@ export interface NotificationSettings {
   webhook: { configured: boolean; problem: string | null; variable: string; expected_path: string };
 }
 
+/** A site login set in .env. The login itself never reaches the console. */
+export interface SiteLogin {
+  name: string;
+  origin: string | null;
+  host: string | null;
+  check_url: string | null;
+  header: string | null;
+  encrypted: boolean | null;
+  problem: string | null;
+}
+
+export interface SiteLogins {
+  logins: SiteLogin[];
+  expected_path: string;
+  scanners: string[];
+}
+
 export interface DatabaseInfo {
   engine: string;
   path: string | null;
@@ -497,9 +514,11 @@ export interface ScanOptions {
     concurrency?: number;
     request_timeout?: number;
     timeout_seconds?: number;
+    /** name of a site login */
+    login?: string;
   };
   nikto?: { port?: number; ssl?: 'auto' | 'force' | 'disable'; timeout_seconds?: number };
-  zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number; ajax_spider?: boolean; ajax_minutes?: number };
+  zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number; ajax_spider?: boolean; ajax_minutes?: number; login?: string };
   testssl?: { port?: number; timeout_seconds?: number };
   trivy?: { include_dev?: boolean; timeout_seconds?: number };
 }

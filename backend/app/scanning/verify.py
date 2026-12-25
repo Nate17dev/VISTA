@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from .. import config as app_config
 from ..models import Finding, ScanJob, db
-from . import folders, nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, trivy, zap
+from . import folders, logins, nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, trivy, zap
 from .base import ParsedFinding
 
 RETEST_TIMEOUT = 900
@@ -35,6 +35,27 @@ def _run(args: list[str], key: str, timeout: int, cwd: str | None = None, env: d
     if result.exit_code != 0:
         raise process.ToolFailed(f"{os.path.basename(args[0])} exited with code {result.exit_code}")
     return result
+
+
+def _login(config: dict, target: str) -> logins.Login | None:
+    """The login the original scan used, checked to work now. Without it a
+    finding behind a sign-in cannot reappear and would read as fixed."""
+    if not config.get("login"):
+        return None
+    try:
+        login = logins.for_target(config["login"], target)
+        logins.check(login)
+    except logins.LoginError as exc:
+        raise process.ToolFailed(str(exc)) from None
+    return login
+
+
+def _still_signed_in(login: logins.Login | None) -> None:
+    if login:
+        try:
+            logins.check(login)
+        except logins.LoginError as exc:
+            raise process.ToolFailed(f"the login stopped working during the re-test: {exc}") from None
 
 
 def _nuclei_template(finding: Finding) -> str | None:
@@ -75,21 +96,27 @@ def _retest_zap(finding: Finding, key: str) -> list[ParsedFinding]:
     info = _available("zap")
     config = json.loads(job.config or "{}")
     opts = zap.ZapOptions(**{k: v for k, v in config.items() if k in zap.ZapOptions.__dataclass_fields__})
+    login = _login(config, job.target)
+    ajax = (info.get("ajax_spider") or {}) if opts.ajax_spider else {}
+    if opts.ajax_spider and not ajax.get("available"):
+        raise process.ToolFailed(ajax.get("message") or "the AJAX spider is unavailable on this machine")
     folder = os.path.join(str(app_config.VISTA_HOME / "temp"), f"zap-{key}")
     os.makedirs(folder, exist_ok=True)
     try:
-        plan = zap.build_plan(job.target, opts, folder.replace("\\", "/"), "report")
+        plan = zap.build_plan(job.target, opts, folder.replace("\\", "/"), "report", ajax_browser=ajax.get("browser"))
         plan_path = os.path.join(folder, "plan.yaml")
         with open(plan_path, "w", encoding="utf-8") as fh:
             json.dump(plan, fh)
-        args = zap.build_command((info.get("java") or {}).get("path"), info["path"], os.path.join(folder, "home"), plan_path)
-        _run(args, key, opts.timeout_seconds, cwd=os.path.dirname(info["path"]))
+        args = zap.build_command((info.get("java") or {}).get("path"), info["path"], os.path.join(folder, "home"), plan_path,
+                                 browser=ajax.get("browser"), driver=ajax.get("driver"))
+        _run(args, key, opts.timeout_seconds, cwd=os.path.dirname(info["path"]), env=zap.process_env(dict(os.environ), login))
+        _still_signed_in(login)
         report = os.path.join(folder, "report.json")
         if not os.path.exists(report):
             raise process.ToolFailed("ZAP finished without writing a report")
         with open(report, encoding="utf-8", errors="replace") as fh:
             try:
-                return zap.parse_report(fh.read())
+                return zap.parse_report(login.scrub(fh.read()) if login else fh.read())
             except ValueError as exc:
                 raise process.ToolFailed(f"the ZAP report could not be read: {exc}") from None
     finally:
@@ -160,11 +187,17 @@ def retest(finding: Finding, scanner: str) -> list[ParsedFinding] | None:
         if not template:
             raise process.ToolFailed("this finding has no Nuclei template id to re-test")
         opts = nuclei.NucleiOptions(severities=list(scan_settings.SEVERITIES), rate_limit=cfg["scans"]["nuclei_rate_limit"])
+        job = db.session.get(ScanJob, finding.job_id) if finding.job_id else None
+        login = _login(json.loads(job.config or "{}") if job else {}, target.for_scanner())
+        login_file = logins.write_nuclei_file(login, key) if login else None
         try:
-            args = nuclei.build_command(info["path"], target.for_scanner(), opts, None, template_id=template)
+            args = nuclei.build_command(info["path"], target.for_scanner(), opts, None, template_id=template, login_file=login_file)
+            result = _run(args, key, RETEST_TIMEOUT)
         except nuclei.OptionError as exc:
             raise process.ToolFailed(str(exc)) from None
-        result = _run(args, key, RETEST_TIMEOUT)
+        finally:
+            logins.remove_file(login_file)
+        _still_signed_in(login)
         skipped = nuclei.unresponsive_hosts(result.stderr_tail)
         if skipped:
             # No findings from a host Nuclei gave up on is not evidence of a fix.
@@ -174,7 +207,7 @@ def retest(finding: Finding, scanner: str) -> list[ParsedFinding] | None:
             # A failed request cannot show the issue - so it cannot show it is gone either.
             raise process.ToolFailed(f"{stats['errors']} of {stats['requests']} re-test requests failed; "
                                      "the result would not be reliable")
-        found, _ = nuclei.parse_output(result.stdout)
+        found, _ = nuclei.parse_output(login.scrub(result.stdout) if login else result.stdout)
         return found
 
     if scanner == "nikto":

@@ -6,6 +6,8 @@ recognised as unchanged rather than reported as new.
 Used by the scan-delta API endpoint and by the scan-completion alert, so the
 "what is new" a person sees on screen is exactly what triggers an alert.
 """
+import json
+
 from ..models import Finding, Scan
 
 TERMINAL = ("completed", "partial")
@@ -18,14 +20,21 @@ def summary(f: Finding) -> dict:
             "url": f.url, "identity_key": f.identity_key, "cvss_score": f.cvss_score}
 
 
+def logins_used(scan: Scan) -> set:
+    return {name for name in (json.loads(j.config or "{}").get("login") for j in scan.jobs) if name}
+
+
 def previous_scan(scan: Scan):
     """The most recent finished scan of the same asset (or same target, when the
-    scan is not tied to an asset) that started before this one."""
+    scan is not tied to an asset) that started before this one and used the
+    same site logins. Signed out, a scan cannot see what is behind the login,
+    so comparing the two kinds would call those findings fixed."""
     q = Scan.query.filter(Scan.id != scan.id, Scan.status.in_(TERMINAL),
                           Scan.started_at < scan.started_at)
     q = q.filter(Scan.asset_id == scan.asset_id) if scan.asset_id else q.filter(
         Scan.asset_id.is_(None), Scan.target == scan.target)
-    return q.order_by(Scan.started_at.desc()).first()
+    used = logins_used(scan)
+    return next((s for s in q.order_by(Scan.started_at.desc()) if logins_used(s) == used), None)
 
 
 def compute(scan: Scan, previous=_AUTO) -> dict:

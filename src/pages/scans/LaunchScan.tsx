@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, Radar, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useAssets, useScanners } from '@/app/data';
+import { useAssets, useScanners, useSiteLogins } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn, formatDateTime, SCANNER_LABEL } from '@/lib/format';
@@ -26,6 +26,14 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 
 type LaunchMode = 'now' | 'schedule';
 
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return null;
+  }
+};
+
 /** Launch a scan now, or save it as a schedule (`editing` edits an existing one).
  * Both go through the same backend checks; a schedule's permission is a
  * standing one, tied to the asset's authorization reference. */
@@ -36,6 +44,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const { operator } = useSession();
   const assets = useAssets();
   const scanners = useScanners();
+  const siteLogins = useSiteLogins();
 
   const authorized = useMemo(() => (assets.data ?? []).filter((a) => a.authorized), [assets.data]);
   const [selectedAsset, setSelectedAsset] = useState<string>('');
@@ -47,6 +56,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const [spiderMinutes, setSpiderMinutes] = useState(3);
   const [ajaxSpider, setAjaxSpider] = useState(false);
   const [ajaxMinutes, setAjaxMinutes] = useState(5);
+  const [login, setLogin] = useState('');
   const [includeDev, setIncludeDev] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [mode, setMode] = useState<LaunchMode>(initialMode);
@@ -76,6 +86,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       setAjaxSpider(editing.options.zap?.ajax_spider === true);
       setAjaxMinutes(editing.options.zap?.ajax_minutes ?? 5);
       setIncludeDev(editing.options.trivy?.include_dev === true);
+      setLogin(editing.options.nuclei?.login ?? editing.options.zap?.login ?? '');
       setName(editing.name);
       setCadence(editing.cadence);
       setWeekday(editing.weekday ?? 6);
@@ -88,6 +99,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setZapMode('baseline');
     setAjaxSpider(false);
     setIncludeDev(false);
+    setLogin('');
     setName('');
     setCadence('weekly');
     setWeekday(6);
@@ -102,12 +114,19 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   // Only what this kind of asset can run counts, whatever was ticked for another one.
   const selected = new Set(offered.filter((s) => chosen.has(s)));
   const ajax = registry?.find((s) => s.name === 'zap')?.ajax_spider;
-  const ajaxOn = ajaxSpider && ajax?.available === true;
+  // Logins for this host; one that has since been removed from .env stays visible so it can be cleared.
+  const logins = (siteLogins.data?.logins ?? []).filter((l) => !l.problem && l.host === asset?.host);
+  const canSignIn = selected.has('nuclei') || selected.has('zap');
+  const chosenLogin = canSignIn ? logins.find((l) => l.name === login) : undefined;
+  const ajaxOk = ajax?.available === true && !chosenLogin;
+  const ajaxOn = ajaxSpider && ajaxOk;
+  const loginMissing = canSignIn && login !== '' && !siteLogins.loading && !chosenLogin;
+  const loginWrongSite = Boolean(chosenLogin && originOf(url) !== chosenLogin.origin);
   const urlValid = !url.trim() || (asset ? urlOnHost(url.trim(), asset.host) : false);
   const zapNeedsUrl = selected.has('zap') && !url.trim();
   const scheduling = mode === 'schedule';
   const scheduleName = name.trim() || (asset ? `${asset.name} ${cadence}` : '');
-  const valid = Boolean(asset) && selected.size > 0 && urlValid && confirmed && (!selected.has('nuclei') || severities.size > 0) && (!scheduling || Boolean(scheduleName));
+  const valid = Boolean(asset) && selected.size > 0 && urlValid && !loginMissing && !loginWrongSite && confirmed && (!selected.has('nuclei') || severities.size > 0) && (!scheduling || Boolean(scheduleName));
 
   const toggle = (name: ScannerName): void =>
     setChosen((s) => {
@@ -122,8 +141,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setPending(true);
     setError(null);
     const options: ScanOptions = {};
-    if (selected.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit };
-    if (selected.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}) };
+    if (selected.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit, ...(chosenLogin ? { login: chosenLogin.name } : {}) };
+    if (selected.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}), ...(chosenLogin ? { login: chosenLogin.name } : {}) };
     if (selected.has('trivy')) options.trivy = { include_dev: includeDev };
     if (scheduling) {
       const input = {
@@ -226,6 +245,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
                 <Select id={id} value={selectedAsset} onChange={(e) => {
                     setSelectedAsset(e.target.value);
                     setUrl('');
+                    setLogin('');
                     setConfirmed(false); // permission is confirmed for one asset, not for whichever is chosen next
                   }}>
                   {authorized.map((a) => (
@@ -278,6 +298,45 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
               })}
             </ul>
           </section>
+
+          {canSignIn && (logins.length > 0 || login !== '') && (
+            <section className="space-y-2 rounded-xl border border-line bg-canvas/40 p-4">
+              <Field
+                label="Sign in as"
+                error={loginMissing ? `The login “${login}” is no longer set up` : loginWrongSite ? `This login is only for ${chosenLogin?.origin}: use a URL on that site` : null}
+              >
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={login}
+                    onChange={(e) => {
+                      const next = logins.find((l) => l.name === e.target.value);
+                      setLogin(e.target.value);
+                      if (next?.origin && originOf(url) !== next.origin) setUrl(`${next.origin}/`);
+                    }}
+                  >
+                    <option value="">Not signed in</option>
+                    {loginMissing && <option value={login}>{login} (missing)</option>}
+                    {logins.map((l) => (
+                      <option key={l.name} value={l.name}>
+                        {l.name} - {l.origin}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              {chosenLogin && (
+                <p className="text-xs text-ink-faint">
+                  Nuclei and ZAP scan as this user; other scanners stay signed out. Links that sign out or delete are skipped, and full responses are not kept as evidence.
+                </p>
+              )}
+              {chosenLogin && selected.has('zap') && zapMode === 'active' && (
+                <p className="flex gap-2 text-xs text-warn">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> An active scan submits forms as this user and can change or create data. Use a test account on a test system.
+                </p>
+              )}
+            </section>
+          )}
 
           {selected.has('trivy') && (
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas/40 p-4">
@@ -347,8 +406,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
                 {(id) => <Input id={id} type="number" min={1} max={60} value={spiderMinutes} onChange={(e) => setSpiderMinutes(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />}
               </Field>
               <div className="border-t border-line pt-3">
-                <label className={cn('flex items-start gap-3', ajax?.available ? 'cursor-pointer' : 'cursor-not-allowed opacity-70')}>
-                  <input type="checkbox" className="mt-0.5 accent-accent" disabled={!ajax?.available} checked={ajaxOn} onChange={(e) => setAjaxSpider(e.target.checked)} />
+                <label className={cn('flex items-start gap-3', ajaxOk ? 'cursor-pointer' : 'cursor-not-allowed opacity-70')}>
+                  <input type="checkbox" className="mt-0.5 accent-accent" disabled={!ajaxOk} checked={ajaxOn} onChange={(e) => setAjaxSpider(e.target.checked)} />
                   <span className="text-xs leading-relaxed text-ink-muted">
                     <span className="font-medium text-ink">AJAX spider</span>
                     {ajax?.available && ajax.browser && <span className="ml-1.5 font-mono text-2xs text-ink-faint">{ajax.browser.replace('-headless', '')} {ajax.browser_version}</span>}
@@ -356,6 +415,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
                       Opens the app in a headless browser to find pages built by JavaScript (single-page apps). It follows links only: no buttons are clicked and
                       nothing is typed into forms. Slower; adds its own time limit.
                     </span>
+                    {ajax?.available && chosenLogin && <span className="mt-1 block text-warn">Not available with a site login.</span>}
                     {!ajax?.available && <span className="mt-1 block text-warn">{ajax?.message ?? 'Not available: ZAP did not report a usable browser.'}</span>}
                   </span>
                 </label>

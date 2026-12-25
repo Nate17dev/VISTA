@@ -31,6 +31,7 @@ import re
 import socket
 from dataclasses import dataclass
 
+from . import logins
 from .base import ParsedFinding, as_port, as_text, cap_evidence, find_cves
 
 MODES = ("baseline", "active")
@@ -53,6 +54,7 @@ class ZapOptions:
     timeout_seconds: int = 1800
     ajax_spider: bool = False
     ajax_minutes: int = 5
+    login: str | None = None       # name of a site login (logins.py)
 
     def to_dict(self) -> dict:
         return dict(self.__dict__)
@@ -78,6 +80,13 @@ def parse_options(raw, defaults: dict) -> ZapOptions:
         if not isinstance(raw["ajax_spider"], bool):
             raise OptionError("ajax_spider must be true or false")
         opts.ajax_spider = raw["ajax_spider"]
+    if raw.get("login") is not None:
+        if not isinstance(raw["login"], str):
+            raise OptionError("login must be the name of a site login")
+        opts.login = raw["login"].lower()
+        if opts.ajax_spider:
+            # Not shown yet that its browser sends the login to the target only.
+            raise OptionError("the AJAX spider cannot be used with a site login")
     for name, (low, high) in LIMITS.items():
         if name in raw:
             value = raw[name]
@@ -133,7 +142,10 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
     document saved by discovery; ZAP imports it with every request sent to
     the target's origin, whatever servers the document lists. `urls_file`
     receives the URLs ZAP found, for Nuclei. `ajax_browser` (a ZAP browser id
-    such as chrome-headless) is required when opts.ajax_spider is set."""
+    such as chrome-headless) is required when opts.ajax_spider is set.
+
+    With opts.login set the scan is signed in: links that sign out or delete
+    are left alone, and a baseline scan submits no forms."""
     if opts.ajax_spider and not ajax_browser:
         raise OptionError("the AJAX spider needs a browser")
     site = origin(url)
@@ -143,10 +155,11 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
                      "requests": [{"url": s, "method": "GET"} for s in seeds]})
     if openapi_file:
         jobs.append({"type": "openapi", "parameters": {"context": "vista", "apiFile": openapi_file, "targetUrl": site}})
-    jobs += [
-        {"type": "spider", "parameters": {"context": "vista", "url": url, "maxDuration": opts.spider_minutes,
-                                          "parseRobotsTxt": True, "parseSitemapXml": True}},
-    ]
+    spider = {"context": "vista", "url": url, "maxDuration": opts.spider_minutes,
+              "parseRobotsTxt": True, "parseSitemapXml": True}
+    if opts.login and opts.mode == "baseline":
+        spider.update(processForm=False, postForm=False)
+    jobs.append({"type": "spider", "parameters": spider})
     if opts.ajax_spider:
         jobs.append(ajax_job(url, opts, ajax_browser))
     jobs.append({"type": "passiveScan-wait", "parameters": {"maxDuration": 5}})
@@ -160,7 +173,7 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
     return {
         "env": {
             "contexts": [{"name": "vista", "urls": [url], "includePaths": [f"\\Q{site}\\E(?:[:/?#].*)?"],
-                          "excludePaths": [outside(site)]}],
+                          "excludePaths": [outside(site)] + ([logins.BLOCKED_PATTERN] if opts.login else [])}],
             "parameters": {"failOnError": True, "failOnWarning": False, "progressToStdout": True},
         },
         "jobs": jobs,
@@ -194,10 +207,12 @@ def log_tail(stdout: str) -> str:
     return "\n".join(lines[-LOG_TAIL_LINES:])[-LOG_TAIL_CHARS:]
 
 
-def process_env(base: dict) -> dict:
+def process_env(base: dict, login: logins.Login | None = None) -> dict:
     """ZAP's environment: Selenium Manager offline (it would otherwise
-    download a browser driver when none matches) and without usage stats."""
-    return {**base, "SE_OFFLINE": "true", "SE_AVOID_STATS": "true"}
+    download a browser driver when none matches) and without usage stats. The
+    only login ZAP can see is the scan's own."""
+    env = {k: v for k, v in base.items() if not k.upper().startswith("ZAP_AUTH_")}
+    return {**env, "SE_OFFLINE": "true", "SE_AVOID_STATS": "true", **(login.zap_env() if login else {})}
 
 
 # ── progress ─────────────────────────────────────────────────────────

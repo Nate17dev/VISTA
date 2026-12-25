@@ -34,6 +34,7 @@ class NucleiOptions:
     timeout_seconds: int = 1800
     interactsh: bool = False
     concurrency: int = 10          # templates in parallel (Nuclei's own default is 25)
+    login: str | None = None       # name of a site login (logins.py)
 
     def to_dict(self) -> dict:
         return dict(self.__dict__)
@@ -86,6 +87,10 @@ def parse_options(raw, defaults: dict) -> NucleiOptions:
         if not isinstance(raw["interactsh"], bool):
             raise OptionError("interactsh must be true or false")
         opts.interactsh = raw["interactsh"]
+    if raw.get("login") is not None:
+        if not isinstance(raw["login"], str):
+            raise OptionError("login must be the name of a site login")
+        opts.login = raw["login"].lower()
     return opts
 
 
@@ -110,10 +115,14 @@ def template_paths(opts: NucleiOptions, templates_dir: str | None) -> list[str]:
 
 
 def build_command(nuclei_path: str, target: str, opts: NucleiOptions, templates_dir: str | None,
-                  template_id: str | None = None, target_list: str | None = None) -> list[str]:
+                  template_id: str | None = None, target_list: str | None = None, login_file: str | None = None) -> list[str]:
     """The complete argument list. `target` has already passed validation.
     `target_list` is a file of same-origin URLs written by VISTA (the target
-    and what discovery and ZAP found); when given, Nuclei tests each of them."""
+    and what discovery and ZAP found); when given, Nuclei tests each of them.
+    `login_file` is a secrets file for a signed-in scan. Redirects are then not
+    followed, because Nuclei carries the login along to other ports of the host
+    (found in a live test), and responses are left out of the evidence, because
+    a signed-in page can hold personal data."""
     # Not -silent: Nuclei reports on stderr when it gives up on an
     # unresponsive host, and that must never read as a clean result.
     where = ["-list", target_list] if target_list else ["-target", target]
@@ -125,6 +134,8 @@ def build_command(nuclei_path: str, target: str, opts: NucleiOptions, templates_
             "-exclude-tags", ",".join(scan_settings.NUCLEI_ALWAYS_EXCLUDED_TAGS)]
     if not opts.interactsh:
         args.append("-no-interactsh")
+    if login_file:
+        args += ["-secret-file", login_file, "-disable-redirects", "-omit-raw"]
     if template_id:  # a re-test of one specific finding
         if not _EXCLUDE_ID.match(template_id):  # -id accepts wildcards; only a plain id is allowed
             raise OptionError("invalid template id for re-test")

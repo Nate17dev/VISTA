@@ -117,6 +117,9 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/scans/schedules/3f2b8c1e-0000-4000-8000-000000000000/run'],
     ['PUT', '/api/assets/3f2b8c1e-0000-4000-8000-000000000000/details'],
     ['POST', '/api/assets/import'],
+    // site logins
+    ['GET', '/api/settings/logins'],
+    ['POST', '/api/settings/logins/staging_2/check'],
   ];
   for (const [method, path] of allowed) {
     test(`allows ${method} ${path}`, () => assert.ok(isAllowedCall(method, path)));
@@ -166,6 +169,10 @@ describe('backend IPC allowlist', () => {
     ['GET', '/api/scans/abc/report/download?format=pdf'], // binary, main-process only
     ['GET', '/api/remediations/abc/export?format=md'], // main-process only
     ['GET', '/api/scanners/openvas'],
+    ['PUT', '/api/settings/logins'], // a login is set in .env only
+    ['POST', '/api/settings/logins'],
+    ['POST', '/api/settings/logins/../notifications/test/check'],
+    ['GET', '/api/settings/logins/staging'],
     ['POST', '/api/pdf/analyses'], // upload is main-process only (multipart)
     ['POST', '/api/ops/tools/openvas/verify'], // fixed tool names only
     ['POST', '/api/ops/repairs/format-disk'], // fixed repair names only

@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from ..security import ensure_safe_argument
+from . import logins
 
 log = logging.getLogger(__name__)
 
@@ -111,7 +112,8 @@ def run(args: list[str], *, key: str | None = None, timeout: float, on_line=None
     ones that fall out of the kept tail). Raises ToolFailed if the executable
     cannot be started. Never raises for a non-zero exit, timeout or
     cancellation - the result says what happened. `env` replaces the
-    child's environment when given (default: inherit VISTA's).
+    child's environment when given (default: inherit VISTA's). Site logins
+    are removed from it either way.
     """
     if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
         raise TypeError("args must be a list of strings")
@@ -119,6 +121,7 @@ def run(args: list[str], *, key: str | None = None, timeout: float, on_line=None
     if key and is_cancelled(key):
         result.cancelled = True
         return result
+    env = logins.without_secrets(dict(os.environ) if env is None else env)
 
     try:
         proc = subprocess.Popen(

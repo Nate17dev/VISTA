@@ -193,9 +193,11 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap|testssl|trivy))?'), { refresh: /^1$/ }],
   ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap|testssl|trivy)/diagnostics')],
   ['POST', re('/api/scanners/nuclei/templates/update')],
-  ['GET', re('/api/settings/(scanners|security|notifications)')],
+  ['GET', re('/api/settings/(scanners|security|notifications|logins)')],
   ['PUT', re('/api/settings/(scanners|security|notifications)')],
   ['POST', re('/api/settings/notifications/test')],
+  // site logins: names and a check only - the login itself never crosses this boundary
+  ['POST', re('/api/settings/logins/[a-z0-9][a-z0-9_]{0,39}/check')],
   ['GET', re('/api/system/database')],
   ['GET', re('/api/system/logs'), { lines: /^\d{1,4}$/ }],
   // AI provider (the key itself never crosses this boundary in either direction)
