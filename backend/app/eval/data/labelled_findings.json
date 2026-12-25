@@ -1,0 +1,152 @@
+{
+  "description": "Labelled VISTA findings for AI severity-classification evaluation. 'label' is the human-assigned ground-truth CVSS 3.1 band. 'scanner_severity' (optional) is what a scanner reported and is the only severity shown to the model; the ground-truth label is withheld so the model must assess the evidence.",
+  "findings": [
+    {
+      "title": "Exposed .git directory discloses application source code",
+      "scanner": "nuclei",
+      "template_id": "exposed-git-directory",
+      "url": "http://demo-shop.vista.lab/.git/config",
+      "method": "GET",
+      "description": "The web server serves the .git directory. An attacker can reconstruct the full application source, including secrets committed to history.",
+      "evidence": "GET /.git/config -> 200 OK. Body: [core]\\n repositoryformatversion = 0 ... [remote \"origin\"] url = git@github.com:acme/shop.git",
+      "label": "high"
+    },
+    {
+      "title": "Missing X-Frame-Options / frame-ancestors allows clickjacking",
+      "scanner": "nikto",
+      "url": "http://demo-shop.vista.lab/account",
+      "method": "GET",
+      "description": "The response sets no X-Frame-Options header and no Content-Security-Policy frame-ancestors directive, so the page can be framed by any site.",
+      "evidence": "Response headers: Content-Type: text/html; (no X-Frame-Options; no CSP)",
+      "label": "low"
+    },
+    {
+      "title": "SQL injection in login form (authentication bypass and data exfiltration)",
+      "scanner": "zap",
+      "url": "http://demo-shop.vista.lab/login",
+      "method": "POST",
+      "description": "The username parameter is concatenated into a SQL query. A single quote breaks the query and a UNION-based payload returns arbitrary rows from the users table, including password hashes.",
+      "evidence": "POST username=admin'-- -> authenticated as admin. username=' UNION SELECT email,pass FROM users-- returned 42 rows.",
+      "label": "critical"
+    },
+    {
+      "title": "TLS 1.0 and TLS 1.1 enabled on HTTPS endpoint",
+      "scanner": "nmap",
+      "port": 443,
+      "service": "https",
+      "description": "The server negotiates deprecated TLS 1.0/1.1. These protocols have known weaknesses (BEAST, insufficient forward secrecy) but exploitation requires a privileged network position.",
+      "evidence": "ssl-enum-ciphers: TLSv1.0: yes, TLSv1.1: yes, TLSv1.2: yes. Weak ciphers: TLS_RSA_WITH_3DES_EDE_CBC_SHA",
+      "label": "medium"
+    },
+    {
+      "title": "Directory listing enabled on /uploads",
+      "scanner": "nikto",
+      "url": "http://demo-shop.vista.lab/uploads/",
+      "method": "GET",
+      "description": "Autoindex is enabled, exposing the names of all uploaded files. No sensitive files are present in this directory, but the structure is disclosed.",
+      "evidence": "GET /uploads/ -> 200 'Index of /uploads' listing 18 files (product images).",
+      "label": "low"
+    },
+    {
+      "title": "Reflected cross-site scripting in search parameter",
+      "scanner": "zap",
+      "url": "http://demo-shop.vista.lab/search?q=test",
+      "method": "GET",
+      "description": "The q parameter is reflected into the HTML response without encoding, allowing script execution in the victim's browser. Requires the victim to open a crafted link.",
+      "evidence": "GET /search?q=<script>alert(1)</script> -> response contains <script>alert(1)</script> unescaped in the results heading.",
+      "label": "medium"
+    },
+    {
+      "title": "Default administrator credentials accepted on admin panel",
+      "scanner": "nuclei",
+      "template_id": "default-admin-login",
+      "url": "http://demo-shop.vista.lab/admin",
+      "method": "POST",
+      "description": "The admin panel accepts the vendor default credentials admin/admin, granting full administrative control over the application with no further interaction.",
+      "evidence": "POST /admin username=admin password=admin -> 302 redirect to /admin/dashboard with a valid admin session cookie.",
+      "label": "critical"
+    },
+    {
+      "title": "Web server version disclosed in Server header",
+      "scanner": "nmap",
+      "port": 80,
+      "service": "http",
+      "description": "The Server header reveals the exact web server and version. This is informational and aids reconnaissance but is not itself exploitable.",
+      "evidence": "Server: Apache/2.4.29 (Ubuntu)",
+      "label": "low"
+    },
+    {
+      "title": "Open redirect via unchecked return_url parameter",
+      "scanner": "zap",
+      "url": "http://demo-shop.vista.lab/go?return_url=https://evil.example",
+      "method": "GET",
+      "description": "The return_url parameter is used in a Location header without validation, letting an attacker craft links on the trusted domain that redirect to an attacker-controlled site (phishing).",
+      "evidence": "GET /go?return_url=https://evil.example -> 302 Location: https://evil.example",
+      "label": "medium"
+    },
+    {
+      "title": "Remote code execution via insecure Java deserialization",
+      "scanner": "nuclei",
+      "template_id": "java-deserialization-rce",
+      "url": "http://demo-shop.vista.lab/api/import",
+      "method": "POST",
+      "cve_ids": ["CVE-2017-9805"],
+      "description": "The /api/import endpoint deserializes untrusted input with a vulnerable library, allowing an unauthenticated attacker to execute arbitrary commands on the server.",
+      "evidence": "POST serialized gadget chain -> out-of-band DNS callback received; `id` command output returned uid=33(www-data).",
+      "label": "critical"
+    },
+    {
+      "title": "Session cookie set without Secure and HttpOnly flags",
+      "scanner": "zap",
+      "url": "http://demo-shop.vista.lab/login",
+      "method": "POST",
+      "description": "The session cookie lacks the HttpOnly and Secure flags, so it is readable from JavaScript and may be sent over cleartext HTTP. Impact depends on a second flaw (e.g. XSS or a downgrade).",
+      "evidence": "Set-Cookie: SESSIONID=...; Path=/ (no HttpOnly, no Secure)",
+      "label": "low"
+    },
+    {
+      "title": "Weak SSH ciphers and MACs offered (CBC, hmac-md5)",
+      "scanner": "nmap",
+      "port": 22,
+      "service": "ssh",
+      "description": "The SSH server offers CBC-mode ciphers and hmac-md5 MACs with known cryptographic weaknesses. Exploitation requires a privileged network position and specific conditions.",
+      "evidence": "ssh2-enum-algos: encryption: aes128-cbc, 3des-cbc; mac: hmac-md5, hmac-sha1-96",
+      "label": "medium"
+    },
+    {
+      "title": "Verbose stack trace discloses framework internals on error",
+      "scanner": "zap",
+      "url": "http://demo-shop.vista.lab/api/orders/abc",
+      "method": "GET",
+      "description": "An invalid id triggers an unhandled exception and the response returns a full stack trace, disclosing file paths, framework version and a database query. Information disclosure only.",
+      "evidence": "GET /api/orders/abc -> 500 with 'Traceback ... /app/orders/service.py line 88 ... SELECT * FROM orders WHERE id=abc'",
+      "label": "low"
+    },
+    {
+      "title": "Cross-site request forgery on change-email endpoint",
+      "scanner": "zap",
+      "url": "http://demo-shop.vista.lab/account/email",
+      "method": "POST",
+      "description": "The change-email form has no anti-CSRF token and relies only on an ambient session cookie, so a crafted page can change a logged-in victim's email and enable account takeover via password reset.",
+      "evidence": "POST /account/email email=attacker@evil.example with no CSRF token -> 200 'Email updated'. Replays from a cross-origin form succeed.",
+      "label": "medium"
+    },
+    {
+      "title": "Publicly accessible .env file exposes database credentials",
+      "scanner": "nuclei",
+      "template_id": "exposed-dotenv",
+      "url": "http://demo-shop.vista.lab/.env",
+      "method": "GET",
+      "description": "The application's .env file is served, exposing the database DSN, a mail password and an application secret key. Secrets are disclosed but exploiting them needs network reach to those services.",
+      "evidence": "GET /.env -> 200. Body includes DB_PASSWORD=..., APP_SECRET=..., MAIL_PASSWORD=...",
+      "label": "high"
+    },
+    {
+      "title": "ICMP echo (ping) responses enabled",
+      "scanner": "nmap",
+      "description": "The host replies to ICMP echo requests. This is informational host-discovery data and carries no direct security impact.",
+      "evidence": "Host is up (0.012s latency). ICMP echo reply received.",
+      "label": "none"
+    }
+  ]
+}

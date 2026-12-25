@@ -2118,93 +2118,51 @@
     "semantic_hash": ""
   },
   "report/VISTA_Report_MUGILESHWAR_24DI32.pdf": {
-    "mtime": 1798013486.8007913,
-    "seen": 1798014423.8782048,
-    "ast_hash": "7cce910f2b8c3bcc8111c3354d486da9",
+    "mtime": 1798022591.946533,
+    "seen": 1798197704.6544807,
+    "ast_hash": "87b5df849e10816bfd9399d9e73fc2bc",
     "semantic_hash": ""
   },
-  "Vista Reference/AI analysi.jpeg": {
-    "mtime": 1795579834.3682206,
-    "seen": 1798014423.8782065,
-    "ast_hash": "6209f8dc2525268726ddd8d10fd0c1e0",
+  "backend/app/eval/__init__.py": {
+    "mtime": 1798197348.042679,
+    "seen": 1798197704.6535676,
+    "ast_hash": "8b6c5aec8cb414151fab9dda7b5c8bba",
     "semantic_hash": ""
   },
-  "Vista Reference/AI analysis.jpeg": {
-    "mtime": 1795579794.9979215,
-    "seen": 1798014423.878208,
-    "ast_hash": "b0bd37673e24f9ca6a4d7dbc982156d9",
+  "backend/app/eval/data/labelled_findings.json": {
+    "mtime": 1798197452.2562852,
+    "seen": 1798197704.6535733,
+    "ast_hash": "1017a0e12411f542fe5358ae48edbb4e",
     "semantic_hash": ""
   },
-  "Vista Reference/Activity.jpeg": {
-    "mtime": 1795579810.1992276,
-    "seen": 1798014423.8782094,
-    "ast_hash": "089b4311eb61bcf06b184a332aadcec5",
+  "backend/app/eval/harness.py": {
+    "mtime": 1798197394.9807417,
+    "seen": 1798197704.6535773,
+    "ast_hash": "a253fa33c1bcce90f140176af3d88b84",
     "semantic_hash": ""
   },
-  "Vista Reference/Assest.jpeg": {
-    "mtime": 1795579767.083938,
-    "seen": 1798014423.8782108,
-    "ast_hash": "22fc84408b62842d4ec65fcbf4746db2",
+  "backend/app/eval/metrics.py": {
+    "mtime": 1798197367.2203462,
+    "seen": 1798197704.6535811,
+    "ast_hash": "923dcbb8ca768d52e25dda2df40c27f0",
     "semantic_hash": ""
   },
-  "Vista Reference/Scanning.jpeg": {
-    "mtime": 1795579776.7467134,
-    "seen": 1798014423.8782122,
-    "ast_hash": "31b9755f57a7cd65e0223023848e2a36",
+  "backend/app/eval/run.py": {
+    "mtime": 1798197472.452202,
+    "seen": 1798197704.653585,
+    "ast_hash": "d54b3d3770b467da90fd812c61dd9308",
     "semantic_hash": ""
   },
-  "Vista Reference/Settings.jpeg": {
-    "mtime": 1795579801.979677,
-    "seen": 1798014423.8782132,
-    "ast_hash": "7e5e11cf4f0df3b91f2c1f993cffa796",
+  "backend/tests/test_eval_harness.py": {
+    "mtime": 1798197523.24915,
+    "seen": 1798197704.6537619,
+    "ast_hash": "506e33236502bbe1c912e477ed4912cf",
     "semantic_hash": ""
   },
-  "Vista Reference/Vulnerabilities.jpeg": {
-    "mtime": 1795579820.0325108,
-    "seen": 1798014423.8782146,
-    "ast_hash": "535bb932b1c05b8f8cac7141ed218c46",
-    "semantic_hash": ""
-  },
-  "Vista Reference/scanning 02.jpeg": {
-    "mtime": 1795579785.2261412,
-    "seen": 1798014423.878216,
-    "ast_hash": "6228b338d3009a8517838fd00ea66025",
-    "semantic_hash": ""
-  },
-  "Vista Reference/vista-premium-08-reports-v3.png": {
-    "mtime": 1795579895.9361484,
-    "seen": 1798014423.8782172,
-    "ast_hash": "d5a1265e09cfb01561f7fcad758581dc",
-    "semantic_hash": ""
-  },
-  "Vista Reference/vista-preview-03-settings.png": {
-    "mtime": 1795579952.4266155,
-    "seen": 1798014423.8782187,
-    "ast_hash": "2c2dbeac8c501417dfbc1485592e4979",
-    "semantic_hash": ""
-  },
-  "Vista Reference/vista-preview-05-reconnaissance.png": {
-    "mtime": 1795579964.756264,
-    "seen": 1798014423.8782203,
-    "ast_hash": "a67c78b176dbbed2c2206fc8dfd0c461",
-    "semantic_hash": ""
-  },
-  "Vista Reference/vista-preview-06-assets.png": {
-    "mtime": 1795579973.9701324,
-    "seen": 1798014423.8782215,
-    "ast_hash": "3a7cd28db94abc3d6a5d1e599e0a3c9f",
-    "semantic_hash": ""
-  },
-  "Vista Reference/vista-preview-07-vulnerabilities_1.png": {
-    "mtime": 1795579994.5515182,
-    "seen": 1798014423.878223,
-    "ast_hash": "e4b3748f99f158cecd33eb3216bee345",
-    "semantic_hash": ""
-  },
-  "Vista Reference/vista-preview-08-reports_1.png": {
-    "mtime": 1795580010.5793948,
-    "seen": 1798014423.878224,
-    "ast_hash": "24d8b709f59a96e3758716fb5cec5146",
+  "backend/tests/test_eval_metrics.py": {
+    "mtime": 1798197509.0371377,
+    "seen": 1798197704.6537662,
+    "ast_hash": "8c147d8eb6032fd6f70d4f4848b9cb4b",
     "semantic_hash": ""
   },
   "package-lock.json": {
