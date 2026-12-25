@@ -1,0 +1,153 @@
+import { prioritize, SEVERITY_ORDER, type Tier } from './priority';
+import type { Finding, Scan, Severity } from './types';
+
+/* ────────────────────────────────────────────────────────────────────
+ * Fix simulator: what the numbers VISTA already shows would become if some
+ * fixes were made. No new "risk" figure is invented: the result is the
+ * security score, worked out by the backend's own rule, and the P1-P4 counts.
+ *
+ * It assumes each fix removes the findings it is for and adds none, so it is
+ * a plan, not a result: only a re-scan shows whether a fix worked.
+ * ──────────────────────────────────────────────────────────────────── */
+
+/** Same values as SEVERITY_WEIGHT in backend/app/scanning/jobs.py (a test compares them). */
+export const SCORE_WEIGHT: Record<Severity, number> = { critical: 40, high: 25, medium: 10, low: 4, info: 1, unclassified: 1 };
+
+export const TIERS: Tier[] = ['P1', 'P2', 'P3', 'P4'];
+
+/** One thing to do on one target, with every finding it would clear. */
+export interface FixGroup {
+  id: string;
+  target: string;
+  title: string;
+  /** What to do, from the scanner or VISTA's rules; null when neither says. */
+  action: string | null;
+  findings: Finding[];
+  tier: Tier;
+  /** The highest priority score among its findings. */
+  priority: number;
+  severity: Severity;
+  exploited: boolean;
+  /** False when the scanner says no fixed version exists yet. */
+  available: boolean;
+  /** Security-score points this fix takes away from its target's deductions. */
+  points: number;
+}
+
+export interface Outcome {
+  /** Per target; a target with no completed scanner has no score. */
+  scores: { target: string; before: number; after: number }[];
+  before: Record<Tier, number>;
+  after: Record<Tier, number>;
+  open: number;
+  cleared: number;
+}
+
+const targetOf = (f: Finding): string => f.target ?? f.host ?? 'unknown target';
+
+const PACKAGE = /^(\S+) .+? in (.+?) is affected by /;
+/** Trivy's wording (backend scanning/trivy.py) when no release fixes a flaw. */
+const unfixable = (f: Finding): boolean => f.scanner === 'trivy' && /^No fixed version/.test(f.remediation ?? '');
+
+/** Findings that go away together. Trivy: one upgrade of one package in one
+ * file, but not the flaws no release fixes yet: upgrading leaves those. Others: findings several scanners confirmed (same CVEs and port), or
+ * the same check failing in several places on one target. */
+function fixKey(f: Finding): string {
+  const target = targetOf(f);
+  if (f.scanner === 'trivy') {
+    const m = PACKAGE.exec(f.description);
+    if (m) return `${target}|package|${m[1]}|${m[2]}${unfixable(f) ? '|no fix yet' : ''}`;
+  }
+  if (f.sources.length > 1 && f.cve_ids.length && f.port !== null) return `${target}|issue|${issueKey(f)}`;
+  const check = f.template_id ? `${f.template_id}|${f.matcher_name ?? ''}` : f.title;
+  // The same header missing on two pages is one change; the same service on two ports is two.
+  return `${target}|check|${f.scanner ?? ''}|${check}|${f.port ?? ''}`;
+}
+
+const issueKey = (f: Finding): string => `${f.port}|${[...f.cve_ids].map((c) => c.toUpperCase()).sort().join(',')}`;
+
+/** The backend's rule: 100 minus a weight per issue, where an issue several
+ * scanners confirmed counts once, at its highest severity. Not cut off at 0. */
+function deductions(findings: Finding[]): number {
+  const confirmed = new Map<string, number>();
+  let sum = 0;
+  for (const f of findings) {
+    const weight = SCORE_WEIGHT[f.severity] ?? 1;
+    if (f.sources.length > 1 && f.cve_ids.length && f.port !== null) {
+      const key = issueKey(f);
+      confirmed.set(key, Math.max(confirmed.get(key) ?? 0, weight));
+    } else sum += weight;
+  }
+  for (const w of confirmed.values()) sum += w;
+  return sum;
+}
+
+const scoreOf = (findings: Finding[]): number => Math.max(0, Math.round((100 - deductions(findings)) * 10) / 10);
+
+export const isOpen = (f: Finding): boolean => f.verify_status !== 'FIXED';
+
+/** Open findings as fixes, most urgent first. Informational findings are left
+ * out: they are observations, with nothing to fix. */
+export function groupFixes(findings: Finding[]): FixGroup[] {
+  const groups = new Map<string, Finding[]>();
+  for (const f of findings) {
+    if (!isOpen(f) || f.severity === 'info') continue;
+    const key = fixKey(f);
+    const members = groups.get(key);
+    if (members) members.push(f);
+    else groups.set(key, [f]);
+  }
+  return [...groups.entries()]
+    .map(([id, members]): FixGroup => {
+      const ranked = members.map((f) => ({ f, p: prioritize(f) })).sort((a, b) => b.p.score - a.p.score || SEVERITY_ORDER[a.f.severity] - SEVERITY_ORDER[b.f.severity]);
+      const lead = ranked[0];
+      const dependency = lead.f.scanner === 'trivy' ? PACKAGE.exec(lead.f.description) : null;
+      const advice = [...new Set(members.map((f) => f.remediation).filter((r): r is string => Boolean(r)))];
+      return {
+        id,
+        target: targetOf(lead.f),
+        title: dependency ? `${unfixable(lead.f) ? 'No fix yet for' : 'Update'} ${dependency[1]} in ${dependency[2]}` : lead.f.title,
+        action: advice.length ? advice.slice(0, 2).join(' ') : null,
+        findings: ranked.map((r) => r.f),
+        tier: lead.p.tier,
+        priority: lead.p.score,
+        severity: members.reduce<Severity>((s, f) => (SEVERITY_ORDER[f.severity] < SEVERITY_ORDER[s] ? f.severity : s), lead.f.severity),
+        exploited: members.some((f) => f.kev_matches.length > 0),
+        available: !members.every(unfixable),
+        points: deductions(members),
+      };
+    })
+    .sort((a, b) => b.priority - a.priority || b.points - a.points || b.findings.length - a.findings.length || a.id.localeCompare(b.id));
+}
+
+/** The shortest list that leaves nothing at `tier` or above: every fix that
+ * holds such a finding is needed, because no two fixes clear the same one.
+ * Findings with no fix yet stay out, so some may remain. */
+export const fixesToClear = (fixes: FixGroup[], tier: Tier): FixGroup[] => fixes.filter((f) => f.available && TIERS.indexOf(f.tier) <= TIERS.indexOf(tier));
+
+export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[]): Outcome {
+  const gone = new Set(chosen.flatMap((g) => g.findings.map((f) => f.id)));
+  const open = findings.filter(isOpen);
+  const left = open.filter((f) => !gone.has(f.id));
+  // Like the backend, only scanners that completed count toward the score.
+  const completed = new Set(scans.flatMap((s) => (s.jobs ?? []).filter((j) => j.status === 'completed').map((j) => j.id)));
+  const counts = (f: Finding): boolean => f.job_id === null || completed.has(f.job_id);
+  const tiers = (list: Finding[]): Record<Tier, number> => {
+    const n: Record<Tier, number> = { P1: 0, P2: 0, P3: 0, P4: 0 };
+    for (const f of list) if (f.severity !== 'info') n[prioritize(f).tier] += 1;
+    return n;
+  };
+  const targets = [...new Set(open.filter(counts).map(targetOf))];
+  return {
+    scores: targets
+      .map((target) => {
+        const on = (f: Finding): boolean => counts(f) && targetOf(f) === target;
+        return { target, before: scoreOf(open.filter(on)), after: scoreOf(left.filter(on)) };
+      })
+      .sort((a, b) => a.before - b.before || a.target.localeCompare(b.target)),
+    before: tiers(open),
+    after: tiers(left),
+    open: open.filter((f) => f.severity !== 'info').length,
+    cleared: gone.size,
+  };
+}

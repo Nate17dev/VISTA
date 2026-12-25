@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1798232053.259876,
-    "seen": 1798232254.8084362,
-    "ast_hash": "edc934f78a064683a6b36b4e1c5a3361",
+    "mtime": 1798232803.7702892,
+    "seen": 1798233104.5906093,
+    "ast_hash": "a947b984fa8262d342c1076896a75071",
     "semantic_hash": ""
   },
   "src/app/Assistant.tsx": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "src/app/nav.tsx": {
-    "mtime": 1798232036.9161336,
-    "seen": 1798232254.8084476,
-    "ast_hash": "8709f183f5e2dd51644dc170448c3fc5",
+    "mtime": 1798232803.7702892,
+    "seen": 1798233104.5906224,
+    "ast_hash": "b893dc06be8bdcb24559078934a1884f",
     "semantic_hash": ""
   },
   "src/app/session.tsx": {
@@ -1182,9 +1182,9 @@
     "semantic_hash": ""
   },
   "tests/e2e/journey.mjs": {
-    "mtime": 1798232036.9201221,
-    "seen": 1798232254.8085978,
-    "ast_hash": "5f22c4837e7c740c5f44ba73f3b99a41",
+    "mtime": 1798232803.7702892,
+    "seen": 1798233104.5907803,
+    "ast_hash": "d9f50aa873488be64a7c209672a729dc",
     "semantic_hash": ""
   },
   "tests/e2e/pdf-scanner.mjs": {
@@ -2331,6 +2331,24 @@
     "mtime": 1798232037.2082486,
     "seen": 1798232254.8085952,
     "ast_hash": "b7e1f7abe109f5bd404ff824e16385bb",
+    "semantic_hash": ""
+  },
+  "src/lib/simulate.ts": {
+    "mtime": 1798232803.7702892,
+    "seen": 1798233104.590689,
+    "ast_hash": "23d61aa190d38ad748fb1ddc28c214c3",
+    "semantic_hash": ""
+  },
+  "src/pages/Simulator.tsx": {
+    "mtime": 1798233086.6634176,
+    "seen": 1798233104.5907125,
+    "ast_hash": "2e2c2a90f48f389bc7998446fa2a6b14",
+    "semantic_hash": ""
+  },
+  "tests/simulate.test.ts": {
+    "mtime": 1798232803.8969278,
+    "seen": 1798233104.5907962,
+    "ast_hash": "1fd91f532319dff2fd7fafdf03a7819b",
     "semantic_hash": ""
   },
   "package-lock.json": {

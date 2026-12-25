@@ -1,4 +1,4 @@
-import { Activity, Clock, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
 
 export type BadgeKey = 'assets' | 'runningScans' | 'openFindings' | 'remediations';
 
@@ -51,7 +51,10 @@ export const NAV: NavGroup[] = [
   {
     label: 'Remediate',
     step: '04',
-    items: [{ to: '/remediation', label: 'Remediation', icon: Wrench, description: 'Plans, approvals and verification', badge: 'remediations' }],
+    items: [
+      { to: '/remediation', label: 'Remediation', icon: Wrench, description: 'Plans, approvals and verification', badge: 'remediations' },
+      { to: '/fix-simulator', label: 'Fix Simulator', icon: ListChecks, description: 'See what fixing something would change' },
+    ],
   },
   {
     label: 'Report',

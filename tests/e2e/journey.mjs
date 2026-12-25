@@ -354,6 +354,7 @@ await step('routes: every section renders, legacy links redirect', async () => {
     ['#/vulnerabilities', 'Vulnerabilities'],
     ['#/analyst', 'AI Analysis'],
     ['#/remediation', 'Remediation'],
+    ['#/fix-simulator', 'Fix Simulator'],
     ['#/reports', 'Reports'],
     ['#/activity', 'Activity'],
     ['#/tools', 'Tools'],
