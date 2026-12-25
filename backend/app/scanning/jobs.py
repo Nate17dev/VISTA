@@ -20,7 +20,7 @@ from .. import audit
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import delta, discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, zap
+from . import correlate, delta, discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -719,7 +719,9 @@ def _finalize(scan_id: str) -> None:
     if completed:
         ids = {j.id for j in completed}
         counted = [f for f in scan.findings if f.job_id in ids]
-        scan.core_score = max(0.0, round(100 - sum(SEVERITY_WEIGHT.get(f.severity, 1) for f in counted), 1))
+        # An issue several scanners confirm costs its highest severity, once.
+        weights = [max(SEVERITY_WEIGHT.get(f.severity, 1) for f in g) for g in correlate.apply(counted)]
+        scan.core_score = max(0.0, round(100 - sum(weights), 1))
     audit.record("scan", scan.status,
                  f"Scan of {scan.requested_target or scan.target} {scan.status}: {len(scan.findings)} findings"
                  + (f", score {scan.core_score}" if scan.core_score is not None else "")
