@@ -123,8 +123,8 @@ def _retest_trivy(finding: Finding, key: str) -> list[ParsedFinding]:
         shutil.rmtree(run_dir, ignore_errors=True)
     # the file is last in the key; a Maven package name contains a colon itself
     file = finding.identity_key.rsplit(":", 1)[-1]
-    if not still_detected(finding, report.findings) and not trivy.confirms_absence(report, folder, file):
-        raise process.ToolFailed("the dependency file is no longer there, so the fix cannot be confirmed")
+    if not still_detected(finding, report.findings) and file not in report.files:
+        raise process.ToolFailed(f"Trivy did not check {file} this time (missing, or without exact versions), so the fix cannot be confirmed")
     return report.findings
 
 

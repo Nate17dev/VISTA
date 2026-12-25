@@ -179,7 +179,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       title={editing ? `Edit “${editing.name}”` : scheduling ? 'Schedule a scan' : 'Launch a scan'}
       description={
         folder
-          ? 'Trivy reads the dependency files in this folder on this computer. It downloads its vulnerability database when needed; your project files are not uploaded.'
+          ? 'Trivy reads the dependency files in this folder on this computer. It downloads its vulnerability database when needed (about 2 GB on disk); your project files are not uploaded.'
           : scheduling
           ? 'VISTA starts this scan by itself at the chosen time, while it is running, through the same checks as a manual scan. Real network traffic will be sent to the target each time.'
           : 'Real network traffic will be sent to the target. Only authorized assets can be scanned, and you confirm permission for every scan.'
@@ -284,7 +284,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
               <input type="checkbox" checked={includeDev} onChange={(e) => setIncludeDev(e.target.checked)} className="mt-0.5 accent-accent" />
               <span className="text-xs leading-relaxed text-ink-muted">
                 <span className="font-medium text-ink">Include development dependencies</span>
-                <span className="block">Also reports packages used only for building and testing, where Trivy can tell them apart.</span>
+                <span className="block">Turn this on for Electron and bundled web apps: they often list packages they ship as development dependencies.</span>
               </span>
             </label>
           )}

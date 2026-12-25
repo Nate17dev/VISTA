@@ -1,7 +1,7 @@
 """Dependency scanning: folder assets, the Trivy command, its report, whole jobs.
 
-The report is hand-written from Trivy's documented JSON format. Trivy is not
-installed on the development machine, so nothing here comes from a real run."""
+The report is trimmed to Trivy's documented fields. Its shape, including that
+clean files are still listed, was checked against a real Trivy 0.77.0 run."""
 import json
 import os
 
@@ -116,7 +116,7 @@ def test_parse_a_vulnerability():
     r = trivy.parse_report(report(vuln()), "C:/p")
     f, = r.findings
     assert (f.severity, f.cve_ids, f.cvss_score) == ("critical", ["CVE-2021-44906"], 9.8)
-    assert "Upgrade minimist to 1.2.6" in f.remediation and r.files == {"package-lock.json"}
+    assert "Upgrade minimist to 1.2.6" in f.remediation and f.title == "minimist: prototype pollution" and r.files == {"package-lock.json"}
     assert f.port is None and f.references[0].startswith("https://avd")
 
 
@@ -149,6 +149,22 @@ def test_unexpected_reports_are_errors(text):
 def test_empty_report_shapes_are_clean():
     for text in (EMPTY, '{"SchemaVersion": 2, "Results": null}', report()):
         assert trivy.parse_report(text, "C:/p").findings == []
+
+
+def test_dependency_lists_trivy_passed_over_are_named(tmp_path):
+    def write(path, text):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+    write("package.json", '{"dependencies": {"a": "^1"}}')
+    write("packages/ui/package.json", '{"dependencies": {"b": "^1"}}')     # covered by the root lock file
+    write("node_modules/a/package.json", '{"dependencies": {"c": "^1"}}')
+    write("tool/package.json", '{"name": "no-dependencies"}')
+    write("api/requirements.txt", "# comment\nflask>=3\n")
+    write("docs/requirements.txt", "# nothing here\n")
+    assert trivy.unchecked_files(str(tmp_path), {"package-lock.json"}) == ["api/requirements.txt"]
+    assert trivy.unchecked_files(str(tmp_path), {"package-lock.json", "api/requirements.txt"}) == []
+    assert trivy.unchecked_files(str(tmp_path), {"api/requirements.txt"}) == ["package.json", "packages/ui/package.json"]
+    assert "api/requirements.txt" in trivy.coverage_warning(trivy.Report(files={"package-lock.json"}), str(tmp_path))
 
 
 # ── assets and permission ────────────────────────────────────────────
@@ -258,15 +274,22 @@ def test_a_project_with_nothing_to_read_is_flagged_not_called_clean(client, proj
     assert job["status"] == "completed" and "nothing was checked" in job["warning"]
 
 
+def test_left_out_development_packages_are_mentioned(tmp_path):
+    log = "INFO Suppressing dependencies for development and testing. To display them, try the '--include-dev-deps' flag."
+    clean = trivy.Report(files={"package-lock.json"})
+    assert "Development packages were left out" in trivy.coverage_warning(clean, str(tmp_path), log)
+    assert trivy.coverage_warning(clean, str(tmp_path)) is None
+
+
 # ── re-test ──────────────────────────────────────────────────────────
 def test_retest_needs_the_dependency_file_to_confirm_a_fix(client, project, trivy_run):
     scan, _ = _scan(client, project)
     f = db.session.get(Finding, client.get(f"/api/scans/{scan['id']}/findings").json[0]["id"])
     assert len(retest(f, "trivy")) == 1
-    trivy_run["report"] = EMPTY
+    trivy_run["report"] = report()          # read, and nothing wrong with it
     assert retest(f, "trivy") == []
-    os.remove(os.path.join(project["host"], "package-lock.json"))
-    with pytest.raises(process.ToolFailed, match="no longer there"):
+    trivy_run["report"] = EMPTY             # still on disk, but Trivy did not read it
+    with pytest.raises(process.ToolFailed, match="did not check package-lock.json"):
         retest(f, "trivy")
     trivy_run["report"] = "{}"
     with pytest.raises(process.ToolFailed):

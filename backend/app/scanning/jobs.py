@@ -667,9 +667,7 @@ def _execute(app, job_id: str) -> None:
             sink.flush()
             if checked is not None:
                 notes["dependency_files"] = sorted(checked.files)[:50]
-                if not checked.files:
-                    job.warning = ("Trivy found no dependency files it can read (such as package-lock.json or "
-                                   "requirements.txt), so nothing was checked.")
+                job.warning = trivy.coverage_warning(checked, folder_path, result.stderr_tail or "")
         elif job.scanner == "zap":
             zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)
             if result.stdout.strip():

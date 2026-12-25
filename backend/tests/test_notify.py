@@ -1,13 +1,14 @@
 """Webhook notifications: settings, what is sent and when, and no URL leaks.
 requests.post is always faked - nothing here touches the network."""
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
 import requests
 
 from app import config as app_config, notify
-from app.models import Event
+from app.models import Event, db
 from app.reporting import schedules
 from conftest import start_scan, wait_for_scan
 
@@ -33,6 +34,18 @@ def hook(monkeypatch):
     path.unlink(missing_ok=True)
     yield state
     path.unlink(missing_ok=True)
+
+
+def _event(action):
+    """The one audit entry with this action; it is written by another thread
+    just after the scan is marked finished."""
+    deadline = time.time() + 5
+    while time.time() < deadline:
+        db.session.rollback()   # drop the old snapshot
+        if row := Event.query.filter_by(action=action).one_or_none():
+            return row
+        time.sleep(0.05)
+    raise AssertionError(f"no {action} entry")
 
 
 def _rescan(client, fake_scanners, severity="high"):
@@ -101,7 +114,7 @@ def test_new_findings_are_sent_after_a_rescan(client, authorized_asset, fake_sca
     body = hook.sent[0]["json"]
     assert body["event"] == "new_findings" and "1 new finding on 127.0.0.1" in body["text"]
     assert "injected title" not in body["text"]
-    assert Event.query.filter_by(action="notified").count() == 1
+    assert _event("notified")
 
 
 @pytest.mark.parametrize("settings", [
@@ -117,8 +130,7 @@ def test_a_broken_webhook_does_not_affect_the_scan(client, authorized_asset, fak
     notify.save({"enabled": True})
     hook.error = RuntimeError(f"boom {URL}")
     assert _rescan(client, fake_scanners)["status"] == "completed"
-    failed = Event.query.filter_by(action="notify_failed").one()
-    assert SECRET not in failed.message
+    assert SECRET not in _event("notify_failed").message
 
 
 # ── scheduled reports ────────────────────────────────────────────────

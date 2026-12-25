@@ -123,12 +123,15 @@ def _finding(record: dict, file: str, ecosystem: str | None, folder: str) -> Par
         return None
     installed = as_text(record.get("InstalledVersion"), 100) or "unknown version"
     fixed = as_text(record.get("FixedVersion"), 200)
-    summary = as_text(record.get("Title"), 300)
+    summary = as_text(record.get("Title"), 300) or ""
+    while summary.lower().startswith(f"{package.lower()}: "):   # advisories often repeat the name
+        summary = summary[len(package) + 2:]
     vector, score = _cvss(record)
     url = as_text(record.get("PrimaryURL"), 500)
     references = list(dict.fromkeys(([url] if url else []) + _strings(record.get("References"), 20)))
     if fixed:
-        remediation = f"Upgrade {package} to {fixed} in {file}, then re-test this finding."
+        choice = f"one of these versions: {fixed}" if "," in fixed else fixed
+        remediation = f"Upgrade {package} to {choice} (in {file}), then re-test this finding."
     else:
         remediation = (f"No fixed version of {package} is listed yet. Check whether the affected feature is used, consider an "
                        "alternative package, and scan again later.")
@@ -182,7 +185,64 @@ def parse_report(text: str, folder: str) -> Report:
     return report
 
 
-def confirms_absence(report: Report, folder: str, file: str) -> bool:
-    """Whether a re-test really looked at the dependency file: a missing file
-    is not evidence that its vulnerability was fixed."""
-    return file in report.files or os.path.isfile(os.path.join(folder, *file.split("/")))
+_SKIP_DIRS = {"node_modules", "venv", "env", "site-packages", "vendor", "dist", "build", "__pycache__"}
+_MAX_DIRS = 20_000
+
+
+def _declares_packages(path: str, name: str) -> bool:
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            text = fh.read(1_000_000)
+        if name == "package.json":
+            data = json.loads(text)
+            return bool(isinstance(data, dict) and data.get("dependencies"))
+        return any(line.strip() and not line.strip().startswith(("#", "-")) for line in text.splitlines())
+    except (OSError, ValueError):
+        return False
+
+
+def unchecked_files(folder: str, files: set[str]) -> list[str]:
+    """Dependency lists Trivy passed over without saying so: a requirements.txt
+    with no exact versions, or a package.json with no lock file. Trivy lists
+    every file it did check, vulnerable or not."""
+    checked_dirs = {f.rpartition("/")[0] for f in files if not f.endswith("requirements.txt")}
+    missed = []
+    for count, (root, dirs, names) in enumerate(os.walk(folder)):
+        if count >= _MAX_DIRS:
+            break
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS and not d.startswith("."))
+        rel = os.path.relpath(root, folder).replace("\\", "/")
+        rel = "" if rel == "." else rel
+        for name in ("package.json", "requirements.txt"):
+            if name not in names or not _declares_packages(os.path.join(root, name), name):
+                continue
+            path = f"{rel}/{name}" if rel else name
+            if name == "requirements.txt":
+                covered = path in files
+            else:   # a workspace's lock file sits in a parent folder
+                parts = rel.split("/") if rel else []
+                covered = any("/".join(parts[:i]) in checked_dirs for i in range(len(parts) + 1))
+            if not covered:
+                missed.append(path)
+    return missed
+
+
+def coverage_warning(report: Report, folder: str, log: str = "") -> str | None:
+    """What this scan did not look at, so "no findings" is not read as "safe"."""
+    parts = [_unread_warning(report, folder)]
+    if "Suppressing dependencies for development" in log:
+        parts.append("Development packages were left out. Electron and bundled web apps often list packages they ship "
+                     "there; scan again with development dependencies included to check them.")
+    return " ".join(p for p in parts if p) or None
+
+
+def _unread_warning(report: Report, folder: str) -> str | None:
+    missed = unchecked_files(folder, report.files)
+    if missed:
+        more = f" and {len(missed) - 5} more" if len(missed) > 5 else ""
+        return (f"Not checked: {', '.join(missed[:5])}{more}. Trivy needs exact versions: a lock file, or package==1.2.3 "
+                "lines in requirements.txt.")
+    if not report.files:
+        return ("Trivy found no dependency files it can read (such as package-lock.json or requirements.txt with exact "
+                "versions), so nothing was checked.")
+    return None
