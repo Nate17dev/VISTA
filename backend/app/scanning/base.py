@@ -119,6 +119,7 @@ class ParsedFinding:
     service: str | None = None
     timestamp: str | None = None
     evidence: str | None = None            # raw scanner record, capped
+    remediation: str | None = None         # specific fix, when the scanner knows it
 
     @property
     def fingerprint(self) -> str:

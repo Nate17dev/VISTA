@@ -4,10 +4,12 @@
 /** Nikto reports no severity, so its findings are 'unclassified'. */
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'unclassified';
 export type Environment = 'production' | 'staging' | 'lab';
-export type ScannerName = 'nuclei' | 'nikto' | 'nmap' | 'zap' | 'testssl';
+export type ScannerName = 'nuclei' | 'nikto' | 'nmap' | 'zap' | 'testssl' | 'trivy';
 
 export interface Asset {
   id: string;
+  /** "folder": a local project folder; `host` is then its path. Absent means a host. */
+  kind?: 'host' | 'folder';
   host: string;
   name: string;
   environment: Environment;
@@ -403,6 +405,7 @@ export interface ScannerSettings {
   nmap: { path: string | null };
   zap: { path: string | null; java_path: string | null; timeout_seconds: number };
   testssl: { script_path: string | null; bash_path: string | null; default_port: number; timeout_seconds: number };
+  trivy: { path: string | null; timeout_seconds: number };
   scans: { timeout_seconds: number; max_concurrent: number; default_severities: string[]; nuclei_rate_limit: number };
 }
 
@@ -498,6 +501,7 @@ export interface ScanOptions {
   nikto?: { port?: number; ssl?: 'auto' | 'force' | 'disable'; timeout_seconds?: number };
   zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number; ajax_spider?: boolean; ajax_minutes?: number };
   testssl?: { port?: number; timeout_seconds?: number };
+  trivy?: { include_dev?: boolean; timeout_seconds?: number };
 }
 
 /* ── PDF security scanner ───────────────────────────────────────── */

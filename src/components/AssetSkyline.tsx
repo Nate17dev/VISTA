@@ -82,6 +82,7 @@ export function subnetOf(host: string): string {
 }
 
 export function roleOf(asset: Asset, findings: Finding[]): Role {
+  if (asset.kind === 'folder') return 'unknown';
   const name = `${asset.host} ${asset.name}`.toLowerCase();
   const ports = new Set(findings.map((f) => f.port).filter((p): p is number => p !== null));
   const has = (...list: number[]): boolean => list.some((p) => ports.has(p));
@@ -140,7 +141,7 @@ export function useAssetModels(assets: Asset[] | undefined, findings: Finding[] 
           risk,
           exposed: exposure >= 6,
           // A host name has no subnet of its own: use the address scanners reported, when there is one.
-          subnet: IPV4.test(asset.host) ? subnetOf(asset.host) : address ? subnetOf(address) : subnetOf(asset.host),
+          subnet: asset.kind === 'folder' ? 'project folders' : IPV4.test(asset.host) ? subnetOf(asset.host) : address ? subnetOf(address) : subnetOf(asset.host),
           role: roleOf(asset, theirs),
           address,
           services: [...services.values()].sort((a, b) => a.port - b.port),

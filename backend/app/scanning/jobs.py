@@ -22,13 +22,14 @@ from .. import audit, notify
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import correlate, delta, discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, zap
+from . import correlate, delta, discovery, folders, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
 log = logging.getLogger(__name__)
 
-SCANNERS = ("nuclei", "nikto", "nmap", "zap", "testssl")
+SCANNERS = ("nuclei", "nikto", "nmap", "zap", "testssl", "trivy")
+FOLDER_SCANNERS = ("trivy",)   # these take a project folder, all others a network target
 # What runs when a request names no scanners. ZAP and testssl are opt-in:
 # ZAP's spider and passive scan take minutes (and its active mode sends attack
 # payloads), and testssl needs its own binary, which is not always installed.
@@ -62,8 +63,11 @@ def prepare(payload: dict, asset_lookup) -> dict:
     asset = asset_lookup(payload.get("asset_id"), None) if payload.get("asset_id") else None
     if raw_target is None and asset is not None:
         raw_target = asset.host
+    folder = asset is not None and asset.kind == folders.KIND
+    if folder and raw_target not in (None, asset.host):
+        raise SubmissionError("a project folder is scanned as a whole; leave the target empty")
     try:
-        target = targets.parse_target(raw_target)
+        target = folders.FolderTarget(asset.host) if folder else targets.parse_target(raw_target)
     except targets.InvalidTarget as exc:
         raise SubmissionError(str(exc)) from None
     if asset is None:
@@ -79,16 +83,25 @@ def prepare(payload: dict, asset_lookup) -> dict:
 
     cfg = scan_settings.load()
     try:
-        resolved = targets.check_destination(target, cfg["security"]["lab_targets"])
-    except targets.DestinationRefused as exc:
+        if folder:
+            folders.check(asset.host)
+            resolved = []
+        else:
+            resolved = targets.check_destination(target, cfg["security"]["lab_targets"])
+    except folders.FolderMissing as exc:
+        raise SubmissionError(str(exc), 409) from None
+    except targets.InvalidTarget as exc:
         raise SubmissionError(str(exc), 403) from None
 
     scanners = payload.get("scanners")
     if scanners is None:
-        scanners = [s for s in DEFAULT_SCANNERS if (registry.get(s) or {}).get("available")]
+        scanners = [s for s in (FOLDER_SCANNERS if folder else DEFAULT_SCANNERS) if (registry.get(s) or {}).get("available")]
     if not isinstance(scanners, list) or not scanners or any(s not in SCANNERS for s in scanners):
         raise SubmissionError(f"scanners must be a non-empty list from {list(SCANNERS)}")
     scanners = [s for s in SCANNERS if s in scanners]
+    if any((s in FOLDER_SCANNERS) != folder for s in scanners):
+        raise SubmissionError(f"a project folder can only be scanned with {', '.join(FOLDER_SCANNERS)}" if folder else
+                              f"{', '.join(FOLDER_SCANNERS)} scans project folders, not hosts; register the folder as an asset")
 
     options = payload.get("options") or {}
     if not isinstance(options, dict) or set(options) - set(SCANNERS):
@@ -101,7 +114,8 @@ def prepare(payload: dict, asset_lookup) -> dict:
             raise SubmissionError(f"{info.get('label', name)} is unavailable: {info.get('message') or 'not installed'}", 409)
         try:
             jobs.append(_job_spec(name, target, options.get(name), cfg, info))
-        except (nuclei.OptionError, nikto.OptionError, zap.OptionError, testssl.OptionError) as exc:
+        except (nuclei.OptionError, nikto.OptionError, zap.OptionError, testssl.OptionError,
+                trivy.OptionError) as exc:
             raise SubmissionError(str(exc)) from None
     return {"asset": asset, "target": target, "resolved": resolved, "jobs": jobs}
 
@@ -121,6 +135,8 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
         opts = testssl.parse_options(raw_options, cfg)
         port = opts.port or target.effective_port or cfg["testssl"]["default_port"]
         return {"scanner": "testssl", "target": target.host, "config": {**opts.to_dict(), "port": port}}
+    if name == "trivy":
+        return {"scanner": "trivy", "target": target.host, "config": trivy.parse_options(raw_options, cfg).to_dict()}
     if name == "zap":
         opts = zap.parse_options(raw_options, cfg)
         ajax = info.get("ajax_spider") or {}
@@ -316,6 +332,8 @@ def _store(pf: ParsedFinding, scan_id: str, job_id: str) -> None:
     db.session.flush()
     diag = generate_diagnosis({"title": pf.title, "sources": [pf.scanner], "port": pf.port,
                                "severity": pf.severity if pf.severity != "unclassified" else "info"})
+    if pf.remediation:   # the port-based wording does not fit a finding that knows its own fix
+        diag = {"text": (pf.description or pf.title).split("\n")[0], "remediation": pf.remediation}
     db.session.add(Diagnosis(finding_id=finding.id, text=diag["text"], remediation=diag["remediation"]))
 
 
@@ -387,8 +405,13 @@ def _execute(app, job_id: str) -> None:
             return _finish(job, "failed", "the asset is no longer authorized for scanning")
         cfg = scan_settings.load()
         try:
-            target = targets.parse_target(job.target)
-            targets.check_destination(target, cfg["security"]["lab_targets"])  # again: DNS may have changed
+            if job.scanner in FOLDER_SCANNERS:
+                if asset.kind != folders.KIND or job.target != asset.host:
+                    raise folders.FolderRefused("the target is not the registered folder")
+                folder_path = folders.check(job.target)   # again: the folder may have been replaced
+            else:
+                target = targets.parse_target(job.target)
+                targets.check_destination(target, cfg["security"]["lab_targets"])  # again: DNS may have changed
         except targets.InvalidTarget as exc:
             return _finish(job, "failed", f"destination refused at start: {exc}")
         info = registry.get(job.scanner) or {}
@@ -454,6 +477,16 @@ def _execute(app, job_id: str) -> None:
             on_line = None   # findings come from the structured JSON file written at the end
             stats = None
             job.parser = "json"
+        elif job.scanner == "trivy":
+            discovered = None
+            opts = trivy.TrivyOptions(**{k: v for k, v in config.items() if k in trivy.TrivyOptions.__dataclass_fields__})
+            run_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"trivy-{job.id}")   # empty: see trivy.py
+            os.makedirs(run_dir, exist_ok=True)
+            output_file = os.path.join(run_dir, "report.json")
+            args = trivy.build_command(info["path"], folder_path, output_file, str(app_config.VISTA_HOME / "trivy-cache"), opts)
+            timeout = opts.timeout_seconds + 60   # Trivy enforces its own limit; this is the backstop
+            on_line, stats = None, None
+            job.parser = "json"
         elif job.scanner == "zap":
             opts = zap.ZapOptions(**{k: v for k, v in config.items() if k in zap.ZapOptions.__dataclass_fields__})
             java = (info.get("java") or {}).get("path")
@@ -517,9 +550,11 @@ def _execute(app, job_id: str) -> None:
         result = process.run(args, key=job_id, timeout=timeout, on_line=on_line,
                              on_stderr=on_stderr if scanner == "nuclei" else None,
                              capture=scanner != "nuclei",
-                             cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap", "testssl") else None,
+                             cwd=(run_dir if scanner == "trivy" else
+                                  os.path.dirname(info["path"]) if scanner in ("nikto", "zap", "testssl") else None),
                              env=(registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto"
-                                  else zap.process_env(dict(os.environ)) if scanner == "zap" else None))
+                                  else zap.process_env(dict(os.environ)) if scanner == "zap"
+                                  else trivy.process_env(dict(os.environ)) if scanner == "trivy" else None))
         if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:
             remaining = timeout - (time.monotonic() - began)
             if remaining < 30:
@@ -537,6 +572,8 @@ def _execute(app, job_id: str) -> None:
     except process.ToolFailed as exc:
         if scanner == "zap":
             shutil.rmtree(zap_dir, ignore_errors=True)
+        if scanner == "trivy":
+            shutil.rmtree(run_dir, ignore_errors=True)
         with app.app_context():
             return _finish(db.session.get(ScanJob, job_id), "failed", str(exc))
     finally:
@@ -611,6 +648,28 @@ def _execute(app, job_id: str) -> None:
             sink.flush()
             if result.exit_code and testssl.finished(result.exit_code):
                 notes["ambiguous_checks"] = result.exit_code
+        elif job.scanner == "trivy":
+            checked = None
+            try:
+                if not os.path.exists(output_file):
+                    notes["report_error"] = "Trivy wrote no report"
+                elif os.path.getsize(output_file) > MAX_STRUCTURED_BYTES:
+                    notes["report_error"] = "the Trivy report is too large to parse"
+                else:
+                    with open(output_file, encoding="utf-8", errors="replace") as fh:
+                        checked = trivy.parse_report(fh.read(), job.target)
+                    for f in checked.findings:
+                        sink.add(f)
+            except ValueError as exc:
+                notes["report_error"] = f"the Trivy report could not be read: {exc}"[:300]
+            finally:
+                shutil.rmtree(run_dir, ignore_errors=True)
+            sink.flush()
+            if checked is not None:
+                notes["dependency_files"] = sorted(checked.files)[:50]
+                if not checked.files:
+                    job.warning = ("Trivy found no dependency files it can read (such as package-lock.json or "
+                                   "requirements.txt), so nothing was checked.")
         elif job.scanner == "zap":
             zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)
             if result.stdout.strip():
@@ -672,6 +731,8 @@ def _execute(app, job_id: str) -> None:
             reason = "; ".join(zap_failures) or notes.get("report_error") or f"ZAP exited with code {result.exit_code}"
             return _finish(job, "failed", f"ZAP could not complete the scan: {reason}"[:900]
                            + (f" ({sink.stored} findings were recorded before that)" if sink.stored else ""))
+        if scanner == "trivy" and result.exit_code == 0 and "report_error" in notes:
+            return _finish(job, "failed", notes["report_error"])
         if scanner == "testssl" and testssl.finished(result.exit_code):
             unread = notes.get("report_error") or notes.get("structured_output")
             if unread:
@@ -744,7 +805,7 @@ def _alert_new_findings(scan: Scan) -> tuple[str, dict] | None:
         d = delta.compute(scan)
         if d["baseline"] or not d["counts"]["new"]:
             return None
-        text = delta.alert_message(d, scan.requested_target or scan.target)
+        text = delta.alert_message(d, scan.label)
         audit.record("scan", "new_findings", text, ref_type="scan", ref_id=scan.id, level="warning")
         return text, delta.new_by_severity(d)
     except Exception:

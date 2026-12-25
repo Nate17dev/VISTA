@@ -78,7 +78,7 @@ def finding_context(finding) -> str:
         "title": finding.title,
         "scanner": finding.scanner or (finding.sources.split(",")[0] if finding.sources else None),
         "severity": finding.severity,
-        "target": scan.target if scan else None,
+        "target": scan.label if scan else None,
         "environment": asset.environment if asset else None,
         "url": finding.url,
         "method": finding.method,

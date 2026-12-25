@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 bp = Blueprint("findings", __name__, url_prefix="/api")
 
 SEVERITIES = {"critical", "high", "medium", "low", "info", "unclassified"}
-SCANNERS = {"nuclei", "nikto", "nmap", "zap"}
+SCANNERS = {"nuclei", "nikto", "nmap", "zap", "testssl", "trivy"}
 VERIFY_STATUSES = {"UNVERIFIED", "VERIFYING", "STILL_DETECTED", "FIXED", "VERIFY_FAILED"}
 _SEVERITY_RANK = case({"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}, value=Finding.severity, else_=5)
 SORTS = {

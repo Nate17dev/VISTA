@@ -20,7 +20,16 @@ export interface Stage {
   job?: ScanJob;
 }
 
-export const SCANNER_ORDER: ScannerName[] = ['nmap', 'nuclei', 'nikto', 'zap', 'testssl'];
+export const SCANNER_ORDER: ScannerName[] = ['nmap', 'nuclei', 'nikto', 'zap', 'testssl', 'trivy'];
+
+/** Trivy checks project folders; every other scanner needs a network target. */
+export const isFolderScanner = (name: ScannerName): boolean => name === 'trivy';
+
+/** The engines that could take part in a scan: a folder scan and a host scan never share any. */
+export const enginesFor = (jobs: ScanJob[] | undefined): ScannerName[] => {
+  const folder = Boolean(jobs?.some((j) => j.scanner && isFolderScanner(j.scanner)));
+  return SCANNER_ORDER.filter((name) => isFolderScanner(name) === folder);
+};
 
 const SCANNER_ROLE: Record<ScannerName, string> = {
   nmap: 'Ports and services',
@@ -28,6 +37,7 @@ const SCANNER_ROLE: Record<ScannerName, string> = {
   nikto: 'Web server checks',
   zap: 'Web application scan',
   testssl: 'TLS/SSL analysis',
+  trivy: 'Vulnerable dependencies',
 };
 
 export function jobState(status: JobStatus): StageState {
@@ -76,7 +86,7 @@ export function pipelineFor(
   const finished = !['pending', 'running'].includes(scan.status);
   const stages: Stage[] = [{ id: 'target', label: 'Target', detail: scan.requested_target || scan.target, state: 'done' }];
 
-  for (const name of SCANNER_ORDER) {
+  for (const name of enginesFor(scan.jobs)) {
     const job = scan.jobs?.find((j) => j.scanner === name);
     if (job) {
       stages.push({ id: name, label: name === 'zap' ? 'ZAP' : name === 'nmap' ? 'Recon · nmap' : name[0].toUpperCase() + name.slice(1), detail: jobDetail(job), state: jobState(job.status), percent: jobPercent(job), job });

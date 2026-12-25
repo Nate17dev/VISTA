@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from .. import audit
-from . import process, settings as scan_settings
+from . import process, settings as scan_settings, trivy as trivy_scanner
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ EXPECTED_NAMES = {
     "java": {"java.exe", "java"},
     "testssl": {"testssl.sh", "testssl"},
     "bash": {"bash.exe", "bash"},
+    "trivy": {"trivy.exe", "trivy"},
 }
 
 _cache: dict = {"at": 0.0, "data": None}
@@ -371,6 +372,30 @@ def detect_nmap(cfg: dict) -> dict:
             info.update(installed=True, path=path, version=version, health="ready")
             return info
     info["message"] = "nmap was not found. Install it from https://nmap.org/download.html or set its path in Settings → Scanners."
+    return info
+
+
+def trivy_candidates(cfg: dict) -> list[str]:
+    if _WINDOWS:
+        extra = [r"C:\Tools\trivy.exe", *sorted(glob.glob(r"C:\Tools\*\trivy.exe")), str(_home() / "scoop" / "shims" / "trivy.exe"),
+                 r"C:\ProgramData\chocolatey\bin\trivy.exe"]
+    else:
+        extra = ["/usr/local/bin/trivy", "/usr/bin/trivy", "/opt/homebrew/bin/trivy"]
+    return _existing([cfg["trivy"].get("path"), _env_path("VISTA_TRIVY_PATH"), shutil.which("trivy"), *extra])
+
+
+def detect_trivy(cfg: dict) -> dict:
+    info = {"name": "trivy", "label": "Trivy", "installed": False, "path": None, "version": None,
+            "health": "missing", "message": None}
+    for path in trivy_candidates(cfg):
+        ok, out = probe([path, "--version"])
+        version = trivy_scanner.parse_version(out)
+        if version:
+            problem = trivy_scanner.version_problem(version)
+            info.update(installed=True, path=path, version=version, health="blocked" if problem else "ready", message=problem)
+            return info
+    info["message"] = ("Trivy was not found. Download it from https://github.com/aquasecurity/trivy/releases, "
+                       "then set its path in Settings → Scanners.")
     return info
 
 
@@ -733,17 +758,18 @@ ZAP_OPTIONS = {
 def detect_all() -> dict:
     cfg = scan_settings.load()
     nuclei, nikto, nmap, zap = detect_nuclei(cfg), detect_nikto(cfg), detect_nmap(cfg), detect_zap(cfg)
-    testssl = detect_testssl(cfg)
+    testssl, trivy = detect_testssl(cfg), detect_trivy(cfg)
     nuclei["options"] = NUCLEI_OPTIONS
     nikto["options"] = {**NIKTO_OPTIONS, "formats": nikto["formats"] or ["csv"]}
     nmap["options"] = {}
     zap["options"] = ZAP_OPTIONS
     testssl["options"] = TESTSSL_OPTIONS
+    trivy["options"] = {"include_dev": [False, True], "timeout_seconds": {"min": 60, "max": 6 * 3600}}
     checked = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    for s in (nuclei, nikto, nmap, zap, testssl):
+    for s in (nuclei, nikto, nmap, zap, testssl, trivy):
         s["checked_at"] = checked
         s["available"] = s["health"] in ("ready", "degraded")
-    return {"scanners": [nuclei, nikto, nmap, zap, testssl], "checked_at": checked}
+    return {"scanners": [nuclei, nikto, nmap, zap, testssl, trivy], "checked_at": checked}
 
 
 def status(refresh: bool = False) -> dict:
@@ -780,6 +806,7 @@ SIGNATURES = {
     "perl": (["-v"], parse_perl_version),
     "java": (["-version"], parse_java_major),
     "bash": (["--version"], parse_bash_version),
+    "trivy": (["--version"], trivy_scanner.parse_version),
 }
 
 
@@ -852,6 +879,8 @@ def validate_path(kind: str, path: str, perl_path: str | None = None, bash_path:
     ok, out = probe([p, *flags])
     if not parser(out):
         raise scan_settings.SettingsError(f"that file did not identify itself as {kind}")
+    if kind == "trivy" and (problem := trivy_scanner.version_problem(parser(out))):
+        raise scan_settings.SettingsError(problem)
     return p
 
 
@@ -924,6 +953,11 @@ def diagnose(name: str) -> dict:
             checks.append(_check("Script readable", readable, why))
         checks.append(_check("testssl.sh runs and reports a version", bool(info["version"]),
                              f"v{info['version']}" if info["version"] else info["message"]))
+    elif name == "trivy":
+        info = detect_trivy(cfg)
+        checks.append(_check("Executable found", bool(info["path"]), info["path"] or info["message"]))
+        checks.append(_check("Safe, supported version", info["health"] == "ready",
+                             f"v{info['version']}" if info["health"] == "ready" else info["message"]))
     else:
         raise KeyError(name)
     invalidate()

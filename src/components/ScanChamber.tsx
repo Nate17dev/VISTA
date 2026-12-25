@@ -1,6 +1,6 @@
 import { useReducedMotion } from 'framer-motion';
 import { SCANNER_LABEL, SEVERITY_HEX, severityRank } from '@/lib/format';
-import { jobPercent, jobState, SCANNER_ORDER } from '@/lib/pipeline';
+import { jobPercent, jobState, enginesFor } from '@/lib/pipeline';
 import type { Finding, Scan, ScanJob, ScannerInfo, ScannerName, Severity } from '@/lib/types';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -27,7 +27,7 @@ export interface EngineModel {
 }
 
 export function engineModels(scan: Scan | null, findings: Finding[], scanners?: ScannerInfo[]): EngineModel[] {
-  return SCANNER_ORDER.map((scanner) => {
+  return enginesFor(scan?.jobs).map((scanner) => {
     const job = scan?.jobs?.find((j) => j.scanner === scanner) ?? null;
     const info = scanners?.find((s) => s.name === scanner);
     const own = job ? findings.filter((f) => f.job_id === job.id) : [];

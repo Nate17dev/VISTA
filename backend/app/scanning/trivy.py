@@ -1,0 +1,188 @@
+"""Trivy: known vulnerabilities in a project's dependencies.
+
+Trivy reads the lock and manifest files in a local folder and looks the
+packages up in its vulnerability database. VISTA asks for vulnerabilities
+only (no secret, licence or configuration checks).
+
+- Trivy downloads its database when it is missing or old; the project's files
+  and package list are not uploaded.
+- `--offline-scan` is always set, so a pom.xml in the scanned project cannot
+  make Trivy contact the repositories it names. Some indirect Java
+  dependencies may be missed because of it.
+- It runs in an empty folder and without inherited TRIVY_* variables, so
+  neither the scanned project nor the environment can add an ignore list or
+  change the options.
+"""
+import json
+import os
+import re
+from dataclasses import dataclass, field
+
+from .base import ParsedFinding, as_text, cap_evidence, find_cves, find_cwes, normalize_severity
+
+# Known-safe floor and the releases replaced with credential-stealing builds
+# in March 2026 (GHSA-69fq-xp46-6x23, CVE-2026-33634).
+MIN_VERSION = (0, 69, 2)
+MALICIOUS = {(0, 69, 4), (0, 69, 5), (0, 69, 6)}
+_VERSION = re.compile(r"^Version:\s*v?(\d+\.\d+\.\d+)", re.I | re.M)
+
+
+class OptionError(ValueError):
+    pass
+
+
+@dataclass
+class TrivyOptions:
+    include_dev: bool = False
+    timeout_seconds: int = 900
+
+    def to_dict(self) -> dict:
+        return dict(self.__dict__)
+
+
+def parse_version(text: str) -> str | None:
+    m = _VERSION.search(text or "")
+    return m.group(1) if m else None
+
+
+def version_problem(version: str) -> str | None:
+    """Why this release must not be used, or None."""
+    parts = tuple(int(x) for x in version.split("."))
+    if parts in MALICIOUS:
+        return (f"Trivy {version} was a compromised release that steals credentials (CVE-2026-33634). Remove it, treat "
+                "the credentials on this computer as exposed, and install the current release.")
+    if parts < MIN_VERSION:
+        return f"Trivy {version} is too old; install {'.'.join(map(str, MIN_VERSION))} or later (not 0.69.4 to 0.69.6)."
+    return None
+
+
+def parse_options(raw, defaults: dict) -> TrivyOptions:
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        raise OptionError("trivy options must be an object")
+    unknown = set(raw) - set(TrivyOptions.__dataclass_fields__)
+    if unknown:
+        raise OptionError(f"unsupported trivy options: {sorted(unknown)}")
+    opts = TrivyOptions(timeout_seconds=defaults["trivy"]["timeout_seconds"])
+    if "include_dev" in raw:
+        if not isinstance(raw["include_dev"], bool):
+            raise OptionError("include_dev must be true or false")
+        opts.include_dev = raw["include_dev"]
+    if "timeout_seconds" in raw:
+        value = raw["timeout_seconds"]
+        if isinstance(value, bool) or not isinstance(value, int) or not 60 <= value <= 6 * 3600:
+            raise OptionError("timeout_seconds must be a whole number between 60 and 21600")
+        opts.timeout_seconds = value
+    return opts
+
+
+def build_command(path: str, folder: str, output_file: str, cache_dir: str, opts: TrivyOptions) -> list[str]:
+    """`folder` is an absolute path that folders.check() returned."""
+    return [path, "fs", "--scanners", "vuln", "--format", "json", "--output", output_file,
+            "--cache-dir", cache_dir, "--timeout", f"{opts.timeout_seconds}s", "--exit-code", "0",
+            "--no-progress", "--offline-scan", "--disable-telemetry", "--skip-version-check",
+            *(["--include-dev-deps"] if opts.include_dev else []), folder]
+
+
+def process_env(env: dict) -> dict:
+    return {k: v for k, v in env.items() if not k.upper().startswith("TRIVY_")}
+
+
+# ── parsing ──────────────────────────────────────────────────────────
+@dataclass
+class Report:
+    findings: list[ParsedFinding] = field(default_factory=list)
+    files: set[str] = field(default_factory=set)   # dependency files Trivy read
+
+
+_CVSS_SOURCES = ("nvd", "ghsa", "redhat")
+
+
+def _cvss(record: dict) -> tuple[str | None, float | None]:
+    scores = record.get("CVSS")
+    if not isinstance(scores, dict):
+        return None, None
+    order = [s for s in _CVSS_SOURCES if s in scores] + sorted(s for s in scores if s not in _CVSS_SOURCES)
+    for prefix in ("V3", "V40"):
+        for source in order:
+            entry = scores[source] if isinstance(scores[source], dict) else {}
+            vector, score = entry.get(f"{prefix}Vector"), entry.get(f"{prefix}Score")
+            if isinstance(vector, str) and vector:
+                return vector, float(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else None
+    return None, None
+
+
+def _strings(value, limit: int) -> list[str]:
+    return [v for v in value if isinstance(v, str)][:limit] if isinstance(value, list) else []
+
+
+def _finding(record: dict, file: str, ecosystem: str | None, folder: str) -> ParsedFinding | None:
+    vuln_id, package = as_text(record.get("VulnerabilityID"), 60), as_text(record.get("PkgName"), 200)
+    if not vuln_id or not package:
+        return None
+    installed = as_text(record.get("InstalledVersion"), 100) or "unknown version"
+    fixed = as_text(record.get("FixedVersion"), 200)
+    summary = as_text(record.get("Title"), 300)
+    vector, score = _cvss(record)
+    url = as_text(record.get("PrimaryURL"), 500)
+    references = list(dict.fromkeys(([url] if url else []) + _strings(record.get("References"), 20)))
+    if fixed:
+        remediation = f"Upgrade {package} to {fixed} in {file}, then re-test this finding."
+    else:
+        remediation = (f"No fixed version of {package} is listed yet. Check whether the affected feature is used, consider an "
+                       "alternative package, and scan again later.")
+    return ParsedFinding(
+        scanner="trivy",
+        title=f"{package}: {summary or vuln_id}"[:255],
+        severity=normalize_severity(record.get("Severity")),
+        # The version is left out: an upgrade that is still vulnerable is the same issue.
+        identity_key=f"trivy:{vuln_id}:{package}:{file}",
+        description=(f"{package} {installed} in {file} is affected by {vuln_id}."
+                     + (f"\n\n{as_text(record.get('Description'), 3500)}" if as_text(record.get("Description")) else "")),
+        host=folder,
+        service=ecosystem,
+        cve_ids=find_cves(vuln_id),
+        cwe_ids=find_cwes(*_strings(record.get("CweIDs"), 20)),
+        references=references,
+        tags=["dependency"],
+        extracted=[f"installed {installed}", f"fixed in {fixed}" if fixed else "no fix listed"],
+        cvss_vector=vector,
+        cvss_score=score,
+        evidence=cap_evidence(json.dumps(record, ensure_ascii=False)),
+        remediation=remediation,
+    )
+
+
+def parse_report(text: str, folder: str) -> Report:
+    """Trivy's JSON report. Raises ValueError for anything else, so an
+    unexpected format is never mistaken for a clean project."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or "SchemaVersion" not in data:
+        raise ValueError("not a Trivy report")
+    results = data.get("Results") or []
+    if not isinstance(results, list):
+        raise ValueError("unexpected Results in the Trivy report")
+    report, seen = Report(), {}
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        file = (as_text(result.get("Target"), 250) or "unknown file").replace("\\", "/")
+        report.files.add(file)
+        for record in result.get("Vulnerabilities") or []:
+            f = _finding(record, file, as_text(result.get("Type"), 100), folder) if isinstance(record, dict) else None
+            if f is None:
+                continue
+            first = seen.get(f.identity_key)
+            if first is None:
+                seen[f.identity_key] = f
+                report.findings.append(f)
+            elif f.extracted[0] not in first.extracted:   # another copy of the package
+                first.extracted.insert(1, f.extracted[0])
+    return report
+
+
+def confirms_absence(report: Report, folder: str, file: str) -> bool:
+    """Whether a re-test really looked at the dependency file: a missing file
+    is not evidence that its vulnerability was fixed."""
+    return file in report.files or os.path.isfile(os.path.join(folder, *file.split("/")))

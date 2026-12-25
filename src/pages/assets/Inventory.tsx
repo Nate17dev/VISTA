@@ -216,10 +216,13 @@ function AssetRow({ asset, lastScan, busy, findings }: { asset: Asset; lastScan?
 }
 
 const HOST = /^[a-z0-9.:-]{1,253}$/i;
+/** A full local path; the backend checks the folder itself. */
+const FOLDER = /^"?([a-z]:[\\/]|\/)[^\\/]/i;
 
 export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated?: (asset: Asset) => void }): JSX.Element {
   const { operator } = useSession();
   const toast = useToast();
+  const [kind, setKind] = useState<'host' | 'folder'>('host');
   const [host, setHost] = useState('');
   const [name, setName] = useState('');
   const [environment, setEnvironment] = useState<Environment>('lab');
@@ -233,6 +236,7 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
 
   useEffect(() => {
     if (!open) return;
+    setKind('host');
     setHost('');
     setName('');
     setEnvironment('lab');
@@ -244,7 +248,8 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
     setError(null);
   }, [open, operator]);
 
-  const hostValid = HOST.test(host.trim()) && !host.trim().startsWith('-');
+  const folder = kind === 'folder';
+  const hostValid = folder ? FOLDER.test(host.trim()) : HOST.test(host.trim()) && !host.trim().startsWith('-');
   const valid = hostValid && (!authorized || (reference.trim() && approver.trim()));
 
   const submit = async (): Promise<void> => {
@@ -252,17 +257,17 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
     setError(null);
     try {
       const created = await api.createAsset({
-        host: host.trim(),
+        ...(folder ? { kind: 'folder' as const, path: host.trim() } : { host: host.trim() }),
         name: name.trim() || undefined,
         environment,
         owner: owner.trim() || undefined,
-        os: os.trim() || undefined,
+        os: folder ? undefined : os.trim() || undefined,
         authorized,
         authorization_ref: authorized ? reference.trim() : undefined,
         authorized_by: authorized ? approver.trim() : undefined,
         actor: operator ?? undefined,
       });
-      toast.success(`${host.trim()} registered`, authorized ? 'It can be scanned now.' : 'Authorize it before scanning.');
+      toast.success(`${created.name} registered`, authorized ? 'It can be scanned now.' : 'Authorize it before scanning.');
       await invalidate('/api/assets', '/api/activity');
       onCreated?.(created);
       onClose();
@@ -278,7 +283,7 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
       open={open}
       onClose={onClose}
       title="Register an asset"
-      description="A bare hostname or IP address. URLs, ranges and command-line options are rejected."
+      description={folder ? 'A project folder on this computer, checked for vulnerable dependencies. Network folders and whole drives are rejected.' : 'A bare hostname or IP address. URLs, ranges and command-line options are rejected.'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -291,9 +296,21 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
       }
     >
       <div className="space-y-4">
+        <Segmented
+          label="Kind of asset"
+          value={kind}
+          onChange={(k) => {
+            setKind(k);
+            setHost('');
+          }}
+          options={[
+            { value: 'host', label: 'Host' },
+            { value: 'folder', label: 'Project folder' },
+          ]}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Host" error={host && !hostValid ? 'Enter a hostname or IP address' : null}>
-            {(id) => <Input id={id} value={host} onChange={(e) => setHost(e.target.value)} placeholder="10.0.0.12 or app.lab.internal" className="font-mono" spellCheck={false} />}
+          <Field label={folder ? 'Folder path' : 'Host'} error={host && !hostValid ? (folder ? 'Enter the full path of a folder on this computer' : 'Enter a hostname or IP address') : null}>
+            {(id) => <Input id={id} value={host} onChange={(e) => setHost(e.target.value)} placeholder={folder ? 'C:\\Projects\\my-app' : '10.0.0.12 or app.lab.internal'} className="font-mono" spellCheck={false} />}
           </Field>
           <Field label="Display name (optional)">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="Staging API" />}</Field>
         </div>
@@ -310,14 +327,14 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
           <Field label="Owner (optional)" hint="Team or person responsible">
             {(id) => <Input id={id} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Platform team" maxLength={120} />}
           </Field>
-          <Field label="Operating system (optional)" hint="Left empty, nmap's guess is shown when a sweep has one">
+          {!folder && <Field label="Operating system (optional)" hint="Left empty, nmap's guess is shown when a sweep has one">
             {(id) => <Input id={id} value={os} onChange={(e) => setOs(e.target.value)} placeholder="Ubuntu 22.04" maxLength={120} />}
-          </Field>
+          </Field>}
         </div>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-canvas/40 p-3">
           <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="mt-0.5 accent-accent" />
           <span className="text-xs leading-relaxed text-ink-muted">
-            <span className="font-medium text-ink">I have written authorization to test this host.</span> The reference and approver are stored with every scan of it.
+            <span className="font-medium text-ink">{folder ? 'I have permission to scan this project.' : 'I have written authorization to test this host.'}</span> The reference and approver are stored with every scan of it.
           </span>
         </label>
         {authorized && (

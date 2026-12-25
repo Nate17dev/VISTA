@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { SCANNER_LABEL, SEVERITY_HEX, cn } from '@/lib/format';
-import { jobPercent, jobState, SCANNER_ORDER } from '@/lib/pipeline';
+import { jobPercent, jobState, enginesFor } from '@/lib/pipeline';
 import type { Finding, ScanJob, ScannerInfo, Severity } from '@/lib/types';
 import type { EngineModel } from './ScanChamber';
 
@@ -22,7 +22,7 @@ function arcPath(cx: number, cy: number, r: number, startAngle: number, endAngle
 }
 
 interface RingModel {
-  scanner: (typeof SCANNER_ORDER)[number];
+  scanner: ReturnType<typeof enginesFor>[number];
   r: number;
   job: ScanJob | null;
   /** null = indeterminate (scanner reports no percent while active) - never fabricated. */
@@ -39,7 +39,7 @@ interface RingModel {
  */
 export function ScanRadar({ jobs, findings, scanners }: { jobs: ScanJob[]; findings: Finding[]; scanners?: ScannerInfo[] }): JSX.Element {
   const rings = useMemo<RingModel[]>(() => {
-    return SCANNER_ORDER.map((name, i) => {
+    return enginesFor(jobs).map((name, i) => {
       const job = jobs.find((j) => j.scanner === name) ?? null;
       const r = INNER_R + i * RING_GAP;
       if (!job) {

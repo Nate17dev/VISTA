@@ -144,12 +144,12 @@ type QuerySpec = Record<string, RegExp>;
 const LIST = (item: string): RegExp => re(`(${item})(,(${item})){0,9}`);
 const FINDINGS_QUERY: QuerySpec = {
   severity: LIST('critical|high|medium|low|info|unclassified'),
-  scanner: LIST('nuclei|nikto|nmap|zap'),
+  scanner: LIST('nuclei|nikto|nmap|zap|testssl|trivy'),
   status: LIST('UNVERIFIED|VERIFYING|STILL_DETECTED|FIXED|VERIFY_FAILED'),
   min_cvss: /^(10(\.0)?|\d(\.\d)?)$/,
   cvss: /^unavailable$/,
   cve: /^[A-Za-z0-9-]{1,40}$/,
-  target: /^[A-Za-z0-9.:\-[\]]{1,253}$/,
+  target: /^([A-Za-z0-9.:\-[\]]{1,253}|([A-Za-z]:)?\/[^\u0000-\u001f]{1,250})$/, // a host, or a project folder's path
   q: /^[^\u0000-\u001f]{1,200}$/,
   scan_id: re(ID),
   sort: /^(detected_at|severity|cvss|title|scanner|target)$/,
@@ -190,8 +190,8 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update
-  ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap|testssl))?'), { refresh: /^1$/ }],
-  ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap|testssl)/diagnostics')],
+  ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap|testssl|trivy))?'), { refresh: /^1$/ }],
+  ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap|testssl|trivy)/diagnostics')],
   ['POST', re('/api/scanners/nuclei/templates/update')],
   ['GET', re('/api/settings/(scanners|security|notifications)')],
   ['PUT', re('/api/settings/(scanners|security|notifications)')],

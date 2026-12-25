@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from .. import config as app_config
 from ..models import Finding, ScanJob, db
-from . import nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, zap
+from . import folders, nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, trivy, zap
 from .base import ParsedFinding
 
 RETEST_TIMEOUT = 900
@@ -26,8 +26,8 @@ def _available(name: str) -> dict:
     return info
 
 
-def _run(args: list[str], key: str, timeout: int, cwd: str | None = None) -> process.ProcessResult:
-    result = process.run(args, key=key, timeout=timeout, cwd=cwd)
+def _run(args: list[str], key: str, timeout: int, cwd: str | None = None, env: dict | None = None) -> process.ProcessResult:
+    result = process.run(args, key=key, timeout=timeout, cwd=cwd, env=env)
     if result.cancelled:
         raise process.ToolFailed("the re-test was cancelled")
     if result.timed_out:
@@ -96,9 +96,43 @@ def _retest_zap(finding: Finding, key: str) -> list[ParsedFinding]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _retest_trivy(finding: Finding, key: str) -> list[ParsedFinding]:
+    job = db.session.get(ScanJob, finding.job_id) if finding.job_id else None
+    asset = finding.scan.asset
+    if not job or not asset or asset.kind != folders.KIND or asset.host != job.target:
+        raise process.ToolFailed("the original folder scan is not recorded, so it cannot be re-run")
+    try:
+        folder = folders.check(job.target)
+    except targets.InvalidTarget as exc:
+        raise process.ToolFailed(f"folder refused: {exc}") from None
+    info = _available("trivy")
+    config = json.loads(job.config or "{}")
+    opts = trivy.TrivyOptions(**{k: v for k, v in config.items() if k in trivy.TrivyOptions.__dataclass_fields__})
+    run_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"trivy-{key}")
+    os.makedirs(run_dir, exist_ok=True)
+    try:
+        out = os.path.join(run_dir, "report.json")
+        _run(trivy.build_command(info["path"], folder, out, str(app_config.VISTA_HOME / "trivy-cache"), opts), key,
+             opts.timeout_seconds + 60, cwd=run_dir, env=trivy.process_env(dict(os.environ)))
+        try:
+            with open(out, encoding="utf-8", errors="replace") as fh:
+                report = trivy.parse_report(fh.read(), job.target)
+        except (OSError, ValueError) as exc:
+            raise process.ToolFailed(f"the Trivy report could not be read ({type(exc).__name__})") from None
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+    # the file is last in the key; a Maven package name contains a colon itself
+    file = finding.identity_key.rsplit(":", 1)[-1]
+    if not still_detected(finding, report.findings) and not trivy.confirms_absence(report, folder, file):
+        raise process.ToolFailed("the dependency file is no longer there, so the fix cannot be confirmed")
+    return report.findings
+
+
 def retest(finding: Finding, scanner: str) -> list[ParsedFinding] | None:
     """What `scanner` reports now for this finding's target, or None if the
     scanner cannot re-test (unknown source)."""
+    if scanner == "trivy":
+        return _retest_trivy(finding, f"verify-{finding.id}")
     if scanner not in ("nuclei", "nikto", "nmap", "zap"):
         return None
     cfg = scan_settings.load()

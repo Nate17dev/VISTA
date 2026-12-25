@@ -66,9 +66,13 @@ describe('backend IPC allowlist', () => {
     ['GET', '/api/findings?q=weak%20tls%20%26%20ssl&status=FIXED,STILL_DETECTED'],
     // OWASP ZAP and the human edit of a proposed plan
     ['GET', '/api/scanners/zap'],
+    ['GET', '/api/scanners/trivy'],
+    ['POST', '/api/scanners/trivy/diagnostics'],
     ['GET', '/api/scanners/zap?refresh=1'],
     ['POST', '/api/scanners/zap/diagnostics'],
     ['GET', '/api/findings?scanner=zap,nuclei'],
+    ['GET', '/api/findings?scanner=testssl,trivy'],
+    ['GET', '/api/findings?target=C%3A%2FProjects%2Fmy%20app'],
     ['PUT', '/api/remediations/3f2b8c1e-0000-4000-8000-000000000000'],
     // PDF security scanner (reads only - uploads go through the main process)
     ['GET', '/api/pdf/analyses'],

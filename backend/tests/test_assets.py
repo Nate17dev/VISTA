@@ -74,8 +74,9 @@ def test_upgrade_adds_owner_and_os_and_keeps_assets(app):
         conn.execute(text("INSERT INTO assets (id, host, name, environment, authorized) VALUES ('a1', 'h.example', 'h', 'lab', 1)"))
         conn.execute(text("DELETE FROM schema_version WHERE version >= 6"))
     assert upgrade(db) == LATEST
-    assert {"owner", "os"} <= {c["name"] for c in inspect(db.engine).get_columns("assets")}
+    assert {"owner", "os", "kind"} <= {c["name"] for c in inspect(db.engine).get_columns("assets")}
     with db.engine.connect() as conn:
+        assert conn.execute(text("SELECT kind FROM assets WHERE id='a1'")).scalar() == "host"
         assert conn.execute(text("SELECT authorized FROM assets WHERE id='a1'")).scalar() == 1
 
 

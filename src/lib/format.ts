@@ -52,6 +52,7 @@ export const SCANNER_LABEL: Record<ScannerName, string> = {
   nikto: 'Nikto',
   zap: 'OWASP ZAP',
   testssl: 'testssl.sh',
+  trivy: 'Trivy',
 };
 
 /** 0 = most severe; follows SEVERITIES. */

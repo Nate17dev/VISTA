@@ -42,6 +42,7 @@ DEFAULTS = {
     "nmap": {"path": None},
     "zap": {"path": None, "java_path": None, "timeout_seconds": 1800},
     "testssl": {"script_path": None, "bash_path": None, "default_port": 443, "timeout_seconds": 1200},
+    "trivy": {"path": None, "timeout_seconds": 900},
     "scans": {
         "timeout_seconds": 1800,
         "max_concurrent": 2,
@@ -163,6 +164,12 @@ def validate_defaults(patch: dict) -> dict:
         if "timeout_seconds" in testssl:
             t["timeout_seconds"] = _int(testssl["timeout_seconds"], "testssl timeout", 60, 6 * 3600)
         out["testssl"] = t
+    trivy = patch.get("trivy")
+    if trivy is not None:
+        if not isinstance(trivy, dict):
+            raise SettingsError("trivy must be an object")
+        if "timeout_seconds" in trivy:
+            out["trivy"] = {"timeout_seconds": _int(trivy["timeout_seconds"], "Trivy timeout", 60, 6 * 3600)}
     security = patch.get("security")
     if security is not None:
         if not isinstance(security, dict) or not isinstance(security.get("lab_targets", []), list):

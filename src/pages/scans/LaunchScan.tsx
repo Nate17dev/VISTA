@@ -5,7 +5,7 @@ import { useAssets, useScanners } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn, formatDateTime, SCANNER_LABEL } from '@/lib/format';
-import { SCANNER_ORDER } from '@/lib/pipeline';
+import { isFolderScanner, SCANNER_ORDER } from '@/lib/pipeline';
 import { invalidate } from '@/lib/query';
 import { urlOnHost } from '@/lib/targets';
 import type { ScannerName, ScanOptions, ScanSchedule, ScheduleCadence } from '@/lib/types';
@@ -18,6 +18,7 @@ const ROLE: Record<ScannerName, string> = {
   nikto: 'Web server misconfiguration checks',
   zap: 'Web application scan (spider + passive, optionally active)',
   testssl: 'TLS/SSL configuration and certificate analysis',
+  trivy: 'Known vulnerabilities in the project’s dependencies',
 };
 
 const NUCLEI_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
@@ -46,6 +47,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const [spiderMinutes, setSpiderMinutes] = useState(3);
   const [ajaxSpider, setAjaxSpider] = useState(false);
   const [ajaxMinutes, setAjaxMinutes] = useState(5);
+  const [includeDev, setIncludeDev] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [mode, setMode] = useState<LaunchMode>(initialMode);
   const [name, setName] = useState('');
@@ -73,6 +75,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       setSpiderMinutes(editing.options.zap?.spider_minutes ?? 3);
       setAjaxSpider(editing.options.zap?.ajax_spider === true);
       setAjaxMinutes(editing.options.zap?.ajax_minutes ?? 5);
+      setIncludeDev(editing.options.trivy?.include_dev === true);
       setName(editing.name);
       setCadence(editing.cadence);
       setWeekday(editing.weekday ?? 6);
@@ -84,6 +87,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setUrl('');
     setZapMode('baseline');
     setAjaxSpider(false);
+    setIncludeDev(false);
     setName('');
     setCadence('weekly');
     setWeekday(6);
@@ -93,13 +97,17 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   }, [open, assetId, authorized, available, editing, initialMode]);
 
   const asset = authorized.find((a) => a.id === selectedAsset);
+  const folder = asset?.kind === 'folder';
+  const offered = SCANNER_ORDER.filter((s) => isFolderScanner(s) === folder);
+  // Only what this kind of asset can run counts, whatever was ticked for another one.
+  const selected = new Set(offered.filter((s) => chosen.has(s)));
   const ajax = registry?.find((s) => s.name === 'zap')?.ajax_spider;
   const ajaxOn = ajaxSpider && ajax?.available === true;
   const urlValid = !url.trim() || (asset ? urlOnHost(url.trim(), asset.host) : false);
-  const zapNeedsUrl = chosen.has('zap') && !url.trim();
+  const zapNeedsUrl = selected.has('zap') && !url.trim();
   const scheduling = mode === 'schedule';
   const scheduleName = name.trim() || (asset ? `${asset.name} ${cadence}` : '');
-  const valid = Boolean(asset) && chosen.size > 0 && urlValid && confirmed && (!chosen.has('nuclei') || severities.size > 0) && (!scheduling || Boolean(scheduleName));
+  const valid = Boolean(asset) && selected.size > 0 && urlValid && confirmed && (!selected.has('nuclei') || severities.size > 0) && (!scheduling || Boolean(scheduleName));
 
   const toggle = (name: ScannerName): void =>
     setChosen((s) => {
@@ -114,14 +122,15 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setPending(true);
     setError(null);
     const options: ScanOptions = {};
-    if (chosen.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit };
-    if (chosen.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}) };
+    if (selected.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit };
+    if (selected.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}) };
+    if (selected.has('trivy')) options.trivy = { include_dev: includeDev };
     if (scheduling) {
       const input = {
         name: scheduleName,
         asset_id: asset.id,
         ...(url.trim() ? { target: url.trim() } : editing ? { target: asset.host } : {}),
-        scanners: SCANNER_ORDER.filter((s) => chosen.has(s)),
+        scanners: [...selected],
         options,
         cadence,
         weekday: cadence === 'weekly' ? weekday : null,
@@ -145,7 +154,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       const scan = await api.startScan({
         assetId: asset.id,
         target: url.trim() || undefined,
-        scanners: SCANNER_ORDER.filter((s) => chosen.has(s)),
+        scanners: [...selected],
         options,
         actor: operator ?? undefined,
       });
@@ -169,7 +178,9 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       width="max-w-2xl"
       title={editing ? `Edit “${editing.name}”` : scheduling ? 'Schedule a scan' : 'Launch a scan'}
       description={
-        scheduling
+        folder
+          ? 'Trivy reads the dependency files in this folder on this computer. It downloads its vulnerability database when needed; your project files are not uploaded.'
+          : scheduling
           ? 'VISTA starts this scan by itself at the chosen time, while it is running, through the same checks as a manual scan. Real network traffic will be sent to the target each time.'
           : 'Real network traffic will be sent to the target. Only authorized assets can be scanned, and you confirm permission for every scan.'
       }
@@ -212,7 +223,11 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Asset" hint={asset ? `Authorization ${asset.authorization_ref} · ${asset.authorized_by}` : undefined}>
               {(id) => (
-                <Select id={id} value={selectedAsset} onChange={(e) => setSelectedAsset(e.target.value)}>
+                <Select id={id} value={selectedAsset} onChange={(e) => {
+                    setSelectedAsset(e.target.value);
+                    setUrl('');
+                    setConfirmed(false); // permission is confirmed for one asset, not for whichever is chosen next
+                  }}>
                   {authorized.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.host}
@@ -222,19 +237,19 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
                 </Select>
               )}
             </Field>
-            <Field
+            {!folder && <Field
               label="URL (optional)"
               error={url.trim() && !urlValid ? `Must be an http(s) URL on ${asset?.host}` : null}
               hint={zapNeedsUrl ? `ZAP will use http://${asset?.host}/` : 'Scan a specific web app on this host'}
             >
               {(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={asset ? `https://${asset.host}/` : ''} className="font-mono" spellCheck={false} />}
-            </Field>
+            </Field>}
           </div>
 
           <section>
             <h3 className="label mb-2">Scanners</h3>
             <ul className="grid gap-2 sm:grid-cols-2">
-              {SCANNER_ORDER.map((name) => {
+              {offered.map((name) => {
                 const info = registry?.find((s) => s.name === name);
                 const ok = available.has(name);
                 return (
@@ -264,7 +279,17 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
             </ul>
           </section>
 
-          {chosen.has('nuclei') && (
+          {selected.has('trivy') && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas/40 p-4">
+              <input type="checkbox" checked={includeDev} onChange={(e) => setIncludeDev(e.target.checked)} className="mt-0.5 accent-accent" />
+              <span className="text-xs leading-relaxed text-ink-muted">
+                <span className="font-medium text-ink">Include development dependencies</span>
+                <span className="block">Also reports packages used only for building and testing, where Trivy can tell them apart.</span>
+              </span>
+            </label>
+          )}
+
+          {selected.has('nuclei') && (
             <section className="grid gap-4 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-[1fr_160px]">
               <div>
                 <h3 className="label mb-2">Nuclei severities</h3>
@@ -296,7 +321,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
             </section>
           )}
 
-          {chosen.has('zap') && (
+          {selected.has('zap') && (
             <section className="space-y-3 rounded-xl border border-line bg-canvas/40 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="label">OWASP ZAP mode</h3>

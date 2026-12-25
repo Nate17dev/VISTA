@@ -11,7 +11,7 @@ import type { ScannerName, ScannerSettings } from '@/lib/types';
 import { Button, Card, CardHeader, ErrorState, Field, Input, SkeletonRows, useToast } from '@/ui';
 
 interface PathField {
-  section: 'nuclei' | 'nikto' | 'nmap' | 'zap' | 'testssl';
+  section: 'nuclei' | 'nikto' | 'nmap' | 'zap' | 'testssl' | 'trivy';
   key: string;
   label: string;
   placeholder: string;
@@ -31,6 +31,7 @@ const EXAMPLE: Record<string, Record<typeof OS, string>> = {
   java: { win: 'C:\Program Files\Eclipse Adoptium\jdk-21\bin\java.exe', mac: '/usr/bin/java', linux: '/usr/bin/java' },
   testssl: { win: 'C:\Tools\testssl.sh  (the folder, or testssl.sh)', mac: '/opt/homebrew/bin/testssl.sh  (or a testssl.sh folder)', linux: '/usr/bin/testssl  (or a testssl.sh folder)' },
   bash: { win: 'C:\Program Files\Git\bin\bash.exe', mac: '/bin/bash', linux: '/bin/bash' },
+  trivy: { win: 'C:\\Tools\\trivy.exe', mac: '/opt/homebrew/bin/trivy', linux: '/usr/local/bin/trivy' },
 };
 
 const PATHS: PathField[] = [
@@ -42,6 +43,7 @@ const PATHS: PathField[] = [
   { section: 'zap', key: 'java_path', label: 'Java 17+ (for ZAP)', placeholder: EXAMPLE.java![OS], scanner: 'zap' },
   { section: 'testssl', key: 'script_path', label: 'testssl.sh', placeholder: EXAMPLE.testssl![OS], scanner: 'testssl' },
   { section: 'testssl', key: 'bash_path', label: 'Bash (for testssl.sh)', placeholder: EXAMPLE.bash![OS], scanner: 'testssl' },
+  { section: 'trivy', key: 'path', label: 'Trivy', placeholder: EXAMPLE.trivy![OS], scanner: 'trivy' },
 ];
 
 const valueOf = (s: ScannerSettings, f: PathField): string => ((s[f.section] as Record<string, unknown>)[f.key] as string | null) ?? '';

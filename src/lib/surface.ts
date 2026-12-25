@@ -82,12 +82,15 @@ export interface SurfaceOptions {
   columnWidth?: number;
 }
 
-export function buildSurface(assets: Asset[], findings: Finding[], scans: Scan[], opts: SurfaceOptions = {}): Surface {
+export function buildSurface(allAssets: Asset[], findings: Finding[], scans: Scan[], opts: SurfaceOptions = {}): Surface {
   const maxPerPort = opts.maxPerPort ?? 4;
   const rowH = opts.rowHeight ?? 40;
   const colW = opts.columnWidth ?? 210;
 
-  const open = findings.filter((f) => f.verify_status !== 'FIXED');
+  // Project folders are not reachable from a network, so they are not on this map.
+  const folders = new Set(allAssets.filter((a) => a.kind === 'folder').map((a) => a.host));
+  const assets = allAssets.filter((a) => a.kind !== 'folder');
+  const open = findings.filter((f) => f.verify_status !== 'FIXED' && !(f.target && folders.has(f.target)));
   const latestScan = new Map<string, Scan>();
   for (const s of scans) {
     if (!['completed', 'partial'].includes(s.status)) continue;

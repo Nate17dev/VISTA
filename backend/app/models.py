@@ -50,6 +50,8 @@ class Asset(db.Model):
     created_at = db.Column(db.DateTime, default=utcnow)
     owner = db.Column(db.String(120), nullable=True)   # who is responsible for the host, as an operator recorded it
     os = db.Column(db.String(120), nullable=True)      # operating system, as an operator recorded it
+    # "host", or "folder": then `host` is a local path (see scanning/folders.py)
+    kind = db.Column(db.String(10), nullable=False, default="host", server_default="host")
 
     def observed_os(self) -> dict | None:
         """The operator's entry wins; otherwise nmap's newest OS guess for
@@ -66,6 +68,7 @@ class Asset(db.Model):
     def to_dict(self):
         return {
             "id": self.id,
+            "kind": self.kind or "host",
             "host": self.host,
             "name": self.name,
             "environment": self.environment,
@@ -105,6 +108,14 @@ class Scan(db.Model):
     findings = db.relationship("Finding", backref="scan", cascade="all, delete-orphan")
     jobs = db.relationship("ScanJob", backref="scan", cascade="all, delete-orphan", order_by="ScanJob.created_at")
     asset = db.relationship("Asset")
+
+    @property
+    def label(self) -> str:
+        """The target as it may leave this computer: a project folder's name,
+        never its path."""
+        if self.asset and self.asset.kind == "folder":
+            return self.asset.name
+        return self.requested_target or self.target
 
     def to_dict(self, with_jobs: bool = True):
         data = {

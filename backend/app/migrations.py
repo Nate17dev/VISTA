@@ -113,6 +113,12 @@ def _v8_scan_schedules(conn) -> None:
     _index(conn, "ix_scans_schedule_id", "scans", "schedule_id")
 
 
+def _v9_asset_kind(conn) -> None:
+    """Assets can be project folders; everything registered before is a host."""
+    if "assets" in set(inspect(conn).get_table_names()):
+        _add_columns(conn, "assets", [("kind", "VARCHAR(10) NOT NULL DEFAULT 'host'")])
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -122,6 +128,7 @@ MIGRATIONS = [
     (6, "asset owner and operating system", _v6_asset_details),
     (7, "scheduled reports", _v7_report_schedules),
     (8, "scheduled scans", _v8_scan_schedules),
+    (9, "project folders as assets", _v9_asset_kind),
 ]
 LATEST = MIGRATIONS[-1][0]
 

@@ -212,9 +212,9 @@ def test_upgrade_adds_the_table_and_the_scan_column(app):
         conn.execute(text("DROP INDEX ix_scans_schedule_id"))
         conn.execute(text("ALTER TABLE scans DROP COLUMN schedule_id"))
         conn.execute(text("DELETE FROM schema_version WHERE version >= 8"))
-    assert LATEST == 8
-    assert upgrade(db) == 8
-    assert upgrade(db) == 8   # idempotent
+    assert LATEST >= 8
+    assert upgrade(db) == LATEST
+    assert upgrade(db) == LATEST   # idempotent
     names = inspect(db.engine)
     assert "scan_schedules" in names.get_table_names()
     assert "schedule_id" in {c["name"] for c in names.get_columns("scans")}

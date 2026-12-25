@@ -26,6 +26,7 @@ const ROLE: Record<string, string> = {
   nikto: 'Web server misconfiguration checks',
   zap: 'OWASP ZAP web application scan (baseline or active)',
   testssl: 'TLS/SSL configuration and certificate analysis',
+  trivy: 'Known vulnerabilities in a project folder’s dependencies',
 };
 
 export function ToolsPage(): JSX.Element {

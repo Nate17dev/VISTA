@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import assets_import, audit
 from ..models import db, Asset, utcnow
+from ..scanning import folders
 from ..security import InvalidTarget, normalize_target
 
 log = logging.getLogger(__name__)
@@ -61,8 +62,11 @@ def get_asset(asset_id):
 @bp.post("")
 def create_asset():
     payload = request.get_json(silent=True) or {}
+    kind = payload.get("kind", "host")
+    if kind not in ("host", folders.KIND):
+        return jsonify({"error": "kind must be host or folder"}), 400
     try:
-        host = normalize_target(payload.get("host"))
+        host = folders.canonical(payload.get("path")) if kind == folders.KIND else normalize_target(payload.get("host"))
     except InvalidTarget as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -70,7 +74,10 @@ def create_asset():
     if environment not in ENVIRONMENTS:
         return jsonify({"error": f"environment must be one of {sorted(ENVIRONMENTS)}"}), 400
 
-    asset = Asset(host=host, name=_text(payload, "name", 120) or host, environment=environment,
+    if kind == folders.KIND and any(folders.same(host, a.host) for a in Asset.query.filter_by(kind=folders.KIND)):
+        return jsonify({"error": "this folder is already registered"}), 409
+    default_name = host.rsplit("/", 1)[-1] if kind == folders.KIND else host
+    asset = Asset(kind=kind, host=host, name=_text(payload, "name", 120) or default_name[:120], environment=environment,
                   owner=_text(payload, "owner", 120) or None, os=_text(payload, "os", 120) or None)
     error = _apply_authorization(asset, payload)
     if error:

@@ -83,6 +83,13 @@ describe('scan pipeline', () => {
     assert.equal(state.prioritization, 'waiting');
   });
 
+  test('a folder scan shows Trivy only, and a host scan never shows it', () => {
+    const ids = (s: ReturnType<typeof scan>) => pipelineFor(s, [], []).map((x) => x.id);
+    const folder = ids(scan({ jobs: [job({ scanner: 'trivy' })] }));
+    assert.ok(folder.includes('trivy') && !folder.includes('nmap'));
+    assert.ok(!ids(running).includes('trivy') && ids(running).includes('testssl'));
+  });
+
   test('progress is the scanner’s own figure, or nothing', () => {
     assert.equal(jobPercent(running.jobs![1]), 40);
     assert.equal(jobPercent(job({ status: 'running', progress: null })), null);
@@ -139,6 +146,12 @@ describe('attack surface', () => {
     assert.ok(node('port:web.corp.example|443'));
     assert.ok(node('port:web.corp.example|8080'), 'port taken from the finding URL');
     assert.equal(node('tech:t1')!.kind, 'tech');
+  });
+
+  test('project folders are not network hosts, so neither they nor their findings are on the surface', () => {
+    const path = 'C:/Projects/my.app';
+    const g = buildSurface([...assets, asset({ id: 'p1', kind: 'folder', host: path })], [...findings, finding({ id: 'd1', target: path, port: null, scanner: 'trivy' })], scans);
+    assert.deepEqual(g.nodes.map((n) => n.id), s.nodes.map((n) => n.id));
   });
 
   test('verified fixes are not on the surface', () => {

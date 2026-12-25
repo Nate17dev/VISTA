@@ -21,8 +21,8 @@ from ..scanning import registry, settings as scan_settings
 
 bp = Blueprint("scanners", __name__, url_prefix="/api")
 
-NAMES = ("nuclei", "nikto", "nmap", "zap", "testssl")
-SECTIONS = ("nuclei", "nikto", "nmap", "zap", "testssl", "scans")
+NAMES = ("nuclei", "nikto", "nmap", "zap", "testssl", "trivy")
+SECTIONS = ("nuclei", "nikto", "nmap", "zap", "testssl", "trivy", "scans")
 
 
 def _actor(payload) -> str | None:
@@ -71,9 +71,10 @@ def update_templates():
 # ── settings ─────────────────────────────────────────────────────────
 PATH_FIELDS = {("nuclei", "path"): "nuclei", ("nmap", "path"): "nmap", ("nikto", "perl_path"): "perl",
                ("nikto", "script_path"): "nikto", ("zap", "path"): "zap", ("zap", "java_path"): "java",
-               ("testssl", "script_path"): "testssl", ("testssl", "bash_path"): "bash"}
+               ("testssl", "script_path"): "testssl", ("testssl", "bash_path"): "bash",
+               ("trivy", "path"): "trivy"}
 NUMBER_FIELDS = {"nikto": {"default_port", "timeout_seconds"}, "zap": {"timeout_seconds"},
-                 "testssl": {"default_port", "timeout_seconds"}}
+                 "testssl": {"default_port", "timeout_seconds"}, "trivy": {"timeout_seconds"}}
 
 
 @bp.get("/settings/scanners")
@@ -91,8 +92,8 @@ def put_scanner_settings():
         return jsonify({"error": "unsupported settings"}), 400
     current = scan_settings.load()
     try:
-        patch = scan_settings.validate_defaults({k: v for k, v in payload.items() if k in ("scans", "nikto", "zap", "testssl")})
-        for section in ("nuclei", "nikto", "nmap", "zap", "testssl"):
+        patch = scan_settings.validate_defaults({k: v for k, v in payload.items() if k in ("scans", "nikto", "zap", "testssl", "trivy")})
+        for section in ("nuclei", "nikto", "nmap", "zap", "testssl", "trivy"):
             values = payload.get(section)
             if values is None:
                 continue

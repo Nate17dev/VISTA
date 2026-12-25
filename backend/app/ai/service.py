@@ -76,13 +76,13 @@ def workspace_summary() -> dict:
         counts[f.severity] = counts.get(f.severity, 0) + 1
     return {
         "scans": [
-            {"target": s.target, "status": s.status, "started_at": s.to_dict()["started_at"],
+            {"target": s.label, "status": s.status, "started_at": s.to_dict()["started_at"],
              "core_score": s.core_score, "open_ports": s.open_ports, "findings": len(s.findings)}
             for s in scans
         ],
         "open_findings_by_severity": counts,
         "top_open_findings": [
-            {"title": f.title, "severity": f.severity, "target": f.scan.target if f.scan else None,
+            {"title": f.title, "severity": f.severity, "target": f.scan.label if f.scan else None,
              "port": f.port, "cvss": f.cvss_score, "verification": f.verify_status}
             for f in open_findings[:25]
         ],

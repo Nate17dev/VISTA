@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 _IPV4 = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])")
 _IPV6 = re.compile(r"(?<![0-9A-Za-z:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Za-z:])")
 _HOSTNAME = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+_FOLDER = re.compile(r"^(?:[A-Za-z]:)?/[^/]")   # a project folder, as VISTA stores it
 _URL_HOST = re.compile(r"\b[a-z][a-z0-9+.-]*://([^/\s:?#'\"<>]+)", re.I)
 
 
@@ -45,6 +46,9 @@ class Redactor:
         if not value or not isinstance(value, str):
             return
         value = value.strip()
+        if _FOLDER.match(value):
+            self._token(value, "host")
+            return
         if "://" in value:
             value = urlsplit(value).hostname or ""
         value = value.split(":")[0] if value.count(":") == 1 else value  # host:port

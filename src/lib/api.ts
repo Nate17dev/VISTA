@@ -217,7 +217,10 @@ export const api = {
   // assets
   assets: () => request<Asset[]>('GET', paths.assets),
   createAsset: (input: {
-    host: string;
+    host?: string;
+    /** a project folder is registered by its path instead of a host */
+    kind?: 'folder';
+    path?: string;
     name?: string;
     environment: Environment;
     owner?: string;
