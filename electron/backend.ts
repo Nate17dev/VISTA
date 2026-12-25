@@ -190,11 +190,12 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update
-  ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap))?'), { refresh: /^1$/ }],
-  ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap)/diagnostics')],
+  ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap|testssl))?'), { refresh: /^1$/ }],
+  ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap|testssl)/diagnostics')],
   ['POST', re('/api/scanners/nuclei/templates/update')],
-  ['GET', re('/api/settings/(scanners|security)')],
-  ['PUT', re('/api/settings/(scanners|security)')],
+  ['GET', re('/api/settings/(scanners|security|notifications)')],
+  ['PUT', re('/api/settings/(scanners|security|notifications)')],
+  ['POST', re('/api/settings/notifications/test')],
   ['GET', re('/api/system/database')],
   ['GET', re('/api/system/logs'), { lines: /^\d{1,4}$/ }],
   // AI provider (the key itself never crosses this boundary in either direction)
