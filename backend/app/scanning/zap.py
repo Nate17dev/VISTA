@@ -28,6 +28,7 @@ inferred.
 import html
 import json
 import re
+import socket
 from dataclasses import dataclass
 
 from .base import ParsedFinding, as_port, as_text, cap_evidence, find_cves
@@ -96,6 +97,23 @@ def origin(url: str) -> str:
     return m.group(1) if m else url
 
 
+def outside(site: str) -> str:
+    """A pattern for every URL that is not on `site`, for the context's
+    excludePaths. ZAP's includePaths alone do not keep it on one site: its
+    spider follows links to other ports of the same host, and the active scan
+    then attacks them."""
+    default = {"http": 80, "https": 443}[site.split(":", 1)[0].lower()]
+    return rf"(?!{re.escape(site)}(?::{default})?(?:[/?#]|$)).*"
+
+
+def free_port() -> int:
+    """A free local port for ZAP's own proxy. Its default (8080) is often
+    taken, by another scan or a development server, and ZAP then cannot start."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def ajax_job(url: str, opts: ZapOptions, browser: str) -> dict:
     """The AJAX spider: links only, no form input, strict scope, one browser."""
     return {"type": "spiderAjax", "parameters": {
@@ -141,7 +159,8 @@ def build_plan(url: str, opts: ZapOptions, report_dir: str, report_file: str, se
                                                   "reportFile": report_file}})
     return {
         "env": {
-            "contexts": [{"name": "vista", "urls": [url], "includePaths": [f"\\Q{site}\\E.*"]}],
+            "contexts": [{"name": "vista", "urls": [url], "includePaths": [f"\\Q{site}\\E(?:[:/?#].*)?"],
+                          "excludePaths": [outside(site)]}],
             "parameters": {"failOnError": True, "failOnWarning": False, "progressToStdout": True},
         },
         "jobs": jobs,
@@ -158,7 +177,7 @@ def build_command(java_path: str, jar_path: str, home_dir: str, plan_path: str,
     telemetry); `-dir` keeps its state out of the operator's own ZAP profile.
     `driver` points ZAP's Selenium add-on at the WebDriver VISTA matched to
     `browser` for the AJAX spider."""
-    args = [java_path, "-Xmx1g", "-jar", jar_path, "-cmd", "-silent", "-dir", home_dir]
+    args = [java_path, "-Xmx1g", "-jar", jar_path, "-cmd", "-silent", "-dir", home_dir, "-port", str(free_port())]
     if browser and driver:
         args += ["-config", f"{DRIVER_KEYS[browser]}={driver}"]
     return args + ["-autorun", plan_path]

@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/zap.py": {
-    "mtime": 1797393018.0577404,
-    "seen": 1797401025.5860348,
-    "ast_hash": "01f0551e6f00b7723d70c9d9a85e2f63",
+    "mtime": 1798228039.4240716,
+    "seen": 1798228109.4118288,
+    "ast_hash": "3421e5f93e0cf1c750939f887882e47d",
     "semantic_hash": ""
   },
   "backend/app/security.py": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_zap.py": {
-    "mtime": 1798200087.9384403,
-    "seen": 1798200299.155185,
-    "ast_hash": "0ef8708cd870c5596e03954f9526092b",
+    "mtime": 1798228089.3687565,
+    "seen": 1798228109.41189,
+    "ast_hash": "1b840ef043a8469d9d9c93b55b238508",
     "semantic_hash": ""
   },
   "electron/backend.ts": {
@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_discovery.py": {
-    "mtime": 1797347767.232957,
-    "seen": 1797349849.317635,
-    "ast_hash": "b232741b54ff3b7c31ff27650799553d",
+    "mtime": 1798228089.3258827,
+    "seen": 1798228109.4118502,
+    "ast_hash": "5f5b454f94440504f3294f9789541bab",
     "semantic_hash": ""
   },
   "docs/accuracy/juice-shop-2026-12-15.md": {

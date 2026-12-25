@@ -97,7 +97,7 @@ def test_invalid_options(raw, message):
 def test_baseline_plan_sends_no_attacks():
     plan = zap.build_plan("http://127.0.0.1:8099/", zap.parse_options(None, DEFAULTS), "C:/tmp", "report")
     assert [j["type"] for j in plan["jobs"]] == ["spider", "passiveScan-wait", "report"]
-    assert plan["env"]["contexts"][0]["includePaths"] == ["\\Qhttp://127.0.0.1:8099\\E.*"]
+    assert plan["env"]["contexts"][0]["includePaths"] == ["\\Qhttp://127.0.0.1:8099\\E(?:[:/?#].*)?"]
     assert plan["env"]["parameters"]["failOnError"] is True
 
 
@@ -393,3 +393,23 @@ def test_log_tail_keeps_the_end_and_drops_blank_lines():
     tail = zap.log_tail(text)
     assert tail.splitlines()[0] == "line 300" and tail.splitlines()[-1] == "line 499"
     assert len(zap.log_tail("x" * 40000)) == zap.LOG_TAIL_CHARS
+
+def test_plan_excludes_everything_off_the_target_site():
+    # Found live: with includePaths alone, an active scan of one port attacked
+    # another port of the same host that the site linked to.
+    import re
+    def excluded(target, url):
+        plan = zap.build_plan(target, zap.ZapOptions(mode="active"), "C:/tmp", "report")
+        return any(re.fullmatch(p, url, re.I) for p in plan["env"]["contexts"][0]["excludePaths"])
+    site = "https://app.example.com"
+    for url in ("", "/", "/a/b?c=d", "?q=1", "#x", ":443/a"):
+        assert not excluded(site + "/start", site + url), url
+    for url in ("https://app.example.com.evil.net/", "https://app.example.com:8443/", "http://app.example.com/",
+                "https://appXexample.com/", "https://other.example.com/?u=https://app.example.com/"):
+        assert excluded(site + "/start", url), url
+    assert excluded("http://127.0.0.1:1809", "http://127.0.0.1:18090/ext")
+
+
+def test_each_zap_gets_its_own_free_port():
+    args = zap.build_command("java", "zap.jar", "home", "plan.yaml")
+    assert 1024 < int(args[args.index("-port") + 1]) < 65536

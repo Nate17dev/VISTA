@@ -147,7 +147,7 @@ def test_zap_plan_requests_seeds_imports_openapi_and_exports_urls():
     assert jobs["openapi"]["parameters"]["targetUrl"] == O         # never the document's own servers
     assert jobs["spider"]["parameters"]["parseRobotsTxt"] is True
     assert jobs["export"]["parameters"] == {"context": "vista", "type": "url", "source": "all", "fileName": "C:/r/urls.txt"}
-    assert plan["env"]["contexts"][0]["includePaths"] == [f"\\Q{O}\\E.*"]
+    assert plan["env"]["contexts"][0]["includePaths"] == [f"\\Q{O}\\E(?:[:/?#].*)?"]
 
 
 def test_zap_plan_without_discovery_is_unchanged():
