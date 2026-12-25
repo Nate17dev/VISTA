@@ -1830,9 +1830,9 @@
     "semantic_hash": ""
   },
   "backend/app/reporting/generate.py": {
-    "mtime": 1797308407.141065,
-    "seen": 1797308866.3146837,
-    "ast_hash": "5961da4f3756f8d96c39d158f09fa806",
+    "mtime": 1798197946.2471428,
+    "seen": 1798198374.3951972,
+    "ast_hash": "9e8e3434633e9d1ddb23db0dda54ff07",
     "semantic_hash": ""
   },
   "backend/app/reporting/schedules.py": {
@@ -2163,6 +2163,30 @@
     "mtime": 1798197509.0371377,
     "seen": 1798197704.6537662,
     "ast_hash": "8c147d8eb6032fd6f70d4f4848b9cb4b",
+    "semantic_hash": ""
+  },
+  ".github/workflows/vista-sarif.yml": {
+    "mtime": 1798198016.5592985,
+    "seen": 1798198374.394939,
+    "ast_hash": "8ba9338eae52ad80adf34d4a3e24171e",
+    "semantic_hash": ""
+  },
+  "backend/app/reporting/cli.py": {
+    "mtime": 1798198005.1703618,
+    "seen": 1798198374.3951826,
+    "ast_hash": "bba7991af6a9d40cbb995418de0dfaea",
+    "semantic_hash": ""
+  },
+  "backend/app/reporting/gate.py": {
+    "mtime": 1798197962.188342,
+    "seen": 1798198374.3951926,
+    "ast_hash": "ab163c0c29eba144584b779540c858c1",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_report_gate.py": {
+    "mtime": 1798198059.9975367,
+    "seen": 1798198374.3954036,
+    "ast_hash": "be098a4e22e186699224f460f9c6f529",
     "semantic_hash": ""
   },
   "package-lock.json": {

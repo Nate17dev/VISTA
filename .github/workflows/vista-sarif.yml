@@ -1,0 +1,60 @@
+# Example: publish VISTA findings to GitHub code scanning and gate the build.
+#
+# VISTA runs on a workstation with the scanners installed and scans only
+# targets you are authorised to test, so a real pipeline runs the scan on a
+# self-hosted runner (or restores a VISTA database produced earlier) and passes
+# that scan's id to the export CLI below. The CLI writes a SARIF 2.1.0 file that
+# code scanning understands, and --fail-on makes the job exit non-zero when the
+# scan still has findings at or above the chosen severity.
+name: VISTA security report
+
+on:
+  workflow_dispatch:
+    inputs:
+      scan_id:
+        description: "VISTA scan id to export (must already exist in VISTA_HOME)"
+        required: true
+      fail_on:
+        description: "Fail the build at or above this severity"
+        default: "high"
+
+permissions:
+  contents: read
+  security-events: write   # required to upload SARIF to code scanning
+
+jobs:
+  report:
+    # Use a self-hosted runner that has the VISTA database (VISTA_HOME) and the
+    # Python backend checked out. github-hosted runners have no VISTA data.
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Export SARIF and gate on severity
+        id: vista
+        working-directory: backend
+        env:
+          VISTA_HOME: ${{ env.VISTA_HOME }}   # where the VISTA database lives on this runner
+        run: |
+          python -m app.reporting.cli export \
+            --scan "${{ inputs.scan_id }}" \
+            --format sarif \
+            --out "$GITHUB_WORKSPACE/vista.sarif" \
+            --fail-on "${{ inputs.fail_on }}"
+
+      # Upload even if the gate failed, so the findings still appear in the
+      # Security tab; `if: always()` keeps this step from being skipped.
+      - name: Upload SARIF to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: vista.sarif
+          category: vista
