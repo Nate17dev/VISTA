@@ -20,7 +20,7 @@ a = Analysis(
     ["run.py"],
     pathex=["."],
     binaries=[],
-    datas=[],
+    datas=[("app/analysis/attack_rules.json", "app/analysis")],
     hiddenimports=hiddenimports,
     hookspath=[],
     runtime_hooks=[],

@@ -16,7 +16,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocT
 from PIL import Image  # noqa: F401
 
 from .builder import UNAVAILABLE
-from .formats import COVERAGE_INTRO, COVERAGE_STATE
+from .formats import COVERAGE_INTRO, COVERAGE_STATE, NO_BREAK, NO_PATHS, fix_score, fixes_footer, path_findings, path_place
 from .options import SECTION_LABEL
 
 SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
@@ -44,6 +44,7 @@ def _table(rows, widths, header=True):
 def build_pdf_report(data: dict, output_path: Path) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     styles = getSampleStyleSheet()
+    styles["Heading2"].keepWithNext = 1    # no heading alone at the end of a page
     small = ParagraphStyle("small", parent=styles["Normal"], fontSize=8, leading=10)
     body = ParagraphStyle("body", parent=styles["Normal"], fontSize=9, leading=12)
     code = ParagraphStyle("code", parent=styles["Code"], fontSize=7, leading=9)
@@ -99,6 +100,26 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
         rows = [["Remediation plans", Paragraph(_t(", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in remediation.items()), "None"), small)],
                 ["Verification", Paragraph(_t(", ".join(f"{k.replace('_', ' ').lower()}: {v}" for k, v in verification.items()), "None"), small)]]
         story.append(_table(rows, [45 * mm, 133 * mm], header=False))
+
+    if data.get("attack_paths"):
+        story += [Spacer(1, 10), Paragraph("Attack paths", styles["Heading2"]), Paragraph(_t(data["attack_paths"]["note"]), body)]
+        if not data["attack_paths"]["paths"]:
+            story.append(Paragraph(NO_PATHS, body))
+        for p in data["attack_paths"]["paths"]:
+            block = [Paragraph(f"<b>{_t(p['outcome'])}</b> ({_t(path_place(p))})", body)]
+            block += [Paragraph(f"{i}. <b>{_t(s['label'])}</b>: {_t(path_findings(s))}", small) for i, s in enumerate(p["steps"], start=1)]
+            block += [Paragraph(_t(p["why"]), small), Paragraph(f"<b>To break it, fix:</b> {_t(p['break_with'], NO_BREAK)}", small)]
+            story += [Spacer(1, 6), KeepTogether(block)]
+    if data.get("top_fixes"):
+        top = data["top_fixes"]
+        story += [Spacer(1, 10), Paragraph("What to fix first", styles["Heading2"]), Paragraph(_t(top["note"]), body), Spacer(1, 4)]
+        rows = [["#", "Fix", "Priority", "Clears", "Score after"]]
+        for i, f in enumerate(top["fixes"], start=1):
+            rows.append([str(i), Paragraph(_t(f["title"]) + (f"<br/><i>{_t(f['action'])}</i>" if f["action"] else ""), small),
+                         f["tier"], str(f["clears"]), fix_score(f)])
+        if top["fixes"]:
+            story.append(_table(rows, [8 * mm, 118 * mm, 16 * mm, 14 * mm, 22 * mm]))
+        story.append(Paragraph(_t(fixes_footer(top)), small))
 
     findings = data.get("findings")
     if findings is not None:

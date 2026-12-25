@@ -29,6 +29,8 @@ export const SECTION_LABEL: Record<ReportSection, string> = {
   ai: 'AI analysis',
   remediation: 'Remediation plans',
   verification: 'Verification',
+  attack_paths: 'Attack paths',
+  top_fixes: 'What to fix first',
   coverage: 'Blind spots',
   timeline: 'Audit timeline',
 };

@@ -11,6 +11,7 @@ import json
 from datetime import datetime, timezone
 
 from ..models import Event, Remediation, Scan
+from ..analysis import summary
 from ..ops import epss, kev
 from ..scanning import coverage
 
@@ -79,6 +80,7 @@ def build(scan: Scan) -> dict:
         "summary": {"findings": len(findings), "severity": severity, "cvss": cvss},
         "findings": [],
         "coverage": _coverage(scan),
+        **({"attack_paths": None, "top_fixes": None} if scan.status in ("pending", "running") else summary.for_scan(scan)),
     }
     remediations = [r for r in (remediation_for(f) for f in findings) if r]
     data["remediation_summary"] = _count([r["status"] for r in remediations])
@@ -154,6 +156,7 @@ def executive_summary(data: dict, findings) -> dict:
     failed = [s["scanner"] for s in data["scanners"] if s["status"] != "completed"]
     if failed:
         parts.append(f"Not every scanner completed ({', '.join(failed)}), so the results may be incomplete.")
+    parts += summary.sentences(data)
     if data.get("coverage"):
         parts.append(data["coverage"]["sentence"])
     top = [f for f in findings if f.severity in ("critical", "high")][:3]

@@ -74,7 +74,7 @@ Full setup, every environment variable and troubleshooting: [VISTA_SETUP.md](VIS
 | Remediation | `/remediation[/:id]` | AI recommendation → modify → approve (warnings acknowledged) → applied by a person → verified, with the audit history |
 | Attack Paths | `/attack-paths` | Combinations of findings on one host, why they matter, and what breaks them |
 | Fix Simulator | `/fix-simulator` | What fixing something would change, before anyone changes it |
-| Reports | `/reports` | PDF, HTML, JSON, CSV or SARIF per scan, including what the scan left unchecked; scheduled reports |
+| Reports | `/reports` | PDF, HTML, JSON, CSV or SARIF per scan, with attack paths, what to fix first and what the scan left unchecked; scheduled reports |
 | Activity | `/activity` | The audit timeline, filterable, CSV export |
 | Tools | `/tools` | Scanner health, versions, diagnostics, Nuclei template updates, ClamAV/YARA detection, database, backend log |
 | Settings | `/settings/:section` | AI provider, scanner paths and limits, lab-target policy, site logins, notifications, preferences |

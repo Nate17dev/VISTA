@@ -18,6 +18,33 @@ COVERAGE_STATE = {"checked": "Checked", "partial": "Partly checked", "outdated":
                   "unknown": "Unknown", "not_applicable": "Nothing to check"}
 COVERAGE_INTRO = "What this scan did and did not look at. No finding in an unchecked area does not mean it is safe."
 
+NO_PATHS = ("None of the open findings match a combination VISTA knows. That does not rule out an attack: single findings still "
+            "matter, and unchecked areas may hide more.")
+NO_BREAK = "nothing yet; no fix is recorded for either step"
+
+
+def path_place(p: dict) -> str:
+    return p["target"] + (f", port {p['port']}" if p["port"] is not None else "") + (", known to be exploited" if p["exploited"] else "")
+
+
+def path_findings(step: dict) -> str:
+    return "; ".join(step["findings"]) + (f"; and {step['more']} more" if step["more"] else "")
+
+
+def fix_score(fix: dict) -> str:
+    return "-" if fix["score_after"] is None else f"{fix['score_after']:g}"
+
+
+def fixes_footer(top: dict) -> str:
+    parts = [f"Score with today's open findings: {top['score_now']:g} out of 100."] if top["score_now"] is not None else []
+    if top["score_now"] == 0:
+        parts.append("The score cannot go below 0, so it may take several fixes before it moves.")
+    if top["more"]:
+        parts.append(f"{top['more']} less urgent fix{'es are' if top['more'] != 1 else ' is'} not listed.")
+    if top["no_fix_yet"]:
+        parts.append(f"{top['no_fix_yet']} item{'s have' if top['no_fix_yet'] != 1 else ' has'} no fix yet.")
+    return " ".join(parts)
+
 
 def _e(value, fallback: str = UNAVAILABLE) -> str:
     if value is None or value == "" or value == []:
@@ -77,6 +104,22 @@ def to_html(data: dict) -> str:
         if key in data:
             text = ", ".join(f"{k.replace('_', ' ').lower()}: {v}" for k, v in data[key].items()) or "None"
             parts.append(f"<p><b>{title}:</b> {_e(text)}</p>")
+    if data.get("attack_paths"):
+        parts += ["<h2>Attack paths</h2>", f"<p>{_e(data['attack_paths']['note'])}</p>"]
+        for p in data["attack_paths"]["paths"]:
+            steps = "".join(f"<li><b>{_e(s['label'])}</b>: {_e(path_findings(s))}</li>" for s in p["steps"])
+            parts.append(f"<div class='finding'><p><b>{_e(p['outcome'])}</b> <span class='note'>{_e(path_place(p))}</span></p><ol>{steps}</ol>"
+                         f"<p>{_e(p['why'])}</p><p><b>To break it, fix:</b> {_e(p['break_with'], NO_BREAK)}</p></div>")
+        if not data["attack_paths"]["paths"]:
+            parts.append(f"<p>{_e(NO_PATHS)}</p>")
+    if data.get("top_fixes"):
+        top = data["top_fixes"]
+        rows = "".join(f"<tr><td>{i}</td><td>{_e(f['title'])}" + (f"<br><span class='note'>{_e(f['action'])}</span>" if f["action"] else "")
+                       + f"</td><td>{_e(f['tier'])}</td><td>{f['clears']}</td><td>{fix_score(f)}</td></tr>"
+                       for i, f in enumerate(top["fixes"], start=1))
+        parts += ["<h2>What to fix first</h2>", f"<p>{_e(top['note'])}</p>",
+                  f"<table><thead><tr><th>#</th><th>Fix</th><th>Priority</th><th>Findings cleared</th><th>Score after</th></tr></thead><tbody>{rows}</tbody></table>",
+                  f"<p class='note'>{_e(fixes_footer(top))}</p>"]
     if "findings" in data:
         parts.append(f"<h2>Findings ({len(data['findings'])})</h2>")
         if not data["findings"]:

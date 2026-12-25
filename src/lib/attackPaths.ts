@@ -1,12 +1,13 @@
 import { prioritize, SEVERITY_ORDER } from './priority';
-import { groupFixes, isOpen, type FixGroup } from './simulate';
+import { compare, groupFixes, isOpen, type FixGroup } from './simulate';
 import { portOf } from './surface';
-import type { Finding } from './types';
+import type { Finding, Severity } from './types';
+import rulebook from '../../backend/app/analysis/attack_rules.json';
 
 /* ────────────────────────────────────────────────────────────────────
  * Attack paths: findings that are worse together than apart.
  *
- * Fixed rules, no AI and no guessing from titles. A rule names two weaknesses
+ * Fixed rules, shared with the backend's reports (backend/app/analysis), no AI and no guessing from titles. A rule names two weaknesses
  * that are known to combine and is matched on what the scanner recorded: CWE
  * numbers, Nuclei tags, and nmap, ZAP and testssl check IDs. A path needs a
  * different open finding for every step, on one host (and one port, where
@@ -16,97 +17,40 @@ import type { Finding } from './types';
  * hosts either, because it does not record which can reach each other.
  * ──────────────────────────────────────────────────────────────────── */
 
-type Test = (f: Finding) => boolean;
-
-const cwe = (...ids: number[]): Test => (f) => f.cwe_ids.some((c) => ids.includes(Number(/^CWE-(\d+)$/i.exec(c)?.[1])));
-const tag = (...names: string[]): Test => (f) => f.scanner === 'nuclei' && f.tags.some((t) => names.includes(t.toLowerCase()));
-const ref = (scanner: Finding['scanner'], ...refs: string[]): Test => (f) => f.scanner === scanner && refs.includes(f.scanner_ref ?? '');
-const any = (...tests: Test[]): Test => (f) => tests.some((t) => t(f));
-const all = (...tests: Test[]): Test => (f) => tests.every((t) => t(f));
-const atLeast = (severity: Finding['severity']): Test => (f) => SEVERITY_ORDER[f.severity] <= SEVERITY_ORDER[severity];
-
-const DATABASE = ref('nmap', 'mysql', 'ms-sql-s');
-const REMOTE = ref('nmap', 'ms-wbt-server', 'vnc', 'telnet');
-const SCRIPT = any(cwe(79), tag('xss'));
-const RUNS_CODE = all(any(cwe(77, 78, 94, 98, 434, 502, 1336), tag('rce')), atLeast('high'));
-const LEAKED_SECRET = any(cwe(256, 260, 312, 522, 527, 530, 540, 798), all(tag('exposure'), tag('config', 'token', 'tokens', 'backup', 'git')));
-const SIGN_IN = any(tag('panel', 'login'), REMOTE);
-const WEAK_SIGN_IN = any(cwe(307, 521, 1392), tag('default-login'));
-// Missing HSTS (ZAP reports CWE-319) lets an attacker keep a visitor on plain HTTP.
-const READABLE_TRAFFIC = any(
-  cwe(319),
-  ref('testssl', 'SSLv2', 'SSLv3', 'heartbleed', 'CCS', 'ROBOT', 'DROWN', 'FREAK', 'LOGJAM', 'RC4', 'cipherlist_NULL', 'cipherlist_aNULL', 'cipherlist_EXPORT', 'cipherlist_LOW'),
-);
-const TELLS_VERSION = ref('zap', 'plugin 10036', 'plugin 10037');
-const KNOWN_FLAW: Test = (f) => f.cve_ids.length > 0 && (f.kev_matches.length > 0 || atLeast('high')(f));
+interface Condition {
+  scanner?: string;
+  /** The scanner's own check ID. */
+  ref?: string[];
+  cwe?: number[];
+  /** One tag from each group (Nuclei only). */
+  tags?: string[][];
+  cve?: boolean;
+  kev?: boolean;
+  min_severity?: string;
+}
 
 interface Rule {
   id: string;
   outcome: string;
   why: string;
   /** The findings must be on one port (one site), or just on one host. */
-  scope: 'port' | 'host';
-  steps: { label: string; test: Test }[];
+  scope: string;
+  steps: { label: string; signal: string }[];
 }
 
-export const RULES: Rule[] = [
-  {
-    id: 'code-to-database',
-    outcome: 'Run code on the server, then reach its database',
-    why: 'Code running on the server can connect to a database on the same machine, past any outside protection.',
-    scope: 'host',
-    steps: [{ label: 'Run code on the server', test: RUNS_CODE }, { label: 'Reach the database', test: DATABASE }],
-  },
-  {
-    id: 'request-to-database',
-    outcome: 'Use the website to reach a database',
-    why: 'A server that can be made to send requests can contact services an attacker cannot reach directly.',
-    scope: 'host',
-    steps: [{ label: 'Make the server send requests', test: any(cwe(918), tag('ssrf')) }, { label: 'Reach the database', test: DATABASE }],
-  },
-  {
-    id: 'leak-to-sign-in',
-    outcome: 'Sign in with leaked secrets',
-    why: 'Exposed files can hold passwords or keys, and there is a place on this host to try them.',
-    scope: 'host',
-    steps: [{ label: 'Read an exposed secret', test: LEAKED_SECRET }, { label: 'Try it where people sign in', test: SIGN_IN }],
-  },
-  {
-    id: 'guess-sign-in',
-    outcome: 'Guess the way into an account',
-    why: 'The sign-in can be reached, and little stops an attacker from guessing or using a default password.',
-    scope: 'host',
-    steps: [{ label: 'Find a place to sign in', test: SIGN_IN }, { label: 'Guess a weak or default password', test: WEAK_SIGN_IN }],
-  },
-  {
-    id: 'version-to-exploit',
-    outcome: 'Look up and use a known flaw',
-    why: 'The server announces its version, which makes it easy to find among targets for a published flaw.',
-    scope: 'port',
-    steps: [{ label: 'Read the software version', test: TELLS_VERSION }, { label: 'Use a published flaw', test: KNOWN_FLAW }],
-  },
-  {
-    id: 'script-to-session',
-    outcome: "Take over a signed-in user's session",
-    why: 'A script injected into a page can read the session cookie, because the cookie is not hidden from scripts.',
-    scope: 'port',
-    steps: [{ label: 'Run a script in a page', test: SCRIPT }, { label: 'Read the session cookie', test: cwe(1004) }],
-  },
-  {
-    id: 'network-to-session',
-    outcome: "Read a user's session on a shared network",
-    why: 'The cookie can be sent without encryption, and the connection can be read or pushed back to plain HTTP.',
-    scope: 'port',
-    steps: [{ label: 'Read the traffic', test: READABLE_TRAFFIC }, { label: 'Pick up the cookie', test: cwe(614) }],
-  },
-  {
-    id: 'forged-request',
-    outcome: 'Make a signed-in user act without knowing it',
-    why: 'Forms accept requests from other sites, and the browser may send the session cookie with them.',
-    scope: 'port',
-    steps: [{ label: 'Send a request from another site', test: cwe(352) }, { label: 'Have the cookie sent along', test: cwe(1275) }],
-  },
-];
+export const RULES: Rule[] = rulebook.rules;
+const SIGNALS: Record<string, Condition[]> = rulebook.signals;
+
+const meets = (f: Finding, c: Condition): boolean =>
+  (!c.scanner || f.scanner === c.scanner) &&
+  (!c.ref || c.ref.includes(f.scanner_ref ?? '')) &&
+  (!c.cwe || f.cwe_ids.some((id) => c.cwe!.includes(Number(/^CWE-(\d+)$/i.exec(id)?.[1])))) &&
+  (!c.tags || (f.scanner === 'nuclei' && c.tags.every((group) => f.tags.some((t) => group.includes(t.toLowerCase()))))) &&
+  (!c.cve || f.cve_ids.length > 0) &&
+  (!c.kev || f.kev_matches.length > 0) &&
+  (!c.min_severity || SEVERITY_ORDER[f.severity] <= SEVERITY_ORDER[c.min_severity as Severity]);
+
+const shows = (f: Finding, signal: string): boolean => SIGNALS[signal].some((c) => meets(f, c));
 
 export interface PathStep {
   label: string;
@@ -146,8 +90,8 @@ export function findAttackPaths(findings: Finding[]): AttackPath[] {
       const scopes: [number | null, Finding[]][] = rule.scope === 'host' ? [[null, list]] : [...new Set(list.map(portOf))].filter((p): p is number => p !== null).map((p) => [p, list.filter((f) => portOf(f) === p)]);
       for (const [port, candidates] of scopes) {
         const used = new Set<string>();
-        const steps: PathStep[] = rule.steps.map(({ label, test }) => {
-          const matched = candidates.filter((f) => !used.has(f.id) && test(f));
+        const steps: PathStep[] = rule.steps.map(({ label, signal }) => {
+          const matched = candidates.filter((f) => !used.has(f.id) && shows(f, signal));
           matched.forEach((f) => used.add(f.id));
           const fixes = matched.map((f) => fixOf.get(f.id));
           return { label, findings: matched, fixes: fixes.some((g) => !g) ? null : [...new Set(fixes as FixGroup[])] };
@@ -171,7 +115,7 @@ export function findAttackPaths(findings: Finding[]): AttackPath[] {
     }
   }
   const order = new Map(RULES.map((r, i) => [r.id, i]));
-  return paths.sort((a, b) => b.priority - a.priority || order.get(a.rule)! - order.get(b.rule)! || a.id.localeCompare(b.id));
+  return paths.sort((a, b) => b.priority - a.priority || order.get(a.rule)! - order.get(b.rule)! || compare(a.id, b.id));
 }
 
 /** The one fix that breaks the most paths, when it breaks more than one. */

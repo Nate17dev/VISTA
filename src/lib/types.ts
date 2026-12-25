@@ -537,7 +537,7 @@ export interface ChatReply {
 
 export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';
 export type ReportAudience = 'technical' | 'executive';
-export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'coverage', 'timeline'] as const;
+export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'attack_paths', 'top_fixes', 'coverage', 'timeline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 export interface ReportOptions {
   audience: ReportAudience;

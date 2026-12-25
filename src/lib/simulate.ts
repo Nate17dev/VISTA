@@ -6,6 +6,9 @@ import type { Finding, Scan, Severity } from './types';
  * fixes were made. No new "risk" figure is invented: the result is the
  * security score, worked out by the backend's own rule, and the P1-P4 counts.
  *
+ * Reports use the same rules (backend/app/analysis/fixes.py); tests/shared holds
+ * the cases both must agree on.
+ *
  * It assumes each fix removes the findings it is for and adds none, so it is
  * a plan, not a result: only a re-scan shows whether a fix worked.
  * ──────────────────────────────────────────────────────────────────── */
@@ -42,6 +45,9 @@ export interface Outcome {
   open: number;
   cleared: number;
 }
+
+/** Plain code order, so the backend's reports sort ties the same way. */
+export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const targetOf = (f: Finding): string => f.target ?? f.host ?? 'unknown target';
 
@@ -117,7 +123,7 @@ export function groupFixes(findings: Finding[]): FixGroup[] {
         points: deductions(members),
       };
     })
-    .sort((a, b) => b.priority - a.priority || b.points - a.points || b.findings.length - a.findings.length || a.id.localeCompare(b.id));
+    .sort((a, b) => b.priority - a.priority || b.points - a.points || b.findings.length - a.findings.length || compare(a.id, b.id));
 }
 
 /** The shortest list that leaves nothing at `tier` or above: every fix that
@@ -149,7 +155,7 @@ export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[])
         const on = (f: Finding): boolean => counts(f) && targetOf(f) === target;
         return { target, before: scoreOf(open.filter(on)), after: scoreOf(left.filter(on)) };
       })
-      .sort((a, b) => a.before - b.before || a.target.localeCompare(b.target)),
+      .sort((a, b) => a.before - b.before || compare(a.target, b.target)),
     before: tiers(open),
     after: tiers(left),
     open: open.filter((f) => f.severity !== 'info').length,

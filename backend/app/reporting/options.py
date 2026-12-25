@@ -15,9 +15,11 @@ import copy
 from dataclasses import dataclass, field
 
 AUDIENCES = ("technical", "executive")
-SECTIONS = ("scanners", "findings", "ai", "remediation", "verification", "coverage", "timeline")
+SECTIONS = ("scanners", "findings", "ai", "remediation", "verification", "attack_paths", "top_fixes",
+            "coverage", "timeline")
 SECTION_LABEL = {"scanners": "Scanners and configuration", "findings": "Findings", "ai": "AI analysis",
-                 "remediation": "Remediation plans", "verification": "Verification", "coverage": "Blind spots",
+                 "remediation": "Remediation plans", "verification": "Verification", "attack_paths": "Attack paths",
+                 "top_fixes": "What to fix first", "coverage": "Blind spots",
                  "timeline": "Audit timeline"}
 EXECUTIVE_DROPS = ("scanners", "timeline")
 
@@ -92,6 +94,12 @@ def apply(data: dict, opts: ReportOptions) -> dict:
     sections = opts.sections
     if "scanners" not in sections:
         out.pop("scanners", None)
+    for section in ("attack_paths", "top_fixes"):
+        if section not in sections:
+            out.pop(section, None)
+    if opts.audience == "executive" and out.get("top_fixes"):
+        for fix in out["top_fixes"]["fixes"]:    # how to do it belongs in the technical report
+            fix["action"] = None
     if "coverage" not in sections:
         out.pop("coverage", None)
     elif opts.audience == "executive" and out.get("coverage"):

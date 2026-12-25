@@ -1,0 +1,80 @@
+{
+  "about": "Weaknesses that are known to combine. Read by the backend (app/analysis/paths.py) and the app (src/lib/attackPaths.ts), so both always apply the same rules. A signal matches when one of its alternatives does; an alternative matches when all its conditions do. `tags` is a list of groups: one tag from each group must be present (Nuclei only). `ref` is the scanner's own check ID.",
+  "signals": {
+    "database": [{ "scanner": "nmap", "ref": ["mysql", "ms-sql-s"] }],
+    "sign_in": [{ "tags": [["panel", "login"]] }, { "scanner": "nmap", "ref": ["ms-wbt-server", "vnc", "telnet"] }],
+    "weak_sign_in": [{ "cwe": [307, 521, 1392] }, { "tags": [["default-login"]] }],
+    "leaked_secret": [{ "cwe": [256, 260, 312, 522, 527, 530, 540, 798] }, { "tags": [["exposure"], ["config", "token", "tokens", "backup", "git"]] }],
+    "runs_code": [{ "cwe": [77, 78, 94, 98, 434, 502, 1336], "min_severity": "high" }, { "tags": [["rce"]], "min_severity": "high" }],
+    "server_requests": [{ "cwe": [918] }, { "tags": [["ssrf"]] }],
+    "tells_version": [{ "scanner": "zap", "ref": ["plugin 10036", "plugin 10037"] }],
+    "known_flaw": [{ "cve": true, "kev": true }, { "cve": true, "min_severity": "high" }],
+    "page_script": [{ "cwe": [79] }, { "tags": [["xss"]] }],
+    "cookie_open_to_scripts": [{ "cwe": [1004] }],
+    "readable_traffic": [
+      { "cwe": [319] },
+      { "scanner": "testssl", "ref": ["SSLv2", "SSLv3", "heartbleed", "CCS", "ROBOT", "DROWN", "FREAK", "LOGJAM", "RC4", "cipherlist_NULL", "cipherlist_aNULL", "cipherlist_EXPORT", "cipherlist_LOW"] }
+    ],
+    "cookie_without_encryption": [{ "cwe": [614] }],
+    "forged_request": [{ "cwe": [352] }],
+    "cookie_sent_across_sites": [{ "cwe": [1275] }]
+  },
+  "rules": [
+    {
+      "id": "code-to-database",
+      "outcome": "Run code on the server, then reach its database",
+      "why": "Code running on the server can connect to a database on the same machine, past any outside protection.",
+      "scope": "host",
+      "steps": [{ "label": "Run code on the server", "signal": "runs_code" }, { "label": "Reach the database", "signal": "database" }]
+    },
+    {
+      "id": "request-to-database",
+      "outcome": "Use the website to reach a database",
+      "why": "A server that can be made to send requests can contact services an attacker cannot reach directly.",
+      "scope": "host",
+      "steps": [{ "label": "Make the server send requests", "signal": "server_requests" }, { "label": "Reach the database", "signal": "database" }]
+    },
+    {
+      "id": "leak-to-sign-in",
+      "outcome": "Sign in with leaked secrets",
+      "why": "Exposed files can hold passwords or keys, and there is a place on this host to try them.",
+      "scope": "host",
+      "steps": [{ "label": "Read an exposed secret", "signal": "leaked_secret" }, { "label": "Try it where people sign in", "signal": "sign_in" }]
+    },
+    {
+      "id": "guess-sign-in",
+      "outcome": "Guess the way into an account",
+      "why": "The sign-in can be reached, and little stops an attacker from guessing or using a default password.",
+      "scope": "host",
+      "steps": [{ "label": "Find a place to sign in", "signal": "sign_in" }, { "label": "Guess a weak or default password", "signal": "weak_sign_in" }]
+    },
+    {
+      "id": "version-to-exploit",
+      "outcome": "Look up and use a known flaw",
+      "why": "The server announces its version, which makes it easy to find among targets for a published flaw.",
+      "scope": "port",
+      "steps": [{ "label": "Read the software version", "signal": "tells_version" }, { "label": "Use a published flaw", "signal": "known_flaw" }]
+    },
+    {
+      "id": "script-to-session",
+      "outcome": "Take over a signed-in user's session",
+      "why": "A script injected into a page can read the session cookie, because the cookie is not hidden from scripts.",
+      "scope": "port",
+      "steps": [{ "label": "Run a script in a page", "signal": "page_script" }, { "label": "Read the session cookie", "signal": "cookie_open_to_scripts" }]
+    },
+    {
+      "id": "network-to-session",
+      "outcome": "Read a user's session on a shared network",
+      "why": "The cookie can be sent without encryption, and the connection can be read or pushed back to plain HTTP.",
+      "scope": "port",
+      "steps": [{ "label": "Read the traffic", "signal": "readable_traffic" }, { "label": "Pick up the cookie", "signal": "cookie_without_encryption" }]
+    },
+    {
+      "id": "forged-request",
+      "outcome": "Make a signed-in user act without knowing it",
+      "why": "Forms accept requests from other sites, and the browser may send the session cookie with them.",
+      "scope": "port",
+      "steps": [{ "label": "Send a request from another site", "signal": "forged_request" }, { "label": "Have the cookie sent along", "signal": "cookie_sent_across_sites" }]
+    }
+  ]
+}
