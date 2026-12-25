@@ -43,3 +43,6 @@ docs/papers/*.pdf
 
 # Project reports: kept locally, never published (contain personal details)
 report/
+
+# Working copies made by the Kilo coding tool
+.kilo/
