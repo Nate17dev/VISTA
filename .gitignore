@@ -40,3 +40,6 @@ docs/papers/*.pdf
 # Microsoft Office lock/temp files (created while a document is open)
 ~$*
 ~WRL*.tmp
+
+# Project reports: kept locally, never published (contain personal details)
+report/
