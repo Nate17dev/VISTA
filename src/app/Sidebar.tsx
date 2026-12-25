@@ -1,7 +1,7 @@
 import { aiConfigured } from '@/components/AiProviderName';
 import { AiProviderName } from '@/components/AiProviderName';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, LogOut, Moon, Sun, X } from 'lucide-react';
 import { cn, timeAgo } from '@/lib/format';
@@ -86,6 +86,13 @@ export function Sidebar({ mobileOpen, onMobileClose }: { mobileOpen: boolean; on
 }
 
 function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: () => void }): JSX.Element {
+  const { pathname } = useLocation();
+  const menu = useRef<HTMLElement>(null);
+  // The menu scrolls on shorter windows: keep the current page's item in view.
+  useEffect(() => {
+    menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
+
   const { prefs } = useSession();
   const collapsed = !drawer && prefs.sidebarCollapsed;
   const badges = useBadges();
@@ -129,7 +136,7 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
         </div>
       )}
 
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4">
+      <nav ref={menu} className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4">
         {NAV.map((group, gi) => (
           <div key={group.label} className={cn(gi > 0 && 'mt-3')}>
             {!collapsed ? (

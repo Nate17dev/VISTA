@@ -361,6 +361,13 @@ await step('routes: every section renders, legacy links redirect', async () => {
   for (const [hash, heading] of routes) {
     await go(hash);
     await page.getByRole('heading', { level: 1, name: heading }).waitFor({ timeout: 10_000 });
+    const hidden = await page.evaluate(() => {
+      const nav = document.querySelector('aside nav');
+      const item = nav?.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+      const box = nav?.getBoundingClientRect();
+      return Boolean(item && box && (item.top < box.top - 1 || item.bottom > box.bottom + 1));
+    });
+    if (hidden) throw new Error(`${hash}: its menu item is scrolled out of view`);
   }
   const redirects = [
     ['#/overview', '#/dashboard'],
@@ -442,7 +449,11 @@ await step('verification: re-test a finding against the test server', async () =
   }, SCAN_TIMEOUT_MS, 4000);
   results.verification = status;
   log(`re-test result: ${status}`);
-  if (status !== 'STILL_DETECTED') throw new Error(`expected STILL_DETECTED (the test server is unchanged), got ${status}`);
+  if (status !== 'STILL_DETECTED') {
+    // The app records why; keep it, because this run's data folder is deleted afterwards.
+    const why = (await api('GET', '/api/activity?limit=50&kind=verification')).data;
+    throw new Error(`expected STILL_DETECTED (the test server is unchanged), got ${status}: ${JSON.stringify(why).slice(0, 600)}`);
+  }
   await page.keyboard.press('Escape');
 });
 

@@ -540,9 +540,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1798225062.869804,
-    "seen": 1798225511.117902,
-    "ast_hash": "98bd271b5bd6ce368085416b33efa50f",
+    "mtime": 1798225862.2128649,
+    "seen": 1798226733.768373,
+    "ast_hash": "65a20e15b509ca380304cb787a166e09",
     "semantic_hash": ""
   },
   "postcss.config.cjs": {
@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "src/app/Sidebar.tsx": {
-    "mtime": 1797308407.5118942,
-    "seen": 1797308866.3147848,
-    "ast_hash": "1704ff45d8845ae1ab0aaa079ab7ff91",
+    "mtime": 1798226307.9304266,
+    "seen": 1798226733.768383,
+    "ast_hash": "22d2044ad03ce9bd73c8bd63e79ea5d2",
     "semantic_hash": ""
   },
   "src/app/TitleBar.tsx": {
@@ -1182,9 +1182,9 @@
     "semantic_hash": ""
   },
   "tests/e2e/journey.mjs": {
-    "mtime": 1797354613.8289149,
-    "seen": 1797354628.07626,
-    "ast_hash": "3f9cee1671dd26dc0435e60a922e3d65",
+    "mtime": 1798226751.098925,
+    "seen": 1798227383.4874456,
+    "ast_hash": "597d18163f42d25888a75843b6a1c138",
     "semantic_hash": ""
   },
   "tests/e2e/pdf-scanner.mjs": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "vite.config.ts": {
-    "mtime": 1794422243.317445,
-    "seen": 1796886220.6312146,
-    "ast_hash": "de2a6dbb450353905059da201d6ecdfc",
+    "mtime": 1798225862.2761548,
+    "seen": 1798226733.7685568,
+    "ast_hash": "028d3d925535f1d6da8010aac25cda4c",
     "semantic_hash": ""
   },
   ".claude/CLAUDE.md": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1798225062.869804,
-    "seen": 1798225511.1182048,
-    "ast_hash": "ddd7210dc029bf70cb1c9eab326508d0",
+    "mtime": 1798225862.2148685,
+    "seen": 1798226733.7687528,
+    "ast_hash": "ba82c889c0dcf8ff208f320d2222051e",
     "semantic_hash": ""
   }
 }
