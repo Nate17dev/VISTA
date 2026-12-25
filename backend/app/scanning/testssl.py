@@ -5,8 +5,9 @@ of a service (protocols, cipher suites, certificate, known vulnerabilities).
 It runs under a shell interpreter the way Nikto runs under Perl. Only an
 allowlisted set of options reaches it: port and the overall time limit.
 Structured output is written to a per-job JSON file inside VISTA's own temp
-folder with `--jsonfile-pretty`; that file is parsed, never the progress
-stdout.
+folder with `--jsonfile` (the flat format: one array, host and port on every
+record); that file is parsed, never the progress stdout. `--jsonfile-pretty`
+is a different, nested format without them.
 
 testssl.sh reports its own severity for every check (CRITICAL / HIGH /
 MEDIUM / LOW / WARN / INFO / OK / DEBUG). Those are mapped onto VISTA's
@@ -31,6 +32,12 @@ _SEVERITY = {
     "OK": "info",
     "DEBUG": "info",
 }
+
+
+# testssl.sh exits 0 for a clean run and 1+n when n+1 checks were ambiguous,
+# which is still a finished scan. 242-255 are its fatal errors (cannot
+# connect, DNS failure, output file not writable, bad command line, ...).
+FATAL_EXIT = 242
 
 
 class OptionError(ValueError):
@@ -74,13 +81,19 @@ def build_command(bash_path: str | None, script_path: str, target: str, port: in
     VISTA created in its own temp folder. A `.sh` script is run through the
     shell interpreter; a packaged testssl binary is run directly."""
     base = [bash_path, script_path] if script_path.lower().endswith(".sh") and bash_path else [script_path]
+    host = f"[{target}]" if ":" in target else target   # IPv6 literal
     return base + [
-        "--jsonfile-pretty", output_file,
+        "--jsonfile", output_file,
         "--warnings", "batch",   # never wait for a keypress
         "--color", "0",          # no ANSI escapes in the output
         "--quiet",               # no banner
-        f"{target}:{port}",
+        f"{host}:{port}",
     ]
+
+
+def finished(exit_code: int | None) -> bool:
+    """Whether testssl.sh ran to the end, whatever it found."""
+    return exit_code is not None and 0 <= exit_code < FATAL_EXIT
 
 
 # ── parsing ──────────────────────────────────────────────────────────
@@ -126,13 +139,14 @@ def _finding(record: dict) -> ParsedFinding | None:
 
 
 def parse_json(text: str) -> list[ParsedFinding]:
-    """testssl.sh `--jsonfile-pretty` output: a JSON array of check records,
-    each with an id, severity and finding. Raises ValueError if the text is
-    not JSON."""
+    """testssl.sh `--jsonfile` output: a JSON array of check records, each
+    with an id, severity and finding. Raises ValueError for anything else, so
+    an unexpected format is reported instead of looking like a clean scan."""
     data = json.loads(text)
-    records = data if isinstance(data, list) else [data]
+    if not isinstance(data, list):
+        raise ValueError("expected a list of check records")
     findings = []
-    for record in records:
+    for record in data:
         if not isinstance(record, dict):
             continue
         f = _finding(record)

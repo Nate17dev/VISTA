@@ -1,18 +1,18 @@
 """testssl.sh: options allowlist, command construction, JSON parsing.
 
-The sample follows testssl.sh's documented `--jsonfile-pretty` output (a JSON
-array of check records, each with id, severity and finding). testssl.sh could
-not be run on the development machine, so the parser is verified against a
-representative captured sample only - no binary is ever launched."""
+The sample is hand-written from testssl.sh 3.2's documented `--jsonfile`
+format (a flat JSON array of check records). testssl.sh is not installed on the
+development machine, so none of this is captured from a real run."""
 import json
 
 import pytest
 
-from app.scanning import settings as scan_settings, testssl
+from app.scanning import process, settings as scan_settings, testssl
+from conftest import start_scan, wait_for_scan
 
 DEFAULTS = scan_settings.DEFAULTS
 
-# Representative testssl.sh 3.0.x --jsonfile-pretty output: a CRITICAL vuln
+# Representative testssl.sh --jsonfile output: a CRITICAL vuln
 # with a CVE/CWE, a MEDIUM cipher finding, a HIGH certificate finding, OK and
 # INFO rows (which must stay 'info'), a WARN row, and a DEBUG row (not a
 # finding). Both the "ip" and "fqdn/ip" host-field spellings appear.
@@ -59,7 +59,7 @@ def test_command_runs_the_script_through_bash_with_a_json_file():
     args = testssl.build_command(r"C:\Program Files\Git\bin\bash.exe", r"C:\Tools\testssl.sh\testssl.sh",
                                  "app.lab.internal", 8443, r"C:\VISTA\temp\testssl-j1.json", opts)
     assert args[:2] == [r"C:\Program Files\Git\bin\bash.exe", r"C:\Tools\testssl.sh\testssl.sh"]
-    assert args[args.index("--jsonfile-pretty") + 1] == r"C:\VISTA\temp\testssl-j1.json"
+    assert args[args.index("--jsonfile") + 1] == r"C:\VISTA\temp\testssl-j1.json"
     assert args[-1] == "app.lab.internal:8443"
     # never interactive, never coloured
     assert args[args.index("--warnings") + 1] == "batch" and "--quiet" in args
@@ -120,3 +120,68 @@ def test_raw_record_is_preserved_as_evidence():
 def test_bad_json_raises_value_error():
     with pytest.raises(ValueError):
         testssl.parse_json("{not json")
+
+
+def test_ipv6_target_is_bracketed():
+    args = testssl.build_command(None, "/usr/bin/testssl", "::1", 443, "o.json", testssl.TestsslOptions())
+    assert args[-1] == "[::1]:443"
+
+
+def test_nested_pretty_format_is_an_error_not_an_empty_scan():
+    pretty = {"Invocation": "testssl.sh", "scanResult": [{"targetHost": "h", "ip": "10.0.0.1", "port": "443",
+              "vulnerabilities": [{"id": "heartbleed", "severity": "CRITICAL", "finding": "VULNERABLE"}]}]}
+    with pytest.raises(ValueError, match="list of check records"):
+        testssl.parse_json(json.dumps(pretty))
+
+
+# ── the whole job, with the process faked ─────────────────────────────
+@pytest.fixture()
+def testssl_run(fake_scanners, monkeypatch):
+    """Adds testssl to the faked scanners. Like testssl.sh, the fake writes
+    the flat array only for --jsonfile."""
+    from app.scanning import registry
+
+    spec = {"exit": 0, "report": JSON, "args": None}
+    base_info = fake_scanners.info
+    info = {"name": "testssl", "label": "testssl.sh", "available": True, "version": "3.2.5",
+            "path": "C:\\fake\\testssl.sh", "bash": {"available": True, "path": "C:\\fake\\bash.exe"}}
+    monkeypatch.setattr(registry, "get", lambda name, refresh=False: info if name == "testssl" else base_info(name))
+
+    def run(args, **kwargs):
+        spec["args"] = list(args)
+        if spec["report"] is not None:
+            with open(args[args.index("--jsonfile") + 1], "w", encoding="utf-8") as fh:
+                fh.write(spec["report"])
+        result = process.ProcessResult(args=list(args), started_at=process._now())
+        result.exit_code, result.ended_at = spec["exit"], process._now()
+        return result
+    monkeypatch.setattr(process, "run", run)
+    return spec
+
+
+def _scan(client):
+    scan = wait_for_scan(client, start_scan(client, target="https://127.0.0.1:8443/", scanners=["testssl"]).json["id"])
+    return scan, scan["jobs"][0]
+
+
+@pytest.mark.parametrize("exit_code", [0, 1, 7])
+def test_job_stores_findings_even_when_some_checks_were_ambiguous(client, authorized_asset, testssl_run, exit_code):
+    testssl_run["exit"] = exit_code
+    scan, job = _scan(client)
+    assert job["status"] == "completed" and job["findings_count"] == 7
+    assert testssl_run["args"][0].endswith("bash.exe") and testssl_run["args"][-1] == "127.0.0.1:8443"
+    found = client.get(f"/api/scans/{scan['id']}/findings").json
+    assert "critical" in {f["severity"] for f in found}
+
+
+@pytest.mark.parametrize("exit_code, report", [
+    (246, None),                    # could not connect
+    (253, None),                    # could not write the report
+    (0, None),                      # finished but wrote nothing
+    (0, "{not json"),
+    (0, '{"scanResult": []}'),
+])
+def test_job_without_usable_results_fails(client, authorized_asset, testssl_run, exit_code, report):
+    testssl_run.update(exit=exit_code, report=report)
+    _, job = _scan(client)
+    assert job["status"] == "failed" and job["error"]

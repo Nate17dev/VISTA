@@ -604,7 +604,11 @@ def _execute(app, job_id: str) -> None:
                         sink.add(f)
                 except ValueError as exc:
                     notes["report_error"] = f"testssl output could not be read: {exc}"[:300]
+            elif "structured_output" not in notes:
+                notes["report_error"] = "testssl wrote no report"
             sink.flush()
+            if result.exit_code and testssl.finished(result.exit_code):
+                notes["ambiguous_checks"] = result.exit_code
         elif job.scanner == "zap":
             zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)
             if result.stdout.strip():
@@ -666,6 +670,11 @@ def _execute(app, job_id: str) -> None:
             reason = "; ".join(zap_failures) or notes.get("report_error") or f"ZAP exited with code {result.exit_code}"
             return _finish(job, "failed", f"ZAP could not complete the scan: {reason}"[:900]
                            + (f" ({sink.stored} findings were recorded before that)" if sink.stored else ""))
+        if scanner == "testssl" and testssl.finished(result.exit_code):
+            unread = notes.get("report_error") or notes.get("structured_output")
+            if unread:
+                return _finish(job, "failed", f"no usable testssl results: {unread}")
+            return _finish(job, "completed", None)
         if result.exit_code != 0:
             tail = (result.stderr_tail.strip().splitlines() or [""])[-1][:300]
             return _finish(job, "failed", f"{job.scanner} exited with code {result.exit_code}"
