@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "backend/app/api/scans.py": {
-    "mtime": 1797495372.5788867,
-    "seen": 1797498231.6910968,
-    "ast_hash": "94ee7ce00f9dec015c44e4058990be1e",
+    "mtime": 1798198513.2759569,
+    "seen": 1798198861.3991196,
+    "ast_hash": "66a44d9b9ddb451131d406d89260344e",
     "semantic_hash": ""
   },
   "backend/app/api/tools.py": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "backend/app/scanning/jobs.py": {
-    "mtime": 1797393018.0577404,
-    "seen": 1797401025.5860164,
-    "ast_hash": "de91c22588a08fe29c69e9d777e83457",
+    "mtime": 1798198527.0158894,
+    "seen": 1798198861.3992581,
+    "ast_hash": "518f5abf4bd4554a15a5c2ea9a4cf426",
     "semantic_hash": ""
   },
   "backend/app/scanning/nikto.py": {
@@ -2187,6 +2187,18 @@
     "mtime": 1798198059.9975367,
     "seen": 1798198374.3954036,
     "ast_hash": "be098a4e22e186699224f460f9c6f529",
+    "semantic_hash": ""
+  },
+  "backend/app/scanning/delta.py": {
+    "mtime": 1798198487.676719,
+    "seen": 1798198861.3992465,
+    "ast_hash": "7ceb674d896234ba7d808bfe40213bcd",
+    "semantic_hash": ""
+  },
+  "backend/tests/test_scan_delta_alert.py": {
+    "mtime": 1798198565.514845,
+    "seen": 1798198861.3994048,
+    "ast_hash": "3ad82fe51838f52dd5e501080906bd4c",
     "semantic_hash": ""
   },
   "package-lock.json": {

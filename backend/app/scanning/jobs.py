@@ -20,7 +20,7 @@ from .. import audit
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, zap
+from . import delta, discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -680,7 +680,24 @@ def _finalize(scan_id: str) -> None:
                  + (f", score {scan.core_score}" if scan.core_score is not None else "")
                  + (f" ({scan.error})" if scan.error else ""),
                  ref_type="scan", ref_id=scan.id, level="info" if scan.status == "completed" else "warning")
+    if scan.status in ("completed", "partial"):
+        _alert_new_findings(scan)
     db.session.commit()
+
+
+def _alert_new_findings(scan: Scan) -> None:
+    """When a re-scan of an asset turns up findings that were not in the
+    previous scan, record an alert. The first scan of an asset (no previous
+    scan) is a baseline and raises no alert. Alerting never breaks finalize."""
+    try:
+        d = delta.compute(scan)
+        if d["baseline"] or not d["counts"]["new"]:
+            return
+        audit.record("scan", "new_findings",
+                     delta.alert_message(d, scan.requested_target or scan.target),
+                     ref_type="scan", ref_id=scan.id, level="warning")
+    except Exception:
+        log.exception("new-finding alert failed for scan %s", scan.id)
 
 
 def cancel_job(job: ScanJob) -> ScanJob:
