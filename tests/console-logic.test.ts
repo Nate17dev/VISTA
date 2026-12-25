@@ -90,6 +90,14 @@ describe('scan pipeline', () => {
     assert.ok(!ids(running).includes('trivy') && ids(running).includes('testssl'));
   });
 
+  test('a folder is labelled by its name, a URL or host in full', () => {
+    const label = (target: string) => pipelineFor(scan({ target, requested_target: target }), [], [])[0].detail;
+    assert.equal(label('C:/Projects/my.app'), 'my.app');
+    assert.equal(label('/home/sam/api'), 'api');
+    assert.equal(label('https://web.lab/login'), 'https://web.lab/login');
+    assert.equal(label('10.0.0.5'), '10.0.0.5');
+  });
+
   test('progress is the scanner’s own figure, or nothing', () => {
     assert.equal(jobPercent(running.jobs![1]), 40);
     assert.equal(jobPercent(job({ status: 'running', progress: null })), null);

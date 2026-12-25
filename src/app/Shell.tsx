@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
 import { PlugZap } from 'lucide-react';
 import { invalidate } from '@/lib/query';
 import type { Finding, Scan } from '@/lib/types';
+import { targetName } from '@/lib/pipeline';
 import { Button, ErrorBoundary, SkeletonRows, TopBarSlotContext, useToast } from '@/ui';
 import { Assistant } from './Assistant';
 import { CommandPalette } from './CommandPalette';
@@ -142,9 +143,9 @@ function useCompletionWatcher(): void {
       const was = previous.get(s.id);
       if (!was || !['pending', 'running'].includes(was) || isActiveScan(s)) continue;
       void invalidate('/api/findings', '/api/dashboard', '/api/activity', `/api/scans/${s.id}`);
-      if (s.status === 'completed') toast.success(`Scan of ${s.target} completed`, `${s.finding_count} findings · score ${s.core_score ?? '—'}`);
-      else if (s.status === 'partial') toast.error(`Scan of ${s.target} partly completed`, s.error ?? undefined);
-      else if (s.status === 'failed') toast.error(`Scan of ${s.target} failed`, s.error ?? undefined);
+      if (s.status === 'completed') toast.success(`Scan of ${targetName(s)} completed`, `${s.finding_count} findings · score ${s.core_score ?? '—'}`);
+      else if (s.status === 'partial') toast.error(`Scan of ${targetName(s)} partly completed`, s.error ?? undefined);
+      else if (s.status === 'failed') toast.error(`Scan of ${targetName(s)} failed`, s.error ?? undefined);
     }
   }, [scans, toast]);
 

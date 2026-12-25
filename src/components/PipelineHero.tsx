@@ -58,7 +58,7 @@ export function PipelineHero({ className }: { className?: string }): JSX.Element
             </motion.span>
             <span className="mt-2 font-mono text-[9.5px] text-ink-faint">{String(i + 1).padStart(2, '0')}</span>
             <span className={cn('font-mono text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors duration-500', lit ? 'text-ink' : 'text-ink-faint')}>{s.label}</span>
-            <span className="mt-1 hidden text-[11px] leading-snug text-ink-faint lg:block">{s.detail}</span>
+            <span className="mt-1 hidden break-words text-[11px] leading-snug text-ink-faint lg:block">{s.detail}</span>
           </li>
         );
       })}

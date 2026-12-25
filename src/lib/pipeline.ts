@@ -77,6 +77,12 @@ export function jobDetail(job: ScanJob): string {
   return job.status === 'initializing' ? 'Starting' : 'Running';
 }
 
+/** What was scanned, short enough for a label: a project folder's own name instead of its whole path. */
+export function targetName(scan: Pick<Scan, 'target' | 'requested_target'>): string {
+  const full = scan.requested_target || scan.target;
+  return /^([a-z]:)?\/[^/]/i.test(full) ? full.slice(full.lastIndexOf('/') + 1) : full;
+}
+
 export function pipelineFor(
   scan: Scan,
   findings: Finding[] | undefined,
@@ -84,7 +90,7 @@ export function pipelineFor(
   scanners?: ScannerInfo[],
 ): Stage[] {
   const finished = !['pending', 'running'].includes(scan.status);
-  const stages: Stage[] = [{ id: 'target', label: 'Target', detail: scan.requested_target || scan.target, state: 'done' }];
+  const stages: Stage[] = [{ id: 'target', label: 'Target', detail: targetName(scan), state: 'done' }];
 
   for (const name of enginesFor(scan.jobs)) {
     const job = scan.jobs?.find((j) => j.scanner === name);

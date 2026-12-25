@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }): JSX.Elemen
             >
               <span className="mt-0.5">{ICON[t.tone]}</span>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-ink">{t.title}</p>
+                <p className="break-words text-[13px] font-medium text-ink">{t.title}</p>
                 {t.body && <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{t.body}</p>}
               </div>
               <button className="text-ink-faint hover:text-ink" onClick={() => dismiss(t.id)} aria-label="Dismiss">
