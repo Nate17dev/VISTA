@@ -1,7 +1,7 @@
 {
   "name": "vista",
   "productName": "VISTA",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "VISTA — AI-powered automated vulnerability analysis, prioritization and remediation. Desktop console for authorized security testing.",
   "author": {
     "name": "VISTA Security",
