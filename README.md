@@ -9,13 +9,30 @@ RECON → SCAN → NORMALIZE → AI ANALYSIS → CVSS PRIORITIZATION → REMEDIA
 ```
 
 VISTA is a Windows desktop console for **authorized** security testing. It scans hosts you are
-permitted to test with nmap, Nuclei, Nikto and OWASP ZAP; normalizes every scanner's output into
-one finding model; explains findings with NVIDIA NIM; ranks them by remediation priority; drafts
+permitted to test with nmap, Nuclei, Nikto, OWASP ZAP and testssl.sh, and checks project folders
+for vulnerable dependencies with Trivy; normalizes every scanner's output into one finding model; explains findings with NVIDIA NIM; ranks them by remediation priority; drafts
 fixes that a person reviews, edits, approves and applies; and re-scans to prove each fix held.
+
+## What sets it apart
+
+- **Blind Spots**: what has *not* been checked on each asset, such as a web server on port 8080 that
+  no scan has tested, an area last scanned 47 days ago, or a scan where 12% of requests failed.
+  Every gap comes from recorded scan facts and links to a pre-filled scan. "0 findings" is never
+  presented as "safe".
+- **Fix Simulator**: tick the fixes you could make and see what the security scores and P1-P4 counts
+  would become. Findings are grouped by the change that clears them, so one package upgrade that
+  removes six flaws is one item.
+- **Attack Paths**: findings that are worse together, such as a script flaw plus a session cookie that
+  scripts can read, with the fewest fixes that break each path. Paths come from fixed rules on what
+  scanners recorded, are labelled possible rather than proven, and are never tried.
+- **Signed-in scanning**: Nuclei and ZAP can scan as a signed-in user. VISTA checks that the login
+  works before and after the scan, and never stores, shows or logs it.
+- **Changes since the last scan**: what is new, fixed or still present, with optional webhook alerts
+  for new findings.
 
 ```
 Electron shell ── IPC allowlist ──▶ Flask backend (127.0.0.1, per-launch token)
-   │                                   ├── scanners: nmap · Nuclei · Nikto · OWASP ZAP (installed separately)
+   │                                   ├── scanners: nmap · Nuclei · Nikto · ZAP · testssl.sh · Trivy (installed separately)
    └── React renderer                  ├── SQLite: %LOCALAPPDATA%\VISTA\database\vista-core.db
                                        └── NVIDIA NIM (only if an API key is configured)
 ```
@@ -40,6 +57,7 @@ Full setup, every environment variable and troubleshooting: [VISTA_SETUP.md](VIS
 | `npm test` | Renderer and shell tests |
 | `npm run test:backend` | Backend tests (pytest) |
 | `npm run test:e2e` | The real app end to end, against a disposable local server only |
+| *(automatic)* | Both test suites run on GitHub for every push to `main` and every pull request |
 | `npm run dist` | Installer and portable exe in `release/` |
 
 ## The console
@@ -48,15 +66,18 @@ Full setup, every environment variable and troubleshooting: [VISTA_SETUP.md](VIS
 |---|---|---|
 | Dashboard | `/dashboard` | Security score, open findings by severity, live operational status (scans, assets, engines, AI, remediation, verification), the latest scan's pipeline, fix-first list, audit timeline |
 | Scans | `/scans`, `/scans/:id` | Launch scans (scanner selection, options, per-scan permission confirmation); live per-scanner progress; history; each job's status, errors, parse notes and output |
-| Assets | `/assets` | Register, authorize, revoke; open findings and last scan per host |
+| Blind Spots | `/blind-spots` | What has not been checked on each asset, why, and a scan that closes the gap |
+| Assets | `/assets` | Register, authorize, revoke hosts and project folders; open findings and last scan |
 | Attack Surface | `/attack-surface` | Internet → domain → host → port/service → technology/vulnerability graph with potential exposure paths and an inspector |
 | Vulnerabilities | `/vulnerabilities[/:id]` | Windowed register with search, severity/scanner/asset/status facets and sorting; full detail with evidence, CVE/CWE, CVSS provenance and the priority working; priority queue and matrix |
 | AI Analyst | `/analyst[/:id]` | Per-finding NIM analysis (evidence facts kept apart from interpretation) and analyst briefings (executive summary, fix-first rationale, correlation, CVSS explanation, verification review) |
 | Remediation | `/remediation[/:id]` | AI recommendation → modify → approve (warnings acknowledged) → applied by a person → verified, with the audit history |
-| Reports | `/reports` | PDF, JSON or CSV per scan, saved through the OS dialog |
+| Attack Paths | `/attack-paths` | Combinations of findings on one host, why they matter, and what breaks them |
+| Fix Simulator | `/fix-simulator` | What fixing something would change, before anyone changes it |
+| Reports | `/reports` | PDF, HTML, JSON, CSV or SARIF per scan, including what the scan left unchecked; scheduled reports |
 | Activity | `/activity` | The audit timeline, filterable, CSV export |
 | Tools | `/tools` | Scanner health, versions, diagnostics, Nuclei template updates, ClamAV/YARA detection, database, backend log |
-| Settings | `/settings/:section` | AI provider, scanner paths and limits, lab-target policy, preferences |
+| Settings | `/settings/:section` | AI provider, scanner paths and limits, lab-target policy, site logins, notifications, preferences |
 
 Shortcuts: **Ctrl+K** search, **Ctrl+B** collapse the sidebar, **Ctrl+J** the AI analyst panel.
 
@@ -80,7 +101,8 @@ CVSS comes from the scanner where one is reported (Nuclei; every vector is recom
 CVSS 3.1 calculator), otherwise from AI analysis (marked ✦, never overwriting a scanner score).
 Priority starts from that base — or the severity band's midpoint when unscored — and adds:
 production +1.0 / lab −1.0, +0.5 for exposed remote-access and database ports, +0.5 if still
-detected after a fix, +0.3 when several scanners agree. P1 ≥ 9, P2 ≥ 7, P3 ≥ 4. Every factor is
+detected after a fix, +0.3 when several scanners agree, +1.5 when the CVE is on CISA's Known
+Exploited list, and +0.5 or +1.0 for a raised EPSS exploit likelihood. P1 ≥ 9, P2 ≥ 7, P3 ≥ 4. Every factor is
 shown next to the score.
 
 ## Documentation

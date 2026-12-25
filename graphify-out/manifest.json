@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1798232803.7702892,
-    "seen": 1798233104.5906093,
-    "ast_hash": "a947b984fa8262d342c1076896a75071",
+    "mtime": 1798233270.6118507,
+    "seen": 1798233445.8089805,
+    "ast_hash": "a23fa165d017d8d21e3d81a4c9953632",
     "semantic_hash": ""
   },
   "src/app/Assistant.tsx": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "src/app/nav.tsx": {
-    "mtime": 1798232803.7702892,
-    "seen": 1798233104.5906224,
-    "ast_hash": "b893dc06be8bdcb24559078934a1884f",
+    "mtime": 1798233270.6128533,
+    "seen": 1798233445.808993,
+    "ast_hash": "a05008ac3f0f14949a8c6e6bfa38a394",
     "semantic_hash": ""
   },
   "src/app/session.tsx": {
@@ -864,9 +864,9 @@
     "semantic_hash": ""
   },
   "src/lib/surface.ts": {
-    "mtime": 1798223995.677513,
-    "seen": 1798224176.7187853,
-    "ast_hash": "e379fd41cfb0f3f9434c5eb7a947d367",
+    "mtime": 1798233270.6118507,
+    "seen": 1798233445.8090625,
+    "ast_hash": "b512f848edef660b48c7376cfde42844",
     "semantic_hash": ""
   },
   "src/lib/targets.ts": {
@@ -1182,9 +1182,9 @@
     "semantic_hash": ""
   },
   "tests/e2e/journey.mjs": {
-    "mtime": 1798232803.7702892,
-    "seen": 1798233104.5907803,
-    "ast_hash": "d9f50aa873488be64a7c209672a729dc",
+    "mtime": 1798233270.613851,
+    "seen": 1798233445.8091545,
+    "ast_hash": "95dd90af50e126fe0d08e154498e00dc",
     "semantic_hash": ""
   },
   "tests/e2e/pdf-scanner.mjs": {
@@ -1284,9 +1284,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1794422243.2848022,
-    "seen": 1796886220.6312232,
-    "ast_hash": "1beb4db2cae4c4842e0e361bbc599e6e",
+    "mtime": 1798233270.613851,
+    "seen": 1798233445.8091807,
+    "ast_hash": "ec192a8642ec1b60d810d4e96f029471",
     "semantic_hash": ""
   },
   "VISTA_API_DOCUMENTATION.md": {
@@ -2334,21 +2334,39 @@
     "semantic_hash": ""
   },
   "src/lib/simulate.ts": {
-    "mtime": 1798232803.7702892,
-    "seen": 1798233104.590689,
-    "ast_hash": "23d61aa190d38ad748fb1ddc28c214c3",
+    "mtime": 1798233270.6128533,
+    "seen": 1798233445.8090608,
+    "ast_hash": "7eb47941e653bf515fe83474ac039d78",
     "semantic_hash": ""
   },
   "src/pages/Simulator.tsx": {
-    "mtime": 1798233086.6634176,
-    "seen": 1798233104.5907125,
-    "ast_hash": "2e2c2a90f48f389bc7998446fa2a6b14",
+    "mtime": 1798233270.6128533,
+    "seen": 1798233445.8090854,
+    "ast_hash": "0c2f5fc232b8e95149477988c6da629e",
     "semantic_hash": ""
   },
   "tests/simulate.test.ts": {
     "mtime": 1798232803.8969278,
     "seen": 1798233104.5907962,
     "ast_hash": "1fd91f532319dff2fd7fafdf03a7819b",
+    "semantic_hash": ""
+  },
+  "src/lib/attackPaths.ts": {
+    "mtime": 1798233270.511366,
+    "seen": 1798233445.809047,
+    "ast_hash": "1db42d0c4e17aa31b7d86f71bc4dce67",
+    "semantic_hash": ""
+  },
+  "src/pages/AttackPaths.tsx": {
+    "mtime": 1798233270.542633,
+    "seen": 1798233445.8090715,
+    "ast_hash": "9467b3f6a66a15dcb12d599cb0908b47",
+    "semantic_hash": ""
+  },
+  "tests/attack-paths.test.ts": {
+    "mtime": 1798233270.6555283,
+    "seen": 1798233445.8091476,
+    "ast_hash": "d6a58bf8445df66085a07678522bb6a0",
     "semantic_hash": ""
   },
   "package-lock.json": {

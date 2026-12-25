@@ -63,7 +63,7 @@ export function domainOf(host: string): string | null {
   return labels.length <= 2 ? host : labels.slice(-2).join('.');
 }
 
-function portOf(f: Finding): number | null {
+export function portOf(f: Finding): number | null {
   if (f.port) return f.port;
   if (!f.url) return null;
   const m = /^(https?):\/\/(?:\[[^\]]+\]|[^/:]+)(?::(\d+))?/i.exec(f.url);

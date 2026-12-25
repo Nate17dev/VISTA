@@ -1,4 +1,4 @@
-import { Activity, Clock, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Waypoints, Wrench, type LucideIcon } from 'lucide-react';
 
 export type BadgeKey = 'assets' | 'runningScans' | 'openFindings' | 'remediations';
 
@@ -45,6 +45,7 @@ export const NAV: NavGroup[] = [
     step: '03',
     items: [
       { to: '/vulnerabilities', label: 'Vulnerabilities', icon: Lock, description: 'Every finding, ranked by priority', badge: 'openFindings' },
+      { to: '/attack-paths', label: 'Attack Paths', icon: Waypoints, description: 'Findings that are worse together' },
       { to: '/analyst', label: 'AI Analysis', icon: Orbit, description: 'AI analysis and briefings' },
     ],
   },

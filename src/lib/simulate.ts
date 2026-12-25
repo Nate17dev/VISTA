@@ -125,10 +125,15 @@ export function groupFixes(findings: Finding[]): FixGroup[] {
  * Findings with no fix yet stay out, so some may remain. */
 export const fixesToClear = (fixes: FixGroup[], tier: Tier): FixGroup[] => fixes.filter((f) => f.available && TIERS.indexOf(f.tier) <= TIERS.indexOf(tier));
 
-export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[]): Outcome {
+/** The open findings that would be left. */
+export function remaining(findings: Finding[], chosen: FixGroup[]): Finding[] {
   const gone = new Set(chosen.flatMap((g) => g.findings.map((f) => f.id)));
+  return findings.filter((f) => isOpen(f) && !gone.has(f.id));
+}
+
+export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[]): Outcome {
   const open = findings.filter(isOpen);
-  const left = open.filter((f) => !gone.has(f.id));
+  const left = remaining(findings, chosen);
   // Like the backend, only scanners that completed count toward the score.
   const completed = new Set(scans.flatMap((s) => (s.jobs ?? []).filter((j) => j.status === 'completed').map((j) => j.id)));
   const counts = (f: Finding): boolean => f.job_id === null || completed.has(f.job_id);
@@ -148,6 +153,6 @@ export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[])
     before: tiers(open),
     after: tiers(left),
     open: open.filter((f) => f.severity !== 'info').length,
-    cleared: gone.size,
+    cleared: open.length - left.length,
   };
 }

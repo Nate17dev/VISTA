@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useCurrentFindings, useScans } from '@/app/data';
+import { findAttackPaths } from '@/lib/attackPaths';
 import { cn, plural } from '@/lib/format';
-import { fixesToClear, groupFixes, simulate, TIERS, type FixGroup, type Outcome } from '@/lib/simulate';
+import { fixesToClear, groupFixes, remaining, simulate, TIERS, type FixGroup, type Outcome } from '@/lib/simulate';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
 
 const PAGE = 50;
@@ -13,13 +14,18 @@ const PAGE = 50;
 export function SimulatorPage(): JSX.Element {
   const findings = useCurrentFindings();
   const scans = useScans();
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [params] = useSearchParams();
+  const [ticked, setTicked] = useState<Set<string>>(() => new Set(params.getAll('fix'))); // ticked from Attack Paths
   const [shown, setShown] = useState(PAGE);
 
   const fixes = useMemo(() => groupFixes(findings.data ?? []), [findings.data]);
   // A tick is dropped by itself when a new scan no longer has that fix.
   const chosen = useMemo(() => fixes.filter((f) => ticked.has(f.id)), [fixes, ticked]);
   const outcome = useMemo(() => simulate(findings.data ?? [], scans.data ?? [], chosen), [findings.data, scans.data, chosen]);
+  const paths = useMemo(
+    () => ({ before: findAttackPaths(findings.data ?? []).length, after: findAttackPaths(remaining(findings.data ?? [], chosen)).length }),
+    [findings.data, chosen],
+  );
   const urgent = useMemo(() => fixesToClear(fixes, 'P1'), [fixes]);
   const serious = useMemo(() => fixesToClear(fixes, 'P2'), [fixes]);
   const blocked = fixes.filter((f) => !f.available).length;
@@ -83,7 +89,7 @@ export function SimulatorPage(): JSX.Element {
             )}
           </Card>
           <div className="order-1 xl:sticky xl:top-0 xl:order-2">
-            <OutcomeCard outcome={outcome} chosen={chosen.length} blocked={blocked} />
+            <OutcomeCard outcome={outcome} paths={paths} chosen={chosen.length} blocked={blocked} />
           </div>
         </div>
       )}
@@ -136,7 +142,7 @@ const Change = ({ before, after }: { before: number; after: number }): JSX.Eleme
   </span>
 );
 
-function OutcomeCard({ outcome, chosen, blocked }: { outcome: Outcome; chosen: number; blocked: number }): JSX.Element {
+function OutcomeCard({ outcome, paths, chosen, blocked }: { outcome: Outcome; paths: { before: number; after: number }; chosen: number; blocked: number }): JSX.Element {
   const stuck = outcome.scores.some((s) => s.before === 0 && s.after === 0);
   return (
     <Card aria-label="Result" aria-live="polite">
@@ -152,6 +158,14 @@ function OutcomeCard({ outcome, chosen, blocked }: { outcome: Outcome; chosen: n
             </dd>
           </div>
         ))}
+        {paths.before > 0 && (
+          <div className="flex items-center justify-between border-t border-line pt-2.5">
+            <dt className="text-ink-muted">Possible attack paths</dt>
+            <dd>
+              <Change before={paths.before} after={paths.after} />
+            </dd>
+          </div>
+        )}
       </dl>
       <div className="px-5 py-4">
         <h3 className="label mb-3">Security score, out of 100</h3>
