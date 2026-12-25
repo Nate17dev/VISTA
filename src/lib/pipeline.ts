@@ -20,13 +20,14 @@ export interface Stage {
   job?: ScanJob;
 }
 
-export const SCANNER_ORDER: ScannerName[] = ['nmap', 'nuclei', 'nikto', 'zap'];
+export const SCANNER_ORDER: ScannerName[] = ['nmap', 'nuclei', 'nikto', 'zap', 'testssl'];
 
 const SCANNER_ROLE: Record<ScannerName, string> = {
   nmap: 'Ports and services',
   nuclei: 'Known vulnerabilities',
   nikto: 'Web server checks',
   zap: 'Web application scan',
+  testssl: 'TLS/SSL analysis',
 };
 
 export function jobState(status: JobStatus): StageState {

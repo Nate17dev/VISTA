@@ -11,7 +11,7 @@ import type { ScannerName, ScannerSettings } from '@/lib/types';
 import { Button, Card, CardHeader, ErrorState, Field, Input, SkeletonRows, useToast } from '@/ui';
 
 interface PathField {
-  section: 'nuclei' | 'nikto' | 'nmap' | 'zap';
+  section: 'nuclei' | 'nikto' | 'nmap' | 'zap' | 'testssl';
   key: string;
   label: string;
   placeholder: string;
@@ -29,6 +29,8 @@ const EXAMPLE: Record<string, Record<typeof OS, string>> = {
   perl: { win: 'C:\Strawberry\perl\bin\perl.exe', mac: '/usr/bin/perl', linux: '/usr/bin/perl' },
   zap: { win: 'C:\Program Files\ZAP\Zed Attack Proxy\zap-2.17.0.jar', mac: '/Applications/ZAP.app/Contents/Java/zap-2.17.0.jar', linux: '/usr/share/zaproxy/zap-2.17.0.jar' },
   java: { win: 'C:\Program Files\Eclipse Adoptium\jdk-21\bin\java.exe', mac: '/usr/bin/java', linux: '/usr/bin/java' },
+  testssl: { win: 'C:\Tools\testssl.sh  (the folder, or testssl.sh)', mac: '/opt/homebrew/bin/testssl.sh  (or a testssl.sh folder)', linux: '/usr/bin/testssl  (or a testssl.sh folder)' },
+  bash: { win: 'C:\Program Files\Git\bin\bash.exe', mac: '/bin/bash', linux: '/bin/bash' },
 };
 
 const PATHS: PathField[] = [
@@ -38,6 +40,8 @@ const PATHS: PathField[] = [
   { section: 'nikto', key: 'perl_path', label: 'Perl (for Nikto)', placeholder: EXAMPLE.perl![OS], scanner: 'nikto' },
   { section: 'zap', key: 'path', label: 'OWASP ZAP jar', placeholder: EXAMPLE.zap![OS], scanner: 'zap' },
   { section: 'zap', key: 'java_path', label: 'Java 17+ (for ZAP)', placeholder: EXAMPLE.java![OS], scanner: 'zap' },
+  { section: 'testssl', key: 'script_path', label: 'testssl.sh', placeholder: EXAMPLE.testssl![OS], scanner: 'testssl' },
+  { section: 'testssl', key: 'bash_path', label: 'Bash (for testssl.sh)', placeholder: EXAMPLE.bash![OS], scanner: 'testssl' },
 ];
 
 const valueOf = (s: ScannerSettings, f: PathField): string => ((s[f.section] as Record<string, unknown>)[f.key] as string | null) ?? '';

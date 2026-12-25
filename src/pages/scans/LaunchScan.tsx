@@ -17,6 +17,7 @@ const ROLE: Record<ScannerName, string> = {
   nuclei: 'Template checks for known vulnerabilities (reports CVSS)',
   nikto: 'Web server misconfiguration checks',
   zap: 'Web application scan (spider + passive, optionally active)',
+  testssl: 'TLS/SSL configuration and certificate analysis',
 };
 
 const NUCLEI_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
@@ -87,8 +88,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setCadence('weekly');
     setWeekday(6);
     setHour(1);
-    // Default: every available scanner except ZAP, which is opt-in (it takes minutes).
-    setChosen(new Set(SCANNER_ORDER.filter((s) => s !== 'zap' && available.has(s))));
+    // Default: every available scanner except the opt-in ones (ZAP takes minutes; testssl needs its own binary).
+    setChosen(new Set(SCANNER_ORDER.filter((s) => s !== 'zap' && s !== 'testssl' && available.has(s))));
   }, [open, assetId, authorized, available, editing, initialMode]);
 
   const asset = authorized.find((a) => a.id === selectedAsset);

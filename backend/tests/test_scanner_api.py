@@ -39,7 +39,7 @@ def test_scanner_settings_validate_paths_and_numbers(client, monkeypatch):
     assert client.put("/api/settings/scanners", json={"nuclei": {"args": "-code"}}).status_code == 400
     assert client.put("/api/settings/scanners", json={"shell": True}).status_code == 400
 
-    monkeypatch.setattr(registry, "validate_path", lambda kind, path, perl_path=None: "C:\\Tools\\nuclei.exe")
+    monkeypatch.setattr(registry, "validate_path", lambda kind, path, perl_path=None, bash_path=None: "C:\\Tools\\nuclei.exe")
     resp = client.put("/api/settings/scanners", json={"nuclei": {"path": "C:\\Tools\\nuclei.exe"},
                                                       "scans": {"max_concurrent": 3, "default_severities": ["high", "critical"]},
                                                       "actor": "sam"})

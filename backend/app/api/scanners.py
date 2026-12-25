@@ -21,8 +21,8 @@ from ..scanning import registry, settings as scan_settings
 
 bp = Blueprint("scanners", __name__, url_prefix="/api")
 
-NAMES = ("nuclei", "nikto", "nmap", "zap")
-SECTIONS = ("nuclei", "nikto", "nmap", "zap", "scans")
+NAMES = ("nuclei", "nikto", "nmap", "zap", "testssl")
+SECTIONS = ("nuclei", "nikto", "nmap", "zap", "testssl", "scans")
 
 
 def _actor(payload) -> str | None:
@@ -70,8 +70,10 @@ def update_templates():
 
 # ── settings ─────────────────────────────────────────────────────────
 PATH_FIELDS = {("nuclei", "path"): "nuclei", ("nmap", "path"): "nmap", ("nikto", "perl_path"): "perl",
-               ("nikto", "script_path"): "nikto", ("zap", "path"): "zap", ("zap", "java_path"): "java"}
-NUMBER_FIELDS = {"nikto": {"default_port", "timeout_seconds"}, "zap": {"timeout_seconds"}}
+               ("nikto", "script_path"): "nikto", ("zap", "path"): "zap", ("zap", "java_path"): "java",
+               ("testssl", "script_path"): "testssl", ("testssl", "bash_path"): "bash"}
+NUMBER_FIELDS = {"nikto": {"default_port", "timeout_seconds"}, "zap": {"timeout_seconds"},
+                 "testssl": {"default_port", "timeout_seconds"}}
 
 
 @bp.get("/settings/scanners")
@@ -89,8 +91,8 @@ def put_scanner_settings():
         return jsonify({"error": "unsupported settings"}), 400
     current = scan_settings.load()
     try:
-        patch = scan_settings.validate_defaults({k: v for k, v in payload.items() if k in ("scans", "nikto", "zap")})
-        for section in ("nuclei", "nikto", "nmap", "zap"):
+        patch = scan_settings.validate_defaults({k: v for k, v in payload.items() if k in ("scans", "nikto", "zap", "testssl")})
+        for section in ("nuclei", "nikto", "nmap", "zap", "testssl"):
             values = payload.get(section)
             if values is None:
                 continue
@@ -108,7 +110,9 @@ def put_scanner_settings():
                 if path is not None:
                     perl = (values.get("perl_path") or current["nikto"].get("perl_path")
                             or (registry.detect_perl(current).get("path")))
-                    path = registry.validate_path(kind, path, perl_path=perl)
+                    bash = (values.get("bash_path") or current["testssl"].get("bash_path")
+                            or (registry.detect_bash(current).get("path")))
+                    path = registry.validate_path(kind, path, perl_path=perl, bash_path=bash)
                 patch.setdefault(section, {})[field_name] = path
     except scan_settings.SettingsError as exc:
         return jsonify({"error": str(exc)}), 400

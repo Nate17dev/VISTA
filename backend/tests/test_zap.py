@@ -187,7 +187,7 @@ def test_bad_zap_options_are_refused_before_a_scan_starts(client, authorized_ass
 
 
 def test_zap_scanner_settings_validate_paths(client, monkeypatch):
-    monkeypatch.setattr(registry, "validate_path", lambda kind, path, perl_path=None: f"C:\\checked\\{kind}")
+    monkeypatch.setattr(registry, "validate_path", lambda kind, path, perl_path=None, bash_path=None: f"C:\\checked\\{kind}")
     body = client.put("/api/settings/scanners", json={"zap": {"path": "x", "java_path": "y", "timeout_seconds": 900}}).json
     assert body["zap"] == {"path": "C:\\checked\\zap", "java_path": "C:\\checked\\java", "timeout_seconds": 900}
     resp = client.put("/api/settings/scanners", json={"zap": {"timeout_seconds": 5}})

@@ -25,6 +25,7 @@ const ROLE: Record<string, string> = {
   nuclei: 'Template checks for known vulnerabilities; reports CVSS',
   nikto: 'Web server misconfiguration checks',
   zap: 'OWASP ZAP web application scan (baseline or active)',
+  testssl: 'TLS/SSL configuration and certificate analysis',
 };
 
 export function ToolsPage(): JSX.Element {

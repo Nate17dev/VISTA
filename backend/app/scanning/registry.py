@@ -31,6 +31,8 @@ EXPECTED_NAMES = {
     "perl": {"perl.exe", "perl"},
     "nikto": {"nikto.pl", "nikto"},
     "java": {"java.exe", "java"},
+    "testssl": {"testssl.sh", "testssl"},
+    "bash": {"bash.exe", "bash"},
 }
 
 _cache: dict = {"at": 0.0, "data": None}
@@ -206,12 +208,71 @@ def nikto_candidates(cfg: dict) -> tuple[list[str], list[str]]:
     return found, missing
 
 
+# ── Bash interpreter (for testssl.sh) ────────────────────────────────
+def _bash_extra() -> list[str]:
+    """Where a usable Bash is normally found when it is not on PATH. On
+    Windows this is Git for Windows, WSL, Cygwin or MSYS2; a packaged app
+    started from a desktop launcher gets a minimal PATH, so the common
+    locations are listed explicitly."""
+    if _WINDOWS:
+        pf, pf86 = (os.environ.get("ProgramFiles", r"C:\Program Files"),
+                    os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+        local = os.environ.get("LOCALAPPDATA", "")
+        return [os.path.join(pf, "Git", "bin", "bash.exe"), os.path.join(pf, "Git", "usr", "bin", "bash.exe"),
+                os.path.join(pf86, "Git", "bin", "bash.exe"),
+                os.path.join(local, "Programs", "Git", "bin", "bash.exe") if local else "",
+                os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "bash.exe"),  # WSL launcher
+                r"C:\cygwin64\bin\bash.exe", r"C:\msys64\usr\bin\bash.exe"]
+    return ["/bin/bash", "/usr/bin/bash", "/usr/local/bin/bash", "/opt/homebrew/bin/bash"]
+
+
+def bash_candidates(cfg: dict) -> list[str]:
+    return _existing([cfg["testssl"].get("bash_path"), _env_path("VISTA_BASH_PATH"), shutil.which("bash"), *_bash_extra()])
+
+
+# ── testssl.sh script ─────────────────────────────────────────────────
+def testssl_script_in(path: str | None) -> str | None:
+    """A configured testssl path may be the script itself or the install
+    folder of a testssl.sh checkout."""
+    if not path:
+        return None
+    path = os.path.normpath(os.path.expandvars(os.path.expanduser(str(path))))
+    if os.path.isdir(path):
+        inner = os.path.join(path, "testssl.sh")
+        return inner if os.path.isfile(inner) else None
+    return path
+
+
+def _testssl_roots() -> list[str]:
+    """Folders a testssl.sh checkout or download usually lands in."""
+    home = str(_home())
+    if _WINDOWS:
+        local = os.environ.get("LOCALAPPDATA", "")
+        bases = [r"C:\Tools", os.path.join(home, "Tools"), home, os.path.join(home, "Downloads"),
+                 os.path.join(local, "Programs") if local else "", r"C:\Program Files", "C:\\"]
+    else:
+        bases = [home, os.path.join(home, "tools"), os.path.join(home, "Tools"), "/opt", "/usr/local/share",
+                 "/usr/share", "/usr/local/bin"]
+    return sorted({r for b in bases if b for r in glob.glob(os.path.join(b, "testssl*")) if os.path.isdir(r)})
+
+
+def testssl_candidates(cfg: dict) -> list[str]:
+    in_roots = [testssl_script_in(r) for r in _testssl_roots()]
+    launchers = [] if _WINDOWS else ["/usr/bin/testssl", "/usr/local/bin/testssl", "/opt/homebrew/bin/testssl.sh"]
+    env = os.environ.get("VISTA_TESTSSL_PATH")
+    env = env if env and os.path.basename(env) != env else None
+    return _existing([testssl_script_in(cfg["testssl"].get("script_path")), testssl_script_in(env),
+                      shutil.which("testssl.sh"), shutil.which("testssl"), *launchers, *in_roots])
+
+
 # ── individual scanners ──────────────────────────────────────────────
 _NUCLEI_VERSION = re.compile(r"Nuclei Engine Version:\s*v?([\d.]+)", re.I)
 _TEMPLATES_VERSION = re.compile(r"nuclei-templates version:\s*v?([\d.]+)\s*\(([^)]+)\)", re.I)
 _NMAP_VERSION = re.compile(r"Nmap version\s+([\d.]+\w*)", re.I)
 _PERL_VERSION = re.compile(r"\(v(\d+\.\d+\.\d+)\)")
 _NIKTO_VERSION = re.compile(r"Nikto\s+(?:Version\s+|v)?(\d+\.\d+\.\d+)", re.I)
+_TESTSSL_VERSION = re.compile(r"testssl(?:\.sh)?\s+v?(\d+\.\d+[\w.]*)", re.I)
+_BASH_VERSION = re.compile(r"bash,?\s+version\s+(\d+\.\d+(?:\.\d+)?)", re.I)
 
 
 def parse_nuclei_version(text: str) -> str | None:
@@ -236,6 +297,16 @@ def parse_perl_version(text: str) -> str | None:
 
 def parse_nikto_version(text: str) -> str | None:
     m = _NIKTO_VERSION.search(text or "")
+    return m.group(1) if m else None
+
+
+def parse_testssl_version(text: str) -> str | None:
+    m = _TESTSSL_VERSION.search(_clean(text))
+    return m.group(1) if m else None
+
+
+def parse_bash_version(text: str) -> str | None:
+    m = _BASH_VERSION.search(text or "")
     return m.group(1) if m else None
 
 
@@ -372,6 +443,59 @@ def detect_nikto(cfg: dict) -> dict:
         if not ssl_ok:
             info.update(health="degraded", message="Perl module Net::SSLeay is missing: Nikto cannot test HTTPS targets. "
                                                    "Strawberry Perl includes it; with another Perl run: cpan Net::SSLeay")
+    return info
+
+
+# ── Bash and testssl.sh ───────────────────────────────────────────────
+def detect_bash(cfg: dict) -> dict:
+    info = {"available": False, "path": None, "version": None, "message": None}
+    for path in bash_candidates(cfg):
+        ok, out = probe([path, "--version"])
+        version = parse_bash_version(out)
+        if ok and version:
+            info.update(available=True, path=path, version=version)
+            return info
+    info["message"] = ("Bash was not found. testssl.sh runs under Bash; on Windows install Git for Windows "
+                       "(https://git-scm.com) or enable WSL, then set its path in Settings → Scanners.")
+    return info
+
+
+if _WINDOWS:
+    TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install Git for Windows (for Bash), download testssl.sh from "
+                            "https://github.com/drwetter/testssl.sh, then set its folder (or testssl.sh) in Settings → Scanners.")
+elif sys.platform == "darwin":
+    TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install it with Homebrew (brew install testssl), or download it from "
+                            "https://github.com/drwetter/testssl.sh and set its folder in Settings → Scanners.")
+else:
+    TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install it from your package manager (e.g. sudo apt install testssl.sh), "
+                            "or download it from https://github.com/drwetter/testssl.sh and set its folder in Settings → Scanners.")
+
+
+def detect_testssl(cfg: dict) -> dict:
+    bash = detect_bash(cfg)
+    info = {"name": "testssl", "label": "testssl.sh", "installed": False, "path": None, "version": None,
+            "health": "missing", "message": None, "bash": bash}
+    scripts = testssl_candidates(cfg)
+    if not scripts:
+        info["message"] = TESTSSL_INSTALL_HINT
+        return info
+    script = scripts[0]
+    info["path"] = script
+    readable, why = _file_readable(script)
+    if not readable:
+        info.update(health="blocked", message=why)
+        return info
+    needs_bash = script.lower().endswith(".sh")
+    if needs_bash and not bash["available"]:
+        info.update(health="error", message=bash["message"])
+        return info
+    args = [bash["path"], script, "--version"] if needs_bash else [script, "--version"]
+    ok, out = probe(args, cwd=os.path.dirname(script))
+    version = parse_testssl_version(out)
+    if not version:
+        info.update(health="error", message=f"testssl.sh did not report its version: {out[-300:] or 'no output'}")
+        return info
+    info.update(installed=True, version=version, health="ready")
     return info
 
 
@@ -593,6 +717,7 @@ NUCLEI_OPTIONS = {
     "always_excluded_tags": scan_settings.NUCLEI_ALWAYS_EXCLUDED_TAGS,
 }
 NIKTO_OPTIONS = {"ssl": ["auto", "force", "disable"], "port": {"min": 1, "max": 65535}, "timeout_seconds": {"min": 60, "max": 6 * 3600}}
+TESTSSL_OPTIONS = {"port": {"min": 1, "max": 65535}, "timeout_seconds": {"min": 60, "max": 6 * 3600}}
 
 
 ZAP_OPTIONS = {
@@ -608,15 +733,17 @@ ZAP_OPTIONS = {
 def detect_all() -> dict:
     cfg = scan_settings.load()
     nuclei, nikto, nmap, zap = detect_nuclei(cfg), detect_nikto(cfg), detect_nmap(cfg), detect_zap(cfg)
+    testssl = detect_testssl(cfg)
     nuclei["options"] = NUCLEI_OPTIONS
     nikto["options"] = {**NIKTO_OPTIONS, "formats": nikto["formats"] or ["csv"]}
     nmap["options"] = {}
     zap["options"] = ZAP_OPTIONS
+    testssl["options"] = TESTSSL_OPTIONS
     checked = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    for s in (nuclei, nikto, nmap, zap):
+    for s in (nuclei, nikto, nmap, zap, testssl):
         s["checked_at"] = checked
         s["available"] = s["health"] in ("ready", "degraded")
-    return {"scanners": [nuclei, nikto, nmap, zap], "checked_at": checked}
+    return {"scanners": [nuclei, nikto, nmap, zap, testssl], "checked_at": checked}
 
 
 def status(refresh: bool = False) -> dict:
@@ -652,10 +779,11 @@ SIGNATURES = {
     "nmap": (["-V"], parse_nmap_version),
     "perl": (["-v"], parse_perl_version),
     "java": (["-version"], parse_java_major),
+    "bash": (["--version"], parse_bash_version),
 }
 
 
-def validate_path(kind: str, path: str, perl_path: str | None = None) -> str:
+def validate_path(kind: str, path: str, perl_path: str | None = None, bash_path: str | None = None) -> str:
     """Returns the normalized path if it is the real tool, else raises
     SettingsError. The file must exist, have the expected name and answer a
     version probe with the tool's own signature."""
@@ -682,6 +810,12 @@ def validate_path(kind: str, path: str, perl_path: str | None = None) -> str:
             raise scan_settings.SettingsError("that folder has no nikto.pl (in it or in its program folder); "
                                               "if it was there before, antivirus may have removed it")
         p = script
+    if kind == "testssl" and os.path.isdir(p):
+        # the install folder is accepted; testssl.sh inside it is what gets stored
+        script = testssl_script_in(p)
+        if not script:
+            raise scan_settings.SettingsError("that folder has no testssl.sh")
+        p = script
     if os.path.basename(p).lower() not in EXPECTED_NAMES[kind]:
         raise scan_settings.SettingsError(f"expected a file named {' or '.join(sorted(EXPECTED_NAMES[kind]))}")
     if not os.path.isfile(p):
@@ -699,6 +833,20 @@ def validate_path(kind: str, path: str, perl_path: str | None = None) -> str:
         ok, out = probe(args, cwd=os.path.dirname(p))
         if not parse_nikto_version(out):
             raise scan_settings.SettingsError("that file did not identify itself as Nikto")
+        return p
+    if kind == "testssl":
+        readable, why = _file_readable(p)
+        if not readable:
+            raise scan_settings.SettingsError(why)
+        if p.lower().endswith(".sh"):
+            if not bash_path:
+                raise scan_settings.SettingsError("configure Bash first: testssl.sh runs under Bash")
+            args = [bash_path, p, "--version"]
+        else:
+            args = [p, "--version"]
+        ok, out = probe(args, cwd=os.path.dirname(p))
+        if not parse_testssl_version(out):
+            raise scan_settings.SettingsError("that file did not identify itself as testssl.sh")
         return p
     flags, parser = SIGNATURES[kind]
     ok, out = probe([p, *flags])
@@ -765,6 +913,17 @@ def diagnose(name: str) -> dict:
             checks.append(_check("Jar readable", readable, why))
         checks.append(_check(f"Java {ZAP_MIN_JAVA}+ available", java["available"],
                              f"Java {java['version']} at {java['path']}" if java["available"] else java["message"]))
+    elif name == "testssl":
+        info = detect_testssl(cfg)
+        bash = info["bash"]
+        checks.append(_check("Bash available", bash["available"],
+                             f"v{bash['version']} at {bash['path']}" if bash["available"] else bash["message"]))
+        checks.append(_check("testssl.sh found", bool(info["path"]), info["path"] or info["message"]))
+        if info["path"]:
+            readable, why = _file_readable(info["path"])
+            checks.append(_check("Script readable", readable, why))
+        checks.append(_check("testssl.sh runs and reports a version", bool(info["version"]),
+                             f"v{info['version']}" if info["version"] else info["message"]))
     else:
         raise KeyError(name)
     invalidate()

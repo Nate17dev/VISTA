@@ -20,15 +20,16 @@ from .. import audit
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import delta, discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, zap
+from . import delta, discovery, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
 log = logging.getLogger(__name__)
 
-SCANNERS = ("nuclei", "nikto", "nmap", "zap")
-# What runs when a request names no scanners. ZAP is opt-in: a spider and
-# passive scan take minutes, and its active mode sends attack payloads.
+SCANNERS = ("nuclei", "nikto", "nmap", "zap", "testssl")
+# What runs when a request names no scanners. ZAP and testssl are opt-in:
+# ZAP's spider and passive scan take minutes (and its active mode sends attack
+# payloads), and testssl needs its own binary, which is not always installed.
 DEFAULT_SCANNERS = ("nuclei", "nikto", "nmap")
 SEVERITY_WEIGHT = {"critical": 40, "high": 25, "medium": 10, "low": 4, "info": 1, "unclassified": 1}
 MAX_STRUCTURED_BYTES = 50 * 1024 * 1024
@@ -98,7 +99,7 @@ def prepare(payload: dict, asset_lookup) -> dict:
             raise SubmissionError(f"{info.get('label', name)} is unavailable: {info.get('message') or 'not installed'}", 409)
         try:
             jobs.append(_job_spec(name, target, options.get(name), cfg, info))
-        except (nuclei.OptionError, nikto.OptionError, zap.OptionError) as exc:
+        except (nuclei.OptionError, nikto.OptionError, zap.OptionError, testssl.OptionError) as exc:
             raise SubmissionError(str(exc)) from None
     return {"asset": asset, "target": target, "resolved": resolved, "jobs": jobs}
 
@@ -114,6 +115,10 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
         use_ssl = {"force": True, "disable": False}.get(opts.ssl, True if target.scheme == "https" else (False if target.scheme == "http" else None))
         config = {**opts.to_dict(), "port": port, "use_ssl": use_ssl}
         return {"scanner": "nikto", "target": target.host, "config": config}
+    if name == "testssl":
+        opts = testssl.parse_options(raw_options, cfg)
+        port = opts.port or target.effective_port or cfg["testssl"]["default_port"]
+        return {"scanner": "testssl", "target": target.host, "config": {**opts.to_dict(), "port": port}}
     if name == "zap":
         opts = zap.parse_options(raw_options, cfg)
         ajax = info.get("ajax_spider") or {}
@@ -437,6 +442,16 @@ def _execute(app, job_id: str) -> None:
                 if nikto.parse_text_line(line):
                     live[0] += 1
             stats = None
+        elif job.scanner == "testssl":
+            discovered = None
+            opts = testssl.TestsslOptions(**{k: v for k, v in config.items() if k in testssl.TestsslOptions.__dataclass_fields__})
+            output_file = _temp_path(job.id, "json", prefix="testssl")
+            args = testssl.build_command((info.get("bash") or {}).get("path"), info["path"], job.target,
+                                         config["port"], output_file, opts)
+            timeout = opts.timeout_seconds + 120   # testssl has no single time cap; this is the backstop
+            on_line = None   # findings come from the structured JSON file written at the end
+            stats = None
+            job.parser = "json"
         elif job.scanner == "zap":
             opts = zap.ZapOptions(**{k: v for k, v in config.items() if k in zap.ZapOptions.__dataclass_fields__})
             java = (info.get("java") or {}).get("path")
@@ -500,7 +515,7 @@ def _execute(app, job_id: str) -> None:
         result = process.run(args, key=job_id, timeout=timeout, on_line=on_line,
                              on_stderr=on_stderr if scanner == "nuclei" else None,
                              capture=scanner != "nuclei",
-                             cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap") else None,
+                             cwd=os.path.dirname(info["path"]) if scanner in ("nikto", "zap", "testssl") else None,
                              env=(registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto"
                                   else zap.process_env(dict(os.environ)) if scanner == "zap" else None))
         if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:
@@ -568,6 +583,27 @@ def _execute(app, job_id: str) -> None:
             db.session.commit()
             for f in findings:
                 sink.add(f)
+            sink.flush()
+        elif job.scanner == "testssl":
+            structured = None
+            if os.path.exists(output_file):
+                try:
+                    if os.path.getsize(output_file) <= MAX_STRUCTURED_BYTES:
+                        with open(output_file, encoding="utf-8", errors="replace") as fh:
+                            structured = fh.read()
+                    else:
+                        notes["structured_output"] = "too large to parse"
+                finally:
+                    try:
+                        os.remove(output_file)
+                    except OSError:
+                        pass
+            if structured and structured.strip():
+                try:
+                    for f in testssl.parse_json(structured):
+                        sink.add(f)
+                except ValueError as exc:
+                    notes["report_error"] = f"testssl output could not be read: {exc}"[:300]
             sink.flush()
         elif job.scanner == "zap":
             zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)

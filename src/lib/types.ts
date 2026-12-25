@@ -4,7 +4,7 @@
 /** Nikto reports no severity, so its findings are 'unclassified'. */
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'unclassified';
 export type Environment = 'production' | 'staging' | 'lab';
-export type ScannerName = 'nuclei' | 'nikto' | 'nmap' | 'zap';
+export type ScannerName = 'nuclei' | 'nikto' | 'nmap' | 'zap' | 'testssl';
 
 export interface Asset {
   id: string;
@@ -383,6 +383,8 @@ export interface ScannerInfo {
   } | null;
   perl?: { available: boolean; path: string | null; version: string | null; message: string | null };
   java?: { available: boolean; path: string | null; version: string | null; message: string | null };
+  /** testssl only: the Bash interpreter it runs under */
+  bash?: { available: boolean; path: string | null; version: string | null; message: string | null };
   /** ZAP only: whether its AJAX spider has a browser with a matching driver */
   ajax_spider?: {
     available: boolean;
@@ -400,6 +402,7 @@ export interface ScannerSettings {
   nikto: { script_path: string | null; perl_path: string | null; default_port: number; timeout_seconds: number };
   nmap: { path: string | null };
   zap: { path: string | null; java_path: string | null; timeout_seconds: number };
+  testssl: { script_path: string | null; bash_path: string | null; default_port: number; timeout_seconds: number };
   scans: { timeout_seconds: number; max_concurrent: number; default_severities: string[]; nuclei_rate_limit: number };
 }
 
@@ -488,6 +491,7 @@ export interface ScanOptions {
   };
   nikto?: { port?: number; ssl?: 'auto' | 'force' | 'disable'; timeout_seconds?: number };
   zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number; ajax_spider?: boolean; ajax_minutes?: number };
+  testssl?: { port?: number; timeout_seconds?: number };
 }
 
 /* ── PDF security scanner ───────────────────────────────────────── */

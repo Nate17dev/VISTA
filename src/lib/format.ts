@@ -51,6 +51,7 @@ export const SCANNER_LABEL: Record<ScannerName, string> = {
   nuclei: 'Nuclei',
   nikto: 'Nikto',
   zap: 'OWASP ZAP',
+  testssl: 'testssl.sh',
 };
 
 /** 0 = most severe; follows SEVERITIES. */

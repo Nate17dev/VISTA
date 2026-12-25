@@ -41,6 +41,7 @@ DEFAULTS = {
     "nikto": {"script_path": None, "perl_path": None, "default_port": 80, "timeout_seconds": 1200},
     "nmap": {"path": None},
     "zap": {"path": None, "java_path": None, "timeout_seconds": 1800},
+    "testssl": {"script_path": None, "bash_path": None, "default_port": 443, "timeout_seconds": 1200},
     "scans": {
         "timeout_seconds": 1800,
         "max_concurrent": 2,
@@ -152,6 +153,16 @@ def validate_defaults(patch: dict) -> dict:
             raise SettingsError("zap must be an object")
         if "timeout_seconds" in zap:
             out["zap"] = {"timeout_seconds": _int(zap["timeout_seconds"], "ZAP timeout", 300, 6 * 3600)}
+    testssl = patch.get("testssl")
+    if testssl is not None:
+        if not isinstance(testssl, dict):
+            raise SettingsError("testssl must be an object")
+        t = {}
+        if "default_port" in testssl:
+            t["default_port"] = _int(testssl["default_port"], "default port", 1, 65535)
+        if "timeout_seconds" in testssl:
+            t["timeout_seconds"] = _int(testssl["timeout_seconds"], "testssl timeout", 60, 6 * 3600)
+        out["testssl"] = t
     security = patch.get("security")
     if security is not None:
         if not isinstance(security, dict) or not isinstance(security.get("lab_targets", []), list):
