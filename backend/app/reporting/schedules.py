@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .. import audit, scheduling
+from .. import audit, notify, scheduling
 from ..models import ReportSchedule, Scan, db, utcnow
 from . import options as report_options
 from .generate import FORMATS, choices as option_choices, render
@@ -90,6 +90,12 @@ def run(app, row: ReportSchedule, *, actor: str | None = None, now: datetime | N
             audit.record("report", "failed", f"Scheduled report “{row.name}” failed: {str(exc)[:200]}",
                          actor=actor, level="warning")
     db.session.commit()
+    # Skipped runs are routine and stay quiet. The exception text of a failure
+    # can hold local paths, so it stays in the activity log.
+    if row.last_status == "generated":
+        notify.report(app, f"scheduled report “{row.name}” is ready: {row.last_report}", scan.id)
+    elif row.last_status == "failed":
+        notify.report(app, f"scheduled report “{row.name}” failed. Details are in VISTA's activity log.")
     return row
 
 

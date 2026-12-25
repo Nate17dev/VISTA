@@ -16,7 +16,9 @@ import shutil
 import threading
 import time
 
-from .. import audit
+from flask import current_app
+
+from .. import audit, notify
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
@@ -727,24 +729,27 @@ def _finalize(scan_id: str) -> None:
                  + (f", score {scan.core_score}" if scan.core_score is not None else "")
                  + (f" ({scan.error})" if scan.error else ""),
                  ref_type="scan", ref_id=scan.id, level="info" if scan.status == "completed" else "warning")
-    if scan.status in ("completed", "partial"):
-        _alert_new_findings(scan)
+    alert = _alert_new_findings(scan) if scan.status in ("completed", "partial") else None
     db.session.commit()
+    if alert:
+        notify.new_findings(current_app._get_current_object(), *alert, scan.id)
 
 
-def _alert_new_findings(scan: Scan) -> None:
+def _alert_new_findings(scan: Scan) -> tuple[str, dict] | None:
     """When a re-scan of an asset turns up findings that were not in the
     previous scan, record an alert. The first scan of an asset (no previous
-    scan) is a baseline and raises no alert. Alerting never breaks finalize."""
+    scan) is a baseline and raises no alert. Alerting never breaks finalize.
+    Returns the alert text and its counts by severity, or None."""
     try:
         d = delta.compute(scan)
         if d["baseline"] or not d["counts"]["new"]:
-            return
-        audit.record("scan", "new_findings",
-                     delta.alert_message(d, scan.requested_target or scan.target),
-                     ref_type="scan", ref_id=scan.id, level="warning")
+            return None
+        text = delta.alert_message(d, scan.requested_target or scan.target)
+        audit.record("scan", "new_findings", text, ref_type="scan", ref_id=scan.id, level="warning")
+        return text, delta.new_by_severity(d)
     except Exception:
         log.exception("new-finding alert failed for scan %s", scan.id)
+        return None
 
 
 def cancel_job(job: ScanJob) -> ScanJob:

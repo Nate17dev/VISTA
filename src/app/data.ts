@@ -43,6 +43,7 @@ export const useReportSchedules = () => useQuery(paths.reportSchedules, api.repo
 export const useScanSchedules = () => useQuery(paths.scanSchedules, api.scanSchedules);
 export const useScannerSettings = () => useQuery(paths.scannerSettings, api.scannerSettings);
 export const useSecuritySettings = () => useQuery(paths.securitySettings, api.securitySettings);
+export const useNotificationSettings = () => useQuery(paths.notificationSettings, api.notificationSettings);
 export const useDatabase = () => useQuery(paths.database, api.database);
 export const useLogs = (lines = 200) => useQuery(paths.logs(lines), () => api.logs(lines));
 export const useFinding = (id: string | null) => useQuery(id ? paths.finding(id) : null, () => api.finding(id as string));

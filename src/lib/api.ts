@@ -39,6 +39,7 @@ import type {
   ScanJob,
   ScannerInfo,
   ScannerName,
+  NotificationSettings,
   ScannerSettings,
   ScanOptions,
   SecuritySettings,
@@ -125,6 +126,7 @@ export const paths = {
   scanners: '/api/scanners',
   scannerSettings: '/api/settings/scanners',
   securitySettings: '/api/settings/security',
+  notificationSettings: '/api/settings/notifications',
   database: '/api/system/database',
   logs: (lines: number) => `/api/system/logs?lines=${lines}`,
   assets: '/api/assets',
@@ -205,6 +207,10 @@ export const api = {
   securitySettings: () => request<SecuritySettings>('GET', paths.securitySettings),
   saveSecuritySettings: (labTargets: string[], actor?: string) =>
     request<SecuritySettings>('PUT', paths.securitySettings, { lab_targets: labTargets, actor }),
+  notificationSettings: () => request<NotificationSettings>('GET', paths.notificationSettings),
+  saveNotificationSettings: (patch: Partial<NotificationSettings['settings']> & { actor?: string }) =>
+    request<NotificationSettings>('PUT', paths.notificationSettings, patch),
+  testNotification: (actor?: string) => request<{ ok: true }>('POST', `${paths.notificationSettings}/test`, { actor }),
   database: () => request<DatabaseInfo>('GET', paths.database),
   logs: (lines = 200) => request<{ path: string; lines: string[] }>('GET', paths.logs(lines)),
 

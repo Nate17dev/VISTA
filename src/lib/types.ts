@@ -410,6 +410,12 @@ export interface SecuritySettings {
   lab_targets: string[];
 }
 
+export interface NotificationSettings {
+  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean };
+  /** Whether a usable webhook URL is present. The URL itself never reaches the console. */
+  webhook: { configured: boolean; problem: string | null; variable: string; expected_path: string };
+}
+
 export interface DatabaseInfo {
   engine: string;
   path: string | null;
