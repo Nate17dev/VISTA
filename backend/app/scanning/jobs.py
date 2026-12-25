@@ -728,6 +728,8 @@ def _execute(app, job_id: str) -> None:
                 notes["failed_jobs"] = zap_progress.failed
         elif job.scanner == "nmap":
             ports = nmap.parse_ports(result.stdout)
+            # coverage.py compares these with what the other scanners tested
+            notes["open_ports"] = [{"port": p["port"], "service": p["service"]} for p in ports[:200]]
             scan = job.scan
             scan.open_ports = max(scan.open_ports or 0, len(ports))
             db.session.commit()

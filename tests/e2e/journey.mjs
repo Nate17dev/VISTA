@@ -348,6 +348,7 @@ await step('routes: every section renders, legacy links redirect', async () => {
   const routes = [
     ['#/dashboard', 'Command Center'],
     ['#/scans', 'Scanning'],
+    ['#/blind-spots', 'Blind Spots'],
     ['#/assets', 'Assets'],
     ['#/attack-surface', 'Attack Surface'],
     ['#/vulnerabilities', 'Vulnerabilities'],

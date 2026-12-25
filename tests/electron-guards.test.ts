@@ -120,6 +120,9 @@ describe('backend IPC allowlist', () => {
     // site logins
     ['GET', '/api/settings/logins'],
     ['POST', '/api/settings/logins/staging_2/check'],
+    ['GET', '/api/coverage'],
+    ['GET', '/api/scans/3f2b8c1e-0000-4000-8000-000000000000/coverage'],
+    ['GET', '/api/scans/3f2b8c1e-0000-4000-8000-000000000000/delta'],
   ];
   for (const [method, path] of allowed) {
     test(`allows ${method} ${path}`, () => assert.ok(isAllowedCall(method, path)));
@@ -132,6 +135,8 @@ describe('backend IPC allowlist', () => {
     ['GET', 'http://example.com/api/scans'], // absolute URL
     ['GET', '/api/findings?severity=high&x=1'], // extra query
     ['PATCH', '/api/scans'],
+    ['POST', '/api/coverage'],
+    ['GET', '/api/scans/abc/coverage/x'],
     ['GET', '/api/unknown'],
     ['get', '/api/scans'], // exact verbs only
     [42, '/api/scans'],

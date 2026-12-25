@@ -12,7 +12,7 @@ import logging
 from flask import Blueprint, current_app, jsonify, request
 
 from ..models import db, Asset, Scan, ScanJob
-from ..scanning import delta as scan_delta_mod, jobs
+from ..scanning import coverage, delta as scan_delta_mod, jobs
 from ..security import InvalidTarget, normalize_target
 
 log = logging.getLogger(__name__)
@@ -103,3 +103,13 @@ def scan_delta(scan_id):
     if not scan:
         return jsonify({"error": "not found"}), 404
     return jsonify(scan_delta_mod.compute(scan))
+
+
+@bp.get("/<scan_id>/coverage")
+def scan_coverage(scan_id):
+    """What this scan did not check. `areas` is null for scans recorded
+    before scan jobs existed: their coverage is not known."""
+    scan = db.session.get(Scan, scan_id)
+    if not scan:
+        return jsonify({"error": "not found"}), 404
+    return jsonify(coverage.for_scan(scan) or {"areas": None, "counts": None})

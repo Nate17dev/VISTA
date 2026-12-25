@@ -6,6 +6,7 @@ import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn, formatDateTime, SCANNER_LABEL } from '@/lib/format';
 import { isFolderScanner, SCANNER_ORDER } from '@/lib/pipeline';
+import type { ScanPreset } from '@/lib/coverage';
 import { invalidate } from '@/lib/query';
 import { urlOnHost } from '@/lib/targets';
 import type { ScannerName, ScanOptions, ScanSchedule, ScheduleCadence } from '@/lib/types';
@@ -38,7 +39,7 @@ const originOf = (url: string): string | null => {
  * Both go through the same backend checks; a schedule's permission is a
  * standing one, tied to the asset's authorization reference. */
 
-export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editing = null }: { open: boolean; onClose: () => void; assetId?: string; initialMode?: LaunchMode; editing?: ScanSchedule | null }): JSX.Element {
+export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editing = null, preset = null }: { open: boolean; onClose: () => void; assetId?: string; initialMode?: LaunchMode; editing?: ScanSchedule | null; preset?: ScanPreset | null }): JSX.Element {
   const navigate = useNavigate();
   const toast = useToast();
   const { operator } = useSession();
@@ -106,7 +107,16 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setHour(1);
     // Default: every available scanner except the opt-in ones (ZAP takes minutes; testssl needs its own binary).
     setChosen(new Set(SCANNER_ORDER.filter((s) => s !== 'zap' && s !== 'testssl' && available.has(s))));
-  }, [open, assetId, authorized, available, editing, initialMode]);
+    if (preset) {
+      // From Blind Spots: only a starting point, shown here for review before anything runs.
+      setChosen(new Set(preset.scanners.filter((s) => available.has(s))));
+      setUrl(preset.target);
+      setLogin(preset.login);
+      setZapMode(preset.zapActive ? 'active' : 'baseline');
+      setIncludeDev(preset.includeDev);
+      if (preset.allSeverities) setSeverities(new Set(['critical', 'high', 'medium', 'low']));
+    }
+  }, [open, assetId, authorized, available, editing, initialMode, preset]);
 
   const asset = authorized.find((a) => a.id === selectedAsset);
   const folder = asset?.kind === 'folder';

@@ -15,9 +15,10 @@ import copy
 from dataclasses import dataclass, field
 
 AUDIENCES = ("technical", "executive")
-SECTIONS = ("scanners", "findings", "ai", "remediation", "verification", "timeline")
+SECTIONS = ("scanners", "findings", "ai", "remediation", "verification", "coverage", "timeline")
 SECTION_LABEL = {"scanners": "Scanners and configuration", "findings": "Findings", "ai": "AI analysis",
-                 "remediation": "Remediation plans", "verification": "Verification", "timeline": "Audit timeline"}
+                 "remediation": "Remediation plans", "verification": "Verification", "coverage": "Blind spots",
+                 "timeline": "Audit timeline"}
 EXECUTIVE_DROPS = ("scanners", "timeline")
 
 
@@ -91,6 +92,11 @@ def apply(data: dict, opts: ReportOptions) -> dict:
     sections = opts.sections
     if "scanners" not in sections:
         out.pop("scanners", None)
+    if "coverage" not in sections:
+        out.pop("coverage", None)
+    elif opts.audience == "executive" and out.get("coverage"):
+        for area in out["coverage"]["areas"]:   # recorded scanner output stays in the technical report
+            area["gaps"] = [{"text": g["text"], "detail": None} for g in area["gaps"]]
     if "timeline" not in sections:
         out.pop("timeline", None)
     if "remediation" not in sections:

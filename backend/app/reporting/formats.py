@@ -14,6 +14,10 @@ from .options import SECTION_LABEL, included
 SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
                     "info": "#6b7a90", "unclassified": "#6b7a90"}
 
+COVERAGE_STATE = {"checked": "Checked", "partial": "Partly checked", "outdated": "Out of date", "not_checked": "Not checked",
+                  "unknown": "Unknown", "not_applicable": "Nothing to check"}
+COVERAGE_INTRO = "What this scan did and did not look at. No finding in an unchecked area does not mean it is safe."
+
 
 def _e(value, fallback: str = UNAVAILABLE) -> str:
     if value is None or value == "" or value == []:
@@ -111,6 +115,13 @@ def to_html(data: dict) -> str:
                              + (f" - {_e(steps)}" if steps else "") + "</p>")
             block.append("</div>")
             parts.append("".join(block))
+    if data.get("coverage"):
+        rows = "".join(f"<tr><td>{_e(a['label'])}</td><td>{_e(COVERAGE_STATE[a['state']])}</td><td>"
+                       + ("<br>".join([_e(g["text"]) + (f" <span class='note'>{_e(g['detail'])}</span>" if g.get("detail") else "")
+                                       for g in a["gaps"]] + [f"<span class='note'>{_e(n)}</span>" for n in a["notes"]]) or "-")
+                       + "</td></tr>" for a in data["coverage"]["areas"])
+        parts += ["<h2>Blind spots</h2>", f"<p>{_e(COVERAGE_INTRO)}</p>",
+                  f"<table><thead><tr><th>Area</th><th>State</th><th>What is missing</th></tr></thead><tbody>{rows}</tbody></table>"]
     if "timeline" in data:
         rows = "".join(f"<tr><td>{_e((e['ts'] or '')[:19].replace('T', ' '))}</td><td>{_e(e['kind'])} · {_e(e['action'])}</td>"
                        f"<td>{_e(e['actor'], 'system')}</td><td>{_e(e['message'])}</td></tr>" for e in data["timeline"])

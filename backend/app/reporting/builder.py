@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from ..models import Event, Remediation, Scan
 from ..ops import epss, kev
+from ..scanning import coverage
 
 UNAVAILABLE = "Not available"
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info", "unclassified"]
@@ -77,6 +78,7 @@ def build(scan: Scan) -> dict:
                      for j in scan.jobs],
         "summary": {"findings": len(findings), "severity": severity, "cvss": cvss},
         "findings": [],
+        "coverage": _coverage(scan),
     }
     remediations = [r for r in (remediation_for(f) for f in findings) if r]
     data["remediation_summary"] = _count([r["status"] for r in remediations])
@@ -116,6 +118,15 @@ def build(scan: Scan) -> dict:
     return data
 
 
+def _coverage(scan: Scan) -> dict | None:
+    """What this scan left unchecked, without the console's suggested fixes."""
+    result = None if scan.status in ("pending", "running") else coverage.for_scan(scan)
+    if result:
+        result["areas"] = [{k: a[k] for k in ("label", "scanner", "state", "gaps", "notes")} for a in result["areas"]]
+        result["sentence"] = coverage.sentence(result)
+    return result
+
+
 def _count(values) -> dict:
     out: dict[str, int] = {}
     for v in values:
@@ -143,6 +154,8 @@ def executive_summary(data: dict, findings) -> dict:
     failed = [s["scanner"] for s in data["scanners"] if s["status"] != "completed"]
     if failed:
         parts.append(f"Not every scanner completed ({', '.join(failed)}), so the results may be incomplete.")
+    if data.get("coverage"):
+        parts.append(data["coverage"]["sentence"])
     top = [f for f in findings if f.severity in ("critical", "high")][:3]
     if top:
         parts.append("Most urgent: " + "; ".join(f"{f.title} ({f.severity})" for f in top) + ".")

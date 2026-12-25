@@ -29,6 +29,7 @@ export const SECTION_LABEL: Record<ReportSection, string> = {
   ai: 'AI analysis',
   remediation: 'Remediation plans',
   verification: 'Verification',
+  coverage: 'Blind spots',
   timeline: 'Audit timeline',
 };
 /** Sections the executive audience leaves out (the backend drops them too). */

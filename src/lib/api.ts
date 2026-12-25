@@ -18,6 +18,8 @@ import type {
   EventKind,
   Finding,
   ScanDelta,
+  ScanCoverage,
+  CoverageReport,
   IntelUpdate,
   EpssStatus,
   KevStatus,
@@ -136,6 +138,8 @@ export const paths = {
   scan: (id: string) => `/api/scans/${id}`,
   scanFindings: (id: string) => `/api/scans/${id}/findings`,
   scanDelta: (id: string) => `/api/scans/${id}/delta`,
+  scanCoverage: (id: string) => `/api/scans/${id}/coverage`,
+  coverage: '/api/coverage',
   findings: '/api/findings',
   finding: (id: string) => `/api/findings/${id}`,
   analysis: (id: string) => `/api/findings/${id}/analysis`,
@@ -265,6 +269,8 @@ export const api = {
   runScanSchedule: (id: string, actor?: string) => request<ScanSchedule>('POST', `${paths.scanSchedules}/${id}/run`, { actor }),
   cancelJob: (id: string) => request<ScanJob>('DELETE', `/api/scans/jobs/${id}`),
   scanFindings: (id: string) => request<Finding[]>('GET', paths.scanFindings(id)),
+  scanCoverage: (id: string) => request<ScanCoverage>('GET', paths.scanCoverage(id)),
+  coverage: () => request<CoverageReport>('GET', paths.coverage),
   scanDelta: (id: string) => request<ScanDelta>('GET', paths.scanDelta(id)),
 
   // findings

@@ -1,6 +1,6 @@
 import { ApiError } from '@/lib/api';
 import type { HttpMethod } from '@/lib/bridge';
-import type { ActivityEvent, Asset, Finding, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
+import type { ActivityEvent, Asset, CoverageArea, CoverageCounts, CoverageReport, CoverageState, Finding, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
 import { MOCK_RECON_RANGES, MOCK_RECON_SWEEPS, MOCK_RECON_VIEWS } from './mock/recon';
 import { demoScanSchedules } from './mock/schedules';
 import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_RUNNING_FINDINGS, DEMO_SCANS } from './reference';
@@ -117,6 +117,38 @@ function demoWorkflowEvents(): ActivityEvent[] {
   return out;
 }
 
+const DEMO_AREAS: [string, string, ScannerName][] = [
+  ['services', 'Open ports and services', 'nmap'],
+  ['vulnerabilities', 'Known vulnerabilities', 'nuclei'],
+  ['web_server', 'Web server setup', 'nikto'],
+  ['web_app', 'Web application', 'zap'],
+  ['encryption', 'Encryption (TLS)', 'testssl'],
+];
+
+/** Which sample scans covered what. Simpler than the backend's rules, which
+ * need options and warnings the sample scans do not have. */
+function demoCoverage(list: Scan[]): { areas: CoverageArea[]; counts: CoverageCounts } {
+  const areas = DEMO_AREAS.map(([id, label, scanner]): CoverageArea => {
+    const scan = list.find((s) => s.jobs?.some((j) => j.scanner === scanner && j.status === 'completed'));
+    return {
+      id,
+      label,
+      scanner,
+      state: scan ? 'checked' : 'not_checked',
+      gaps: scan ? [] : [{ text: 'No sample scan has looked at this.', detail: null }],
+      notes: [],
+      checked_at: scan?.finished_at ?? null,
+      scan_id: scan?.id ?? null,
+      fix: null,
+    };
+  });
+  const count = (state: CoverageState): number => areas.filter((a) => a.state === state).length;
+  return {
+    areas,
+    counts: { checked: count('checked'), partial: 0, outdated: 0, not_checked: count('not_checked'), unknown: 0, not_applicable: 0, total: areas.length },
+  };
+}
+
 const notFound = (): never => {
   throw new ApiError(404, 'not found');
 };
@@ -149,6 +181,17 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
     }
     if (route === '/api/assets') return assets;
     if (route === '/api/scans') return scans;
+    if (route === '/api/coverage') {
+      const report: CoverageReport = {
+        max_age_days: 30,
+        assets: assets.map((a) => ({
+          asset: { id: a.id, name: a.name, host: a.host, kind: a.kind ?? 'host', environment: a.environment, authorized: a.authorized },
+          ...demoCoverage(scans.filter((s) => s.asset_id === a.id)),
+        })),
+      };
+      return report;
+    }
+    if ((m = /^\/api\/scans\/([^/]+)\/coverage$/.exec(route))) return demoCoverage(scans.filter((s) => s.id === m![1]));
     if (route === '/api/scans/schedules') return demoScanSchedules(assets);
     if ((m = /^\/api\/scans\/([^/]+)$/.exec(route))) return scans.find((s) => s.id === m![1]) ?? notFound();
     if ((m = /^\/api\/scans\/([^/]+)\/findings$/.exec(route))) return findings.filter((f) => f.scan_id === m![1]);

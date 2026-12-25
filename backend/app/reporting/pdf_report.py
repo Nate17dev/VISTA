@@ -16,6 +16,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocT
 from PIL import Image  # noqa: F401
 
 from .builder import UNAVAILABLE
+from .formats import COVERAGE_INTRO, COVERAGE_STATE
 from .options import SECTION_LABEL
 
 SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
@@ -136,6 +137,16 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
         block.append(Spacer(1, 8))
         story.append(KeepTogether(block[:2]))
         story += block[2:]
+
+    if data.get("coverage"):
+        story += [Spacer(1, 10), Paragraph("Blind spots", styles["Heading2"]), Paragraph(COVERAGE_INTRO, body)]
+        rows = [["Area", "State", "What is missing"]]
+        for a in data["coverage"]["areas"]:
+            lines = [_t(g["text"]) + (f" {_t(g['detail'])}" if g.get("detail") else "") for g in a["gaps"]]
+            lines += [f"<i>{_t(n)}</i>" for n in a["notes"]]
+            rows.append([Paragraph(_t(a["label"]), small), Paragraph(COVERAGE_STATE[a["state"]], small),
+                         Paragraph("<br/>".join(lines) or "-", small)])
+        story.append(_table(rows, [44 * mm, 28 * mm, 106 * mm]))
 
     events = data.get("timeline") or []
     if "timeline" in data:

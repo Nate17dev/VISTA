@@ -24,6 +24,46 @@ export interface Asset {
   os?: AssetOS | null;
 }
 
+export type CoverageState = 'checked' | 'partial' | 'outdated' | 'not_checked' | 'unknown' | 'not_applicable';
+
+/** One thing that can be checked on an asset (backend scanning/coverage.py). */
+export interface CoverageArea {
+  id: string;
+  label: string;
+  scanner: ScannerName | null;
+  state: CoverageState;
+  /** `text` is VISTA's wording; `detail` is what the scanner itself recorded. */
+  gaps: { text: string; detail: string | null }[];
+  notes: string[];
+  checked_at: string | null;
+  scan_id: string | null;
+  /** What a scan that closes the gap needs, or null when there is nothing to check. */
+  fix: {
+    scanners: ScannerName[];
+    target: string | null;
+    options: { zap_mode?: 'active'; include_dev?: true; all_severities?: true; login?: true };
+  } | null;
+}
+
+export type CoverageCounts = Record<CoverageState | 'total', number>;
+
+export interface AssetCoverage {
+  asset: Pick<Asset, 'id' | 'name' | 'host' | 'environment' | 'authorized'> & { kind: 'host' | 'folder' };
+  areas: CoverageArea[];
+  counts: CoverageCounts;
+}
+
+export interface CoverageReport {
+  max_age_days: number;
+  assets: AssetCoverage[];
+}
+
+/** `areas` is null for scans recorded before scan jobs existed. */
+export interface ScanCoverage {
+  areas: CoverageArea[] | null;
+  counts: CoverageCounts | null;
+}
+
 export interface AssetOS {
   name: string;
   source: 'operator' | 'nmap';
@@ -497,7 +537,7 @@ export interface ChatReply {
 
 export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';
 export type ReportAudience = 'technical' | 'executive';
-export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'timeline'] as const;
+export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'coverage', 'timeline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 export interface ReportOptions {
   audience: ReportAudience;

@@ -13,6 +13,7 @@ const named = <K extends string>(loader: () => Promise<Record<K, () => JSX.Eleme
 
 const DashboardPage = named(() => import('@/pages/Dashboard'), 'DashboardPage');
 const ScansPage = named(() => import('@/pages/Scans'), 'ScansPage');
+const CoveragePage = named(() => import('@/pages/Coverage'), 'CoveragePage');
 const AssetsPage = named(() => import('@/pages/Assets'), 'AssetsPage');
 const VulnerabilitiesPage = named(() => import('@/pages/Vulnerabilities'), 'VulnerabilitiesPage');
 const AnalystPage = named(() => import('@/pages/Analyst'), 'AnalystPage');
@@ -40,6 +41,7 @@ function Routed(): JSX.Element {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/scans" element={<ScansPage />} />
           <Route path="/scans/:scanId" element={<ScansPage />} />
+          <Route path="/blind-spots" element={<CoveragePage />} />
           <Route path="/assets" element={<AssetsPage />} />
           <Route path="/vulnerabilities" element={<VulnerabilitiesPage />} />
           <Route path="/vulnerabilities/:findingId" element={<VulnerabilitiesPage />} />

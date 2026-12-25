@@ -62,6 +62,11 @@ export const useScanFindings = (scanId: string | null) =>
   useQuery(scanId ? paths.scanFindings(scanId) : null, () => api.scanFindings(scanId as string));
 
 /** What changed versus the previous finished scan of the same asset. */
+/** What has not been checked, per asset. Follows scans that finish elsewhere. */
+export const useCoverage = () => useQuery(paths.coverage, api.coverage, { poll: 20_000 });
+export const useScanCoverage = (scanId: string | null) =>
+  useQuery(scanId ? paths.scanCoverage(scanId) : null, () => api.scanCoverage(scanId as string));
+
 export const useScanDelta = (scanId: string | null) =>
   useQuery(scanId ? paths.scanDelta(scanId) : null, () => api.scanDelta(scanId as string));
 

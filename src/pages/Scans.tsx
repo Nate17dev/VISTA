@@ -1,3 +1,4 @@
+import { CoverageList } from './shared/CoverageList';
 import { StageTrack } from '@/components/StageTrack';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -9,11 +10,12 @@ import { HudFrame } from '@/components/HudFrame';
 import { ScanPipeline } from '@/components/ScanPipeline';
 import { ScanRadar } from '@/components/ScanRadar';
 import { SeverityStrip } from '@/components/SeverityStrip';
-import { isActiveScan, useActivity, useFindings, useRemediations, useScanDelta, useScanFindings, useScanners, useScans } from '@/app/data';
+import { isActiveScan, useActivity, useFindings, useRemediations, useScanCoverage, useScanDelta, useScanFindings, useScanners, useScans } from '@/app/data';
 import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, cn, duration, formatDateTime, scoreTone, SCANNER_LABEL, seconds, severityCounts, timeAgo } from '@/lib/format';
 import { jobDetail, jobPercent, pipelineFor, scanPercent } from '@/lib/pipeline';
+import { coverageLine, PRESET_KEYS, presetFrom } from '@/lib/coverage';
 import { rank } from '@/lib/priority';
 import { invalidate } from '@/lib/query';
 import type { Scan, ScanDelta, ScanJob, ScanSchedule, ScanStatus } from '@/lib/types';
@@ -58,8 +60,9 @@ export function ScansPage(): JSX.Element {
   };
   const scheduling = params.get('mode') === 'schedule';
   const setLaunching = (on: boolean, schedule = false): void =>
-    set({ new: on ? '1' : null, asset: on ? params.get('asset') : null, mode: on && schedule ? 'schedule' : null });
+    set({ new: on ? '1' : null, asset: on ? params.get('asset') : null, mode: on && schedule ? 'schedule' : null, ...(on ? {} : Object.fromEntries(PRESET_KEYS.map((k) => [k, null]))) });
   const [editing, setEditing] = useState<ScanSchedule | null>(null);
+  const preset = useMemo(() => presetFrom(params), [params]);
 
   return (
     <>
@@ -70,7 +73,7 @@ export function ScansPage(): JSX.Element {
       ) : (
         <ScanningCenter view={view === 'radar' ? 'radar' : 'chamber'} onView={(v) => set({ view: v === 'chamber' ? null : v })} onHistory={() => set({ view: 'history' })} onLaunch={() => setLaunching(true)} />
       )}
-      <LaunchScan open={launching} onClose={() => setLaunching(false)} assetId={params.get('asset') ?? undefined} initialMode={scheduling ? 'schedule' : 'now'} />
+      <LaunchScan open={launching} onClose={() => setLaunching(false)} assetId={params.get('asset') ?? undefined} initialMode={scheduling ? 'schedule' : 'now'} preset={preset} />
       <LaunchScan open={editing !== null} onClose={() => setEditing(null)} editing={editing} />
     </>
   );
@@ -293,6 +296,27 @@ function Score({ value }: { value: number | null }): JSX.Element {
 
 /** "Since last scan" — new / fixed / still-present versus the previous scan of
  *  the same asset. Something no stateless scanner wrapper can show. */
+/** What this scan did not look at, so its findings are read for what they are. */
+function ScanCoverageCard({ scanId }: { scanId: string }): JSX.Element | null {
+  const { data } = useScanCoverage(scanId);
+  if (!data?.areas || !data.counts) return null;
+  const open = data.areas.filter((a) => a.state !== 'checked');
+  return (
+    <Card>
+      <CardHeader
+        title="Not checked by this scan"
+        subtitle={coverageLine(data.counts)}
+        actions={
+          <Link to="/blind-spots" className="text-xs text-accent hover:underline">
+            All blind spots
+          </Link>
+        }
+      />
+      <CoverageList areas={open} empty={<EmptyState title="Nothing left out" body="This scan covered every area VISTA can check." />} />
+    </Card>
+  );
+}
+
 function ScanDeltaCard({ scanId }: { scanId: string }): JSX.Element | null {
   const delta = useScanDelta(scanId);
   const d: ScanDelta | undefined = delta.data ?? undefined;
@@ -519,6 +543,8 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
                     </ul>
                   )}
                 </Card>
+
+                {!isActiveScan(scan) && <ScanCoverageCard scanId={scan.id} />}
 
                 <Card>
                   <CardHeader title="Scan timeline" subtitle="From the audit log" />

@@ -1,4 +1,4 @@
-import { Activity, Clock, Cpu, Database, FileSearch, FileText, Gauge, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, Clock, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
 
 export type BadgeKey = 'assets' | 'runningScans' | 'openFindings' | 'remediations';
 
@@ -35,7 +35,10 @@ export const NAV: NavGroup[] = [
   {
     label: 'Scan',
     step: '02',
-    items: [{ to: '/scans', label: 'Scanning', icon: Activity, description: 'Launch scans and watch them run', badge: 'runningScans' }],
+    items: [
+      { to: '/scans', label: 'Scanning', icon: Activity, description: 'Launch scans and watch them run', badge: 'runningScans' },
+      { to: '/blind-spots', label: 'Blind Spots', icon: EyeOff, description: 'What has not been checked yet' },
+    ],
   },
   {
     label: 'Analyze',
