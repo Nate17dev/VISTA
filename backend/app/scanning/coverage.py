@@ -182,7 +182,7 @@ def _untested(ports, jobs, scanners, wanted, now, max_age) -> list[int]:
 def _area(key, label, scanner, jobs, now, max_age) -> dict:
     mine = [j for j in jobs if j.scanner == scanner]
     area = {"id": key, "label": label, "scanner": scanner, "state": "not_checked", "gaps": [], "notes": [],
-            "checked_at": None, "scan_id": None, "fix": {"scanners": [scanner], "target": None, "options": {}}}
+            "checked_at": None, "scan_id": None, "untested_ports": None, "fix": {"scanners": [scanner], "target": None, "options": {}}}
     chosen = _best_per_port(mine, now, max_age)
     newest = max(mine, key=_when, default=None)
     failed = newest is not None and newest not in chosen and newest.status in ("failed", "cancelled")
@@ -235,6 +235,7 @@ def _apply_ports(areas: dict, host: str, jobs, now, max_age) -> None:
     if not any(map(_is_tls, services)):
         _not_applicable(areas["encryption"], "nmap found no encrypted service on the ports it checked.")
     missed = _untested(ports, jobs, WEB_SCANNERS, _is_web, now, max_age)
+    areas["web_app"]["untested_ports"] = missed
     if missed and areas["web_app"]["state"] != "not_applicable":
         tls = {p["port"] for p in ports if _is_tls(str(p.get("service") or ""))}
         first = missed[0]
@@ -242,6 +243,8 @@ def _apply_ports(areas: dict, host: str, jobs, now, max_age) -> None:
         _add_gap(areas["web_app"], f"nmap found a web server on {_ports_text(missed)} that no web scan has tested.",
                  f"{'https' if first in tls else 'http'}://{shown}:{first}/")
     missed = _untested(ports, jobs, ("testssl",), _is_tls, now, max_age)
+    if areas["encryption"]["state"] in ("checked", "partial"):
+        areas["encryption"]["untested_ports"] = missed
     if missed and areas["encryption"]["state"] in ("checked", "partial"):
         shown = f"[{host}]" if ":" in host else host
         _add_gap(areas["encryption"], f"Encryption on {_ports_text(missed)} has not been tested.", f"https://{shown}:{missed[0]}/")
@@ -307,17 +310,20 @@ def evaluate(asset_kind: str, host: str, jobs, now: datetime, max_age: int | Non
 
 
 # ── entry points ─────────────────────────────────────────────────────
-def for_assets(now: datetime | None = None) -> list[dict]:
-    """Every registered asset, the ones with the most unchecked areas first."""
+def for_assets(now: datetime | None = None, asset_id: str | None = None) -> list[dict]:
+    """Every registered asset (or just one), the ones with the most unchecked areas first."""
     now = now or datetime.now(timezone.utc)
     by_asset = defaultdict(list)
     rows = (ScanJob.query.join(Scan).with_entities(ScanJob, Scan.asset_id)
             .filter(ScanJob.status.in_(("completed", "timed_out", "failed", "cancelled"))))
-    for job, asset_id in rows:
-        by_asset[asset_id].append(job)
+    assets = Asset.query.order_by(Asset.created_at.desc())
+    if asset_id:
+        rows, assets = rows.filter(Scan.asset_id == asset_id), assets.filter(Asset.id == asset_id)
+    for job, owner in rows:
+        by_asset[owner].append(job)
     known = _login_hosts()
     out = []
-    for asset in Asset.query.order_by(Asset.created_at.desc()):
+    for asset in assets:
         result = evaluate(asset.kind or "host", asset.host, by_asset.get(asset.id, []), now, known_hosts=known)
         out.append({"asset": {"id": asset.id, "name": asset.name, "host": asset.host, "kind": asset.kind or "host",
                               "environment": asset.environment, "authorized": bool(asset.authorized)}, **result})

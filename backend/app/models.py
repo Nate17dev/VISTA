@@ -674,6 +674,16 @@ class IntelUpdate(db.Model):
         }
 
 
+class CoverageSeen(db.Model):
+    """How an asset's areas looked at the last blind spot check, so an alert
+    is sent once, when something changes (scanning/coverage_alerts.py)."""
+
+    __tablename__ = "coverage_seen"
+
+    asset_id = db.Column(db.String(36), primary_key=True)
+    seen = db.Column(db.Text, nullable=False, default="{}")     # JSON: states, ports, never
+
+
 class ReportSchedule(db.Model):
     """A report VISTA writes on a schedule: the newest finished scan of an
     asset (or of the whole workspace) rendered with saved report options,

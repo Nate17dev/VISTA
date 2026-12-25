@@ -454,7 +454,7 @@ export interface SecuritySettings {
 }
 
 export interface NotificationSettings {
-  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean };
+  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean; blind_spots: boolean };
   /** Whether a usable webhook URL is present. The URL itself never reaches the console. */
   webhook: { configured: boolean; problem: string | null; variable: string; expected_path: string };
 }

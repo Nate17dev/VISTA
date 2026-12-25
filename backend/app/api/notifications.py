@@ -26,7 +26,8 @@ def put_settings():
         return jsonify({"error": str(exc)}), 400
     audit.record("settings", "notifications",
                  f"Webhook notifications {'on' if s['enabled'] else 'off'} (new findings: "
-                 f"{s['min_severity'] + ' and above' if s['new_findings'] else 'off'}, reports: {'on' if s['reports'] else 'off'})",
+                 f"{s['min_severity'] + ' and above' if s['new_findings'] else 'off'}, reports: {'on' if s['reports'] else 'off'}, "
+                 f"blind spots: {'on' if s['blind_spots'] else 'off'})",
                  actor=_actor(payload), commit=True)
     return jsonify(notify.public_view())
 

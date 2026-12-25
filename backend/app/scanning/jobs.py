@@ -22,7 +22,7 @@ from .. import audit, notify
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import correlate, delta, discovery, folders, logins, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
+from . import correlate, coverage_alerts, delta, discovery, folders, logins, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -831,6 +831,7 @@ def _finalize(scan_id: str) -> None:
     db.session.commit()
     if alert:
         notify.new_findings(current_app._get_current_object(), *alert, scan.id)
+    coverage_alerts.after_scan(current_app._get_current_object(), scan)
 
 
 def _alert_new_findings(scan: Scan) -> tuple[str, dict] | None:

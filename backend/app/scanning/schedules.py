@@ -24,12 +24,13 @@ from datetime import datetime, timedelta
 from .. import audit, scheduling
 from ..models import Asset, ScanSchedule, db, utcnow
 from ..security import InvalidTarget, normalize_target
-from . import jobs
+from . import coverage_alerts, jobs
 
 log = logging.getLogger(__name__)
 
 CATCH_UP = timedelta(hours=2)
 CHECK_EVERY = 60          # seconds between scheduler passes
+COVERAGE_EVERY = 3600     # seconds between blind spot checks
 _state = {"running": False, "last_pass": None, "last_error": None}
 
 
@@ -178,6 +179,7 @@ def start(app) -> None:
     _state["running"] = True
 
     def loop():
+        coverage_due = 0.0
         while True:
             try:
                 with app.app_context():
@@ -187,6 +189,13 @@ def start(app) -> None:
             except Exception as exc:
                 log.exception("scan scheduler pass failed")
                 _state["last_error"] = str(exc)[:300]
+            if time.monotonic() >= coverage_due:
+                coverage_due = time.monotonic() + COVERAGE_EVERY
+                try:
+                    with app.app_context():
+                        coverage_alerts.check(app)
+                except Exception:
+                    log.exception("blind spot check failed")
             time.sleep(CHECK_EVERY)
 
     threading.Thread(target=loop, name="scan-scheduler", daemon=True).start()
