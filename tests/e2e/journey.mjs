@@ -270,6 +270,21 @@ await step('dashboard: empty workspace says so', async () => {
   await audit('dashboard-empty');
 });
 
+await step('sidebar: a group opens its pages and follows the page on screen', async () => {
+  const menu = page.getByLabel('Main navigation');
+  const group = (name) => menu.getByRole('button', { name: new RegExp(`^${name}`) });
+  await group('Discover').click();
+  await menu.getByRole('link', { name: /^Assets/ }).waitFor();
+  await group('Analyze').click(); // one group at a time
+  await menu.getByRole('link', { name: 'Attack Paths' }).waitFor();
+  await menu.getByRole('link', { name: /^Assets/ }).waitFor({ state: 'hidden' });
+  await menu.getByRole('link', { name: 'Attack Paths' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Attack Paths' }).waitFor();
+  await go('#/reports');
+  await menu.getByRole('link', { name: 'Reports' }).waitFor();
+  if ((await group('Analyze').getAttribute('aria-expanded')) !== 'false') throw new Error('the old group stayed open');
+});
+
 await step('settings: lab target for the loopback test server', async () => {
   await go('#/settings/security');
   await page.locator('#lab-target').fill('127.0.0.1');

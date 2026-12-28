@@ -1,4 +1,4 @@
-import { Activity, Clock, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Orbit, ScatterChart, Share2, SlidersHorizontal, Waypoints, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, ClipboardList, Clock, Compass, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Microscope, Orbit, ScanLine, ScatterChart, Share2, ShieldCheck, SlidersHorizontal, Waypoints, Wrench, type LucideIcon } from 'lucide-react';
 
 export type BadgeKey = 'assets' | 'runningScans' | 'openFindings' | 'remediations';
 
@@ -12,8 +12,8 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string;
-  /** The pipeline step number shown beside the group label. */
-  step?: string;
+  /** A group with an icon folds: click it and its pages open underneath. Without one, its pages are always shown. */
+  icon?: LucideIcon;
   items: NavItem[];
 }
 
@@ -25,7 +25,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Discover',
-    step: '01',
+    icon: Compass,
     items: [
       { to: '/recon', label: 'Reconnaissance', icon: ScatterChart, description: 'Sweep authorized ranges for live hosts' },
       { to: '/assets', label: 'Assets', icon: Database, description: 'Authorized targets', badge: 'assets' },
@@ -34,7 +34,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Scan',
-    step: '02',
+    icon: ScanLine,
     items: [
       { to: '/scans', label: 'Scanning', icon: Activity, description: 'Launch scans and watch them run', badge: 'runningScans' },
       { to: '/blind-spots', label: 'Blind Spots', icon: EyeOff, description: 'What has not been checked yet' },
@@ -42,7 +42,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Analyze',
-    step: '03',
+    icon: Microscope,
     items: [
       { to: '/vulnerabilities', label: 'Vulnerabilities', icon: Lock, description: 'Every finding, ranked by priority', badge: 'openFindings' },
       { to: '/attack-paths', label: 'Attack Paths', icon: Waypoints, description: 'Findings that are worse together' },
@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Remediate',
-    step: '04',
+    icon: ShieldCheck,
     items: [
       { to: '/remediation', label: 'Remediation', icon: Wrench, description: 'Plans, approvals and verification', badge: 'remediations' },
       { to: '/fix-simulator', label: 'Fix Simulator', icon: ListChecks, description: 'See what fixing something would change' },
@@ -59,7 +59,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Report',
-    step: '05',
+    icon: ClipboardList,
     items: [
       { to: '/reports', label: 'Reports', icon: FileText, description: 'PDF, JSON and CSV reports' },
       { to: '/activity', label: 'Activity', icon: Clock, description: 'Audit timeline' },

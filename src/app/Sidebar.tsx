@@ -1,6 +1,6 @@
 import { aiConfigured } from '@/components/AiProviderName';
 import { AiProviderName } from '@/components/AiProviderName';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, LogOut, Moon, Sun, X } from 'lucide-react';
@@ -8,7 +8,7 @@ import { cn, timeAgo } from '@/lib/format';
 import { IconButton, VistaMark } from '@/ui';
 import { useMediaQuery } from './useMediaQuery';
 import { useAiConfig, useAssets, useCurrentFindings, useRemediations, useScans } from './data';
-import { NAV, type BadgeKey } from './nav';
+import { NAV, navGroupFor, type BadgeKey, type NavGroup, type NavItem } from './nav';
 import { useSession } from './session';
 
 export const SIDEBAR_WIDE = 244;
@@ -85,12 +85,135 @@ export function Sidebar({ mobileOpen, onMobileClose }: { mobileOpen: boolean; on
   );
 }
 
+/** One page in the menu, with its live count. */
+function NavRow({ item, count, collapsed, drawer, hovered, onHover, onNavigate }: {
+  item: NavItem;
+  count: number;
+  collapsed: boolean;
+  drawer?: boolean;
+  hovered: boolean;
+  onHover: () => void;
+  onNavigate?: () => void;
+}): JSX.Element {
+  const Icon = item.icon;
+  return (
+    <li onMouseEnter={onHover}>
+      <NavLink
+        to={item.to}
+        onClick={onNavigate}
+        title={collapsed ? item.label : undefined}
+        aria-label={count > 0 && item.badge ? `${item.label}, ${count} ${BADGE_LABEL[item.badge]}` : item.label}
+        className={({ isActive }) =>
+          cn(
+            'group relative flex h-[36px] items-center gap-3 rounded-xl pl-2 pr-2.5 text-[13.5px] transition-colors duration-200',
+            isActive ? 'font-semibold text-on-primary' : 'text-ink-muted hover:text-ink',
+            collapsed && 'justify-center px-0',
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            {!isActive && hovered && (
+              <motion.span
+                layoutId={drawer ? 'nav-hover-drawer' : 'nav-hover'}
+                className="absolute inset-0 rounded-xl bg-ink/[0.06]"
+                transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+              />
+            )}
+            {isActive && (
+              // One pill glides between items as the route changes.
+              <motion.span
+                layoutId={drawer ? 'nav-active-drawer' : 'nav-active'}
+                className="absolute inset-0 rounded-xl bg-primary"
+                transition={{ type: 'spring', stiffness: 480, damping: 38 }}
+              />
+            )}
+            <span
+              className={cn(
+                'relative flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-md transition-colors duration-200',
+                isActive ? 'text-on-primary' : 'text-ink-faint group-hover:text-ink',
+              )}
+            >
+              {/* the icon gives a small spring when its page becomes active */}
+              <motion.span key={String(isActive)} className="flex" initial={isActive ? { scale: 0.6, rotate: -20 } : false} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }}>
+                <Icon className="nav-icon h-[18px] w-[18px]" strokeWidth={isActive ? 2.1 : 1.75} />
+              </motion.span>
+            </span>
+            {!collapsed && <span className="relative flex-1 truncate">{item.label}</span>}
+            {count > 0 &&
+              (collapsed ? (
+                <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-sidebar" />
+              ) : (
+                <CountBadge badge={item.badge!} count={count} active={isActive} />
+              ))}
+          </>
+        )}
+      </NavLink>
+    </li>
+  );
+}
+
+function CountBadge({ badge, count, active }: { badge: BadgeKey; count: number; active?: boolean }): JSX.Element {
+  return (
+    <span className={cn('relative min-w-[20px] rounded-full px-[7px] text-center text-[10px] font-semibold leading-[17px] tabular', active ? 'bg-on-primary/10 text-on-primary' : BADGE_TONE[badge])}>
+      {badge === 'runningScans' && <span className="mr-1 inline-block h-[5px] w-[5px] animate-pulse rounded-full bg-accent align-middle" aria-hidden />}
+      {count}
+    </span>
+  );
+}
+
+/** A pipeline step: click it and its pages open underneath. */
+function NavSection({ group, open, current, badges, onToggle, children }: {
+  group: NavGroup;
+  open: boolean;
+  /** The page on screen is in this group. */
+  current: boolean;
+  badges: Record<BadgeKey, number>;
+  onToggle: () => void;
+  children: ReactNode;
+}): JSX.Element {
+  const id = `nav-${group.label.toLowerCase()}`;
+  const Icon = group.icon!;
+  // Folded away, the group still says what needs attention inside it.
+  const waiting = open ? [] : group.items.filter((i) => i.badge && badges[i.badge] > 0);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={[group.label, ...waiting.map((i) => `${badges[i.badge!]} ${BADGE_LABEL[i.badge!]}`)].join(', ')}
+        className={cn('group flex h-[38px] w-full items-center gap-3 rounded-xl pl-2 pr-2.5 text-[13.5px] transition-colors duration-200 hover:bg-ink/[0.06] hover:text-ink', open || current ? 'font-medium text-ink' : 'text-ink-muted')}
+      >
+        <span className={cn('flex h-[24px] w-[24px] shrink-0 items-center justify-center', current ? 'text-accent' : 'text-ink-faint group-hover:text-ink')}>
+          <Icon className="nav-icon h-[18px] w-[18px]" strokeWidth={1.75} />
+        </span>
+        <span className="flex-1 truncate text-left">{group.label}</span>
+        {waiting.map((i) => <CountBadge key={i.to} badge={i.badge!} count={badges[i.badge!]} />)}
+        <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform duration-200', !open && '-rotate-90')} aria-hidden />
+      </button>
+      {/* CSS opens it, so no animation callback can leave it stuck; hidden rows also leave the tab order */}
+      <div id={id} className={cn('grid transition-[grid-template-rows,visibility] duration-200 ease-out motion-reduce:transition-none', open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]')}>
+        <div className="min-h-0 overflow-hidden">
+          <ul className="ml-[19px] space-y-px border-l border-line-strong py-1 pl-2">{children}</ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: () => void }): JSX.Element {
   const { pathname } = useLocation();
   const menu = useRef<HTMLElement>(null);
-  // The menu scrolls on shorter windows: keep the current page's item in view.
+  // One group is open at a time, and it follows the page on screen.
+  const here = navGroupFor(pathname)?.label ?? null;
+  const [openGroup, setOpenGroup] = useState<string | null>(here);
+  useEffect(() => setOpenGroup(here), [here]);
+  // The menu scrolls on shorter windows: keep the current page's item in view, once its group has opened.
   useEffect(() => {
-    menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    const t = window.setTimeout(() => menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }), 220);
+    return () => window.clearTimeout(t);
   }, [pathname]);
 
   const { prefs } = useSession();
@@ -98,7 +221,6 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
   const badges = useBadges();
   // The hover highlight glides between items, like the active pill.
   const [hovered, setHovered] = useState<string | null>(null);
-  let order = 0;
 
   return (
     <motion.aside
@@ -137,90 +259,43 @@ function SidebarPanel({ drawer, onNavigate }: { drawer?: boolean; onNavigate?: (
       )}
 
       <nav ref={menu} className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-4">
-        {NAV.map((group, gi) => (
-          <div key={group.label} className={cn(gi > 0 && 'mt-3')}>
-            {!collapsed ? (
-              <div className="mb-1.5 flex h-4 items-center justify-between px-3 text-[12px] font-medium leading-none text-ink-faint">
-                <span>{group.label}</span>
-                {group.step && <span className="font-mono text-[9.5px] tracking-normal opacity-70">{group.step}</span>}
-              </div>
-            ) : (
-              gi > 0 && <div className="mx-auto mb-3 h-px w-7 bg-line-strong" />
-            )}
-            <ul className="space-y-px" onMouseLeave={() => setHovered(null)}>
-              {group.items.map((item) => {
-                const count = item.badge ? badges[item.badge] : 0;
-                const Icon = item.icon;
-                const index = order++;
-                return (
-                  <motion.li
-                    key={item.to}
-                    // items cascade in once, top to bottom
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 + index * 0.035, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                    onMouseEnter={() => setHovered(item.to)}
-                  >
-                    <NavLink
-                      to={item.to}
-                      onClick={onNavigate}
-                      title={collapsed ? item.label : undefined}
-                      aria-label={count > 0 && item.badge ? `${item.label}, ${count} ${BADGE_LABEL[item.badge]}` : item.label}
-                      className={({ isActive }) =>
-                        cn(
-                          'group relative flex h-[36px] items-center gap-3 rounded-xl pl-2 pr-2.5 text-[13.5px] transition-colors duration-200',
-                          isActive ? 'font-semibold text-on-primary' : 'text-ink-muted hover:text-ink',
-                          collapsed && 'justify-center px-0',
-                        )
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          {!isActive && hovered === item.to && (
-                            <motion.span
-                              layoutId={drawer ? 'nav-hover-drawer' : 'nav-hover'}
-                              className="absolute inset-0 rounded-xl bg-ink/[0.06]"
-                              transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                            />
-                          )}
-                          {isActive && (
-                            // One pill glides between items as the route changes.
-                            <motion.span
-                              layoutId={drawer ? 'nav-active-drawer' : 'nav-active'}
-                              className="absolute inset-0 rounded-xl bg-primary"
-                              transition={{ type: 'spring', stiffness: 480, damping: 38 }}
-                            />
-                          )}
-                          <span
-                            className={cn(
-                              'relative flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-md transition-colors duration-200',
-                              isActive ? 'text-on-primary' : 'text-ink-faint group-hover:text-ink',
-                            )}
-                          >
-                            {/* the icon gives a small spring when its page becomes active */}
-                            <motion.span key={String(isActive)} className="flex" initial={isActive ? { scale: 0.6, rotate: -20 } : false} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }}>
-                              <Icon className="nav-icon h-[18px] w-[18px]" strokeWidth={isActive ? 2.1 : 1.75} />
-                            </motion.span>
-                          </span>
-                          {!collapsed && <span className="relative flex-1 truncate">{item.label}</span>}
-                          {count > 0 &&
-                            (collapsed ? (
-                              <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-sidebar" />
-                            ) : (
-                              <span className={cn('relative min-w-[20px] rounded-full px-[7px] text-center text-[10px] font-semibold leading-[17px] tabular', isActive ? 'bg-on-primary/10 text-on-primary' : BADGE_TONE[item.badge!])}>
-                                {item.badge === 'runningScans' && <span className="mr-1 inline-block h-[5px] w-[5px] animate-pulse rounded-full bg-accent align-middle" aria-hidden />}
-                                {item.badge === 'runningScans' ? `${count} running` : count}
-                              </span>
-                            ))}
-                        </>
-                      )}
-                    </NavLink>
-                  </motion.li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        <div className={cn('space-y-[3px]', collapsed && 'space-y-px')} onMouseLeave={() => setHovered(null)}>
+          {NAV.map((group, gi) => {
+            const rows = group.items.map((item) => (
+              <NavRow
+                key={item.to}
+                item={item}
+                count={item.badge ? badges[item.badge] : 0}
+                collapsed={collapsed}
+                drawer={drawer}
+                hovered={hovered === item.to}
+                onHover={() => setHovered(item.to)}
+                onNavigate={onNavigate}
+              />
+            ));
+            // The narrow rail shows every page as an icon; there is no room to unfold.
+            if (collapsed || !group.icon) {
+              return (
+                <div key={group.label}>
+                  {collapsed && gi > 0 && <div className="mx-auto my-2.5 h-px w-7 bg-line-strong" />}
+                  <ul className="space-y-px">{rows}</ul>
+                </div>
+              );
+            }
+            return (
+              <NavSection
+                key={group.label}
+                group={group}
+                open={openGroup === group.label}
+                current={here === group.label}
+                badges={badges}
+                onToggle={() => setOpenGroup((o) => (o === group.label ? null : group.label))}
+              >
+                {rows}
+              </NavSection>
+            );
+          })}
+        </div>
       </nav>
 
       {!collapsed ? (
