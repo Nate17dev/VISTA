@@ -422,6 +422,20 @@ await step('blind spots: the building turns, and a room can be picked', async ()
   await shot('blind-spots');
 });
 
+await step('fix simulator: switching a fix on changes only the After side', async () => {
+  await go('#/fix-simulator');
+  const open = async (side) => Number((await page.getByLabel(side).locator('header').innerText()).match(/(\d+)\s+open finding/)[1]);
+  const fix = page.getByRole('switch').first();
+  await fix.waitFor();
+  const today = await open('Today');
+  await fix.click();
+  await page.getByRole('heading', { name: 'After 1 fix' }).waitFor();
+  if ((await open('Today')) !== today || (await open('After 1 fix')) >= today) throw new Error('the two sides do not show the difference');
+  await shot('fix-simulator');
+  await page.getByRole('button', { name: 'Turn all off' }).click();
+  await page.getByText('Switch on a fix to compare').waitFor();
+});
+
 await step('vulnerabilities: register, filters and detail', async () => {
   await go('#/vulnerabilities');
   await page.waitForTimeout(1200);
@@ -551,7 +565,8 @@ await step('AI with no network: the model on this computer answers alone', async
 await step('AI analyst briefing (local stub)', async () => {
   await go('#/analyst?tab=briefings');
   await page.getByRole('button', { name: /Executive summary/ }).click();
-  await page.getByText('Stub briefing.').waitFor({ timeout: 30_000 });
+  // The no-network step left a briefing here too: this one has to come from the online model.
+  await page.getByRole('article').filter({ hasText: STUB_MODEL }).getByText('Stub briefing.').waitFor({ timeout: 30_000 });
   await shot('analyst-briefing');
 });
 
