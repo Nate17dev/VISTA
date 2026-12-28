@@ -9,4 +9,8 @@ test('a closed ticket counts as fixed only when the re-test says so', () => {
   assert.equal(of('closed', 'STILL_DETECTED'), 'Closed, still detected');
   assert.equal(of('closed', 'UNVERIFIED'), 'Closed, not confirmed');
   assert.equal(of('closed', 'VERIFY_FAILED'), 'Closed, not confirmed');
+  const pull = { state: 'closed', provider: 'pull' } as const;
+  assert.equal(ticketOutcome({ ...pull, merged: false }, 'FIXED').text, 'Closed without merging');
+  assert.equal(ticketOutcome({ ...pull, merged: true, waiting: true }, 'STILL_DETECTED').text, 'Merged, not in your folder yet');
+  assert.equal(ticketOutcome({ ...pull, merged: true, waiting: false }, 'FIXED').text, 'Merged, fix confirmed');
 });

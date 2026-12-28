@@ -37,8 +37,10 @@ from .ops import kev
 log = logging.getLogger(__name__)
 
 GITHUB_TOKEN, JIRA_TOKEN, JIRA_EMAIL = "VISTA_GITHUB_TOKEN", "VISTA_JIRA_TOKEN", "VISTA_JIRA_EMAIL"
+PULL_TOKEN = "VISTA_GITHUB_PR_TOKEN"      # writes code, so it is a key of its own (pulls.py)
+_KEYS = {"github": [GITHUB_TOKEN], "jira": [JIRA_EMAIL, JIRA_TOKEN], "pull": [PULL_TOKEN]}
 NAMES = {"github": "GitHub", "jira": "Jira"}
-DEFAULTS = {"github_repo": "", "jira_site": "", "jira_project": "", "jira_type": "Task", "retest": True}
+DEFAULTS = {"github_repo": "", "jira_site": "", "jira_project": "", "jira_type": "Task", "retest": True, "pulls": False}
 _VALID = {"github_repo": re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}"),
           "jira_site": re.compile(r"[a-z0-9][a-z0-9-]{0,62}\.atlassian\.net"),
           "jira_project": re.compile(r"[A-Z][A-Z0-9_]{1,19}"),
@@ -79,9 +81,9 @@ def validate(patch) -> dict:
         raise TicketError(f"unknown settings: {sorted(unknown)}. Access keys are set in the .env file")
     out = {}
     for name, value in patch.items():
-        if name == "retest":
+        if name in ("retest", "pulls"):
             if not isinstance(value, bool):
-                raise TicketError("retest must be true or false")
+                raise TicketError(f"{name} must be true or false")
         else:
             if not isinstance(value, str):
                 raise TicketError(f"{name} must be text")
@@ -119,7 +121,7 @@ def _env(name: str) -> str:
 
 
 def _missing(provider: str, cfg: dict) -> str | None:
-    keys = [GITHUB_TOKEN] if provider == "github" else [JIRA_EMAIL, JIRA_TOKEN]
+    keys = _KEYS[provider]
     unset = [k for k in keys if not _env(k)]
     if unset:
         return f"set {' and '.join(unset)} in the .env file and restart VISTA"
@@ -132,6 +134,11 @@ def _missing(provider: str, cfg: dict) -> str | None:
     return None
 
 
+def pulls_problem() -> str | None:
+    cfg = load()
+    return _missing("pull", cfg) if cfg["pulls"] else "switch them on in Settings, Tickets"
+
+
 def _place(provider: str, cfg: dict) -> str:
     return cfg["github_repo"] if provider == "github" else f"{cfg['jira_site']} {cfg['jira_project']}".strip()
 
@@ -139,27 +146,28 @@ def _place(provider: str, cfg: dict) -> str:
 def public_view() -> dict:
     """Where tickets go and what is missing - never a key."""
     cfg = load()
-    return {"settings": cfg, "expected_path": str(app_config.USER_ENV_FILE),
+    return {"settings": cfg, "pulls": {"problem": pulls_problem(), "key_problem": _missing("pull", cfg), "variable": PULL_TOKEN}, "expected_path": str(app_config.USER_ENV_FILE),
             "providers": [{"id": p, "name": name, "place": _place(p, cfg), "problem": _missing(p, cfg)} for p, name in NAMES.items()]}
 
 
 # ── the two services ─────────────────────────────────────────────────
-def _call(provider: str, method: str, url: str, body: dict | None = None) -> dict:
+def _call(provider: str, method: str, url: str, body: dict | None = None, token: str = GITHUB_TOKEN, raw: bool = False, maybe: str | None = None):
     name = NAMES[provider]
 
     def sign(request):
         # An auth callable, because requests would otherwise prefer a login
         # from the user's .netrc over a header set here.
         if provider == "github":
-            request.headers["Authorization"] = f"Bearer {_env(GITHUB_TOKEN)}"
+            request.headers["Authorization"] = f"Bearer {_env(token)}"
         else:
             request = requests.auth.HTTPBasicAuth(_env(JIRA_EMAIL), _env(JIRA_TOKEN))(request)
         return request
 
-    headers = {"User-Agent": "VISTA", "Accept": "application/vnd.github+json" if provider == "github" else "application/json"}
+    headers = {"User-Agent": "VISTA", "Accept": f"application/vnd.github{'.raw' if raw else ''}+json" if provider == "github" else "application/json"}
     if provider == "github":
         headers["X-GitHub-Api-Version"] = "2022-11-28"
-    maybe = " The ticket may have been created: look there before trying again." if method == "POST" else ""
+    if maybe is None:
+        maybe = " The ticket may have been created: look there before trying again." if method == "POST" else ""
     try:
         resp = requests.request(method, url, json=body, headers=headers, auth=sign, timeout=TIMEOUT, allow_redirects=False)
     except requests.ConnectTimeout:
@@ -168,6 +176,8 @@ def _call(provider: str, method: str, url: str, body: dict | None = None) -> dic
         raise ServiceError(f"{name} did not answer within {TIMEOUT} seconds.{maybe}") from None
     except requests.RequestException as exc:
         raise ServiceError(f"{name} could not be reached ({type(exc).__name__}).{maybe}") from None
+    if raw and resp.status_code == 200:
+        return resp.content
     try:
         data = resp.json()
     except ValueError:
@@ -277,6 +287,12 @@ def _send(provider: str, cfg: dict, title: str, body: str) -> tuple[str, str]:
 
 
 def _is_closed(row: Ticket) -> bool:
+    if row.provider == "pull":
+        data = _call("github", "GET", f"https://api.github.com/repos/{row.place}/pulls/{row.ref}", token=PULL_TOKEN)
+        if data.get("state") in ("open", "closed"):
+            row.merged = data.get("merged") is True
+            return data["state"] == "closed"
+        raise ServiceError("GitHub gave an answer VISTA does not understand.")
     if row.provider == "github":
         state = _call("github", "GET", f"https://api.github.com/repos/{row.place}/issues/{row.ref}").get("state")
         if state in ("open", "closed"):
@@ -366,7 +382,7 @@ def create(findings: list[Finding], payload: dict) -> Ticket:
     if not _creating.acquire(blocking=False):
         raise TicketError("another ticket is being created")
     try:
-        existing = next((t for t in of(findings) if t.state == "open"), None)
+        existing = next((t for t in of(findings) if t.state == "open" and t.provider != "pull"), None)
         if existing:
             raise TicketError(f"there is already an open ticket: {existing.name}")
         place, ref = _send(provider, cfg, title, body)
@@ -395,13 +411,13 @@ def _retest(app, row: Ticket) -> None:
     for f in _current(row):
         if f.verify_status in ("FIXED", "VERIFYING"):
             continue
-        _, error = begin_verification(f, f"ticket {row.name}", start=False)
+        _, error = begin_verification(f, f"{row.noun} {row.name}", start=False)
         if error:
             refused = error
         else:
             waiting.append(f.id)
     if refused:
-        audit.record("verification", "ticket_retest", f"Ticket {row.name} was closed, but not everything was tested again: {refused}",
+        audit.record("verification", "ticket_retest", f"{row.noun.capitalize()} {row.name} was closed, but not everything was tested again: {refused}",
                      level="warning", commit=True)
     if waiting:
         threading.Thread(target=lambda: [_run_verification(app, i) for i in waiting], name="ticket-retest", daemon=True).start()
@@ -414,20 +430,34 @@ def check(app, row: Ticket) -> None:
         closed = _is_closed(row)
     except ServiceError as exc:
         if row.problem != str(exc):         # said once, not every quarter of an hour
-            audit.record("finding", "ticket_check", f"Ticket {row.name} could not be checked: {exc}", level="warning")
+            audit.record("finding", "ticket_check", f"{row.noun.capitalize()} {row.name} could not be checked: {exc}", level="warning")
         row.problem = str(exc)[:500]
         db.session.commit()
         raise
     row.problem = None
     if closed == (row.state == "closed"):
         db.session.commit()
+        _after_merge(app, row)
         return
     row.state, row.closed_at = ("closed", utcnow()) if closed else ("open", None)
     first = next(iter(_current(row)), None)
-    audit.record("finding", "ticket_closed" if closed else "ticket_reopened", f"Ticket {row.name} was {'closed' if closed else 'opened again'}: {row.title}",
+    audit.record("finding", "ticket_closed" if closed else "ticket_reopened", f"{row.noun.capitalize()} {row.name} was {'merged' if row.merged else 'closed' if closed else 'opened again'}: {row.title}",
                  ref_type="finding", ref_id=first.id if first else None)
     db.session.commit()
-    if closed and load()["retest"]:
+    if row.provider == "pull":
+        _after_merge(app, row)
+    elif closed and load()["retest"]:
+        _retest(app, row)
+
+
+def _after_merge(app, row: Ticket) -> None:
+    """Tests again once the merged change has reached the scanned folder."""
+    from . import pulls
+    if row.provider != "pull" or not row.merged or row.retested or not pulls.arrived(row):
+        return
+    row.retested = True
+    db.session.commit()
+    if load()["retest"]:
         _retest(app, row)
 
 
@@ -437,7 +467,7 @@ def run_due(app) -> int:
         .order_by(Ticket.checked_at).limit(MAX_PER_PASS).all()
     refused, answered = set(), 0
     for row in rows:
-        if row.provider in refused or any(not _env(k) for k in ([GITHUB_TOKEN] if row.provider == "github" else [JIRA_EMAIL, JIRA_TOKEN])):
+        if row.provider in refused or any(not _env(k) for k in _KEYS[row.provider]):
             continue
         try:
             check(app, row)

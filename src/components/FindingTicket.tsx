@@ -7,10 +7,10 @@ import { api, errorMessage } from '@/lib/api';
 import { formatDateTime, plural, timeAgo } from '@/lib/format';
 import { invalidate } from '@/lib/query';
 import { ticketOutcome } from '@/lib/tickets';
-import type { Finding, Ticket } from '@/lib/types';
+import type { Finding, Ticket, TicketService } from '@/lib/types';
 import { Badge, Button, Field, Input, Modal, Segmented, Textarea, useToast } from '@/ui';
 
-const NAME: Record<Ticket['provider'], string> = { github: 'GitHub', jira: 'Jira' };
+const NAME: Record<Ticket['provider'], string> = { github: 'GitHub', jira: 'Jira', pull: 'Pull request' };
 const refresh = (): Promise<unknown> => invalidate('/api/findings', '/api/activity');
 
 export function TicketCard({ finding: f, tickets }: { finding: Finding; tickets?: Ticket[] }): JSX.Element | null {
@@ -22,7 +22,7 @@ export function TicketCard({ finding: f, tickets }: { finding: Finding; tickets?
     try {
       await api.checkTicket(t.id);
     } catch (err) {
-      toast.error('Could not check the ticket', errorMessage(err));
+      toast.error(t.provider === 'pull' ? 'Could not check the pull request' : 'Could not check the ticket', errorMessage(err));
     } finally {
       await refresh();
       setBusy(null);
@@ -48,6 +48,7 @@ export function TicketCard({ finding: f, tickets }: { finding: Finding; tickets?
                 {t.findings > 1 && ` · covers ${plural(t.findings, 'finding')}`}
                 {t.checked_at && ` · checked ${timeAgo(t.checked_at)}`}
               </p>
+              {t.waiting && <p className="mt-1.5 text-xs text-ink-muted">Bring the project folder on this computer up to date (git pull). VISTA then tests again by itself.</p>}
               {t.problem && <p className="mt-1.5 text-xs text-bad">{t.problem}</p>}
             </div>
             <Button size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={busy === t.id} disabled={busy !== null} onClick={() => void check(t)}>
@@ -74,7 +75,7 @@ export function TicketDialog({ finding: f, others, open, onClose }: { finding: F
   const { operator } = useSession();
   const settings = useTicketSettings();
   const ready = (settings.data?.providers ?? []).filter((p) => !p.problem);
-  const [chosen, setChosen] = useState<Ticket['provider'] | null>(null);
+  const [chosen, setChosen] = useState<TicketService | null>(null);
   const [together, setTogether] = useState(false);
   const [actor, setActor] = useState('');
   const [text, setText] = useState<{ title: string; body: string } | null>(null);

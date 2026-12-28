@@ -730,7 +730,7 @@ class Ticket(db.Model):
     __tablename__ = "tickets"
 
     id = db.Column(db.String(36), primary_key=True, default=_uuid)
-    provider = db.Column(db.String(10), nullable=False)          # github / jira
+    provider = db.Column(db.String(10), nullable=False)          # github / jira / pull
     place = db.Column(db.String(150), nullable=False)            # owner/repository, or the Jira site
     ref = db.Column(db.String(60), nullable=False)               # 12, or SEC-12
     title = db.Column(db.String(255), nullable=False)
@@ -741,17 +741,30 @@ class Ticket(db.Model):
     checked_at = db.Column(db.DateTime, nullable=True)
     problem = db.Column(db.String(500), nullable=True)           # why the last check failed
 
+    # Only for a pull request (provider "pull"): the file it changes, that file on
+    # this computer when it was made, and whether the merge was tested.
+    file = db.Column(db.String(500), nullable=True)
+    file_hash = db.Column(db.String(64), nullable=True)
+    merged = db.Column(db.Boolean, nullable=False, default=False)
+    retested = db.Column(db.Boolean, nullable=False, default=False)
+
     findings = db.relationship("TicketFinding", cascade="all, delete-orphan")
 
     @property
     def name(self) -> str:
-        return f"{self.place}#{self.ref}" if self.provider == "github" else self.ref
+        return self.ref if self.provider == "jira" else f"{self.place}#{self.ref}"
+
+    @property
+    def noun(self) -> str:
+        return "pull request" if self.provider == "pull" else "ticket"
 
     def to_dict(self):
-        url = f"https://github.com/{self.place}/issues/{self.ref}" if self.provider == "github" else f"https://{self.place}/browse/{self.ref}"
+        url = (f"https://{self.place}/browse/{self.ref}" if self.provider == "jira"
+               else f"https://github.com/{self.place}/{'pull' if self.provider == 'pull' else 'issues'}/{self.ref}")
         return {"id": self.id, "provider": self.provider, "name": self.name, "url": url, "title": self.title, "state": self.state,
                 "created_by": self.created_by, "created_at": _iso(self.created_at), "closed_at": _iso(self.closed_at),
-                "checked_at": _iso(self.checked_at), "problem": self.problem, "findings": len(self.findings)}
+                "checked_at": _iso(self.checked_at), "problem": self.problem, "findings": len(self.findings),
+                "merged": self.merged, "waiting": self.merged and not self.retested}
 
 
 class TicketFinding(db.Model):

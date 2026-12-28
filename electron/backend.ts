@@ -199,6 +199,7 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['POST', re('/api/tickets(/draft)?')],
   ['POST', re(`/api/tickets/${ID}/check`)],
   ['POST', re('/api/settings/tickets/check')],
+  ['POST', re('/api/pulls(/suggest|/prepare)?')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update
@@ -305,12 +306,15 @@ const SCANNER_PROBE = /^\/api\/(scanners(\/\w+)?\?refresh=1|scanners\/\w+\/diagn
 
 /** Creating a ticket asks the service twice, up to 20 s each. */
 const TICKET_TIMEOUT_MS = 60_000;
+/** Preparing a pull request reads GitHub and may run npm twice, 60 s each. */
+const PULL_TIMEOUT_MS = 180_000;
 
 export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
   if (method === 'POST' && AI_GENERATION.test(apiPath)) return AI_TIMEOUT_MS;
   if (SCANNER_PROBE.test(apiPath) && (method !== 'GET' || apiPath.includes('refresh=1') || apiPath.endsWith('/health'))) {
     return SCANNER_TIMEOUT_MS;
   }
+  if (method === 'POST' && /^\/api\/pulls(\/|$)/.test(apiPath)) return PULL_TIMEOUT_MS;
   if (method === 'POST' && /^\/api\/(settings\/)?tickets(\/|$)/.test(apiPath)) return TICKET_TIMEOUT_MS;
   return REQUEST_TIMEOUT_MS;
 };

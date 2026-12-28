@@ -142,6 +142,12 @@ def _v12_tickets(conn) -> None:
             model.__table__.create(conn)
 
 
+def _v13_pulls(conn) -> None:
+    """Pull requests are kept with the tickets."""
+    _add_columns(conn, "tickets", [("file", "VARCHAR(500)"), ("file_hash", "VARCHAR(64)"), ("merged", "BOOLEAN NOT NULL DEFAULT 0"),
+                                   ("retested", "BOOLEAN NOT NULL DEFAULT 0")])
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -155,6 +161,7 @@ MIGRATIONS = [
     (10, "accepted risks and false alarms", _v10_finding_decisions),
     (11, "threat watch", _v11_threat_seen),
     (12, "tickets", _v12_tickets),
+    (13, "fix pull requests", _v13_pulls),
 ]
 LATEST = MIGRATIONS[-1][0]
 

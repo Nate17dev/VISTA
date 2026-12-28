@@ -28,6 +28,10 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Leaked passwords and unsafe settings**: a project folder scan also looks for passwords and keys left in files
   and for unsafe settings in Docker, Kubernetes, Helm, CloudFormation and Azure files. VISTA keeps the file and
   line, never the value. It does not search git history, test files or installed packages, and leaves Terraform out.
+- **Fix pull requests** (off until you switch them on): updates a weak package in `requirements.txt` or
+  `package-lock.json` on a new branch, after you approve the exact change. VISTA never merges, and tests again once
+  the merged change is in your folder. Key: `VISTA_GITHUB_PR_TOKEN` in the `.env` file. For `package-lock.json`, npm
+  must be installed and asks its package registry.
 - **Tickets**: turns a fix into a GitHub or Jira Cloud issue after you have read the text, and tests the finding
   again when the issue is closed. Public repositories are refused. Access keys come only from the `.env` file:
   `VISTA_GITHUB_TOKEN`, or `VISTA_JIRA_EMAIL` and `VISTA_JIRA_TOKEN`.

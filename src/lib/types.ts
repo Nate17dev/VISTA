@@ -533,7 +533,7 @@ export interface NotificationSettings {
 /** An issue VISTA created in GitHub or Jira (backend/app/tickets.py). */
 export interface Ticket {
   id: string;
-  provider: 'github' | 'jira';
+  provider: 'github' | 'jira' | 'pull';
   name: string;
   url: string;
   title: string;
@@ -544,12 +544,41 @@ export interface Ticket {
   checked_at: string | null;
   problem: string | null;
   findings: number;
+  /** Only for a pull request: merged, and whether the change still has to reach the scanned folder. */
+  merged: boolean;
+  waiting: boolean;
 }
+/** An update VISTA prepared and has not sent (backend/app/pulls.py). */
+export interface PullChange {
+  id: string;
+  repo: string;
+  public: boolean;
+  base: string;
+  package: string;
+  file: string;
+  version: string;
+  diff: string;
+  also: string[];
+  title: string;
+  body: string;
+  files: string[];
+  findings: number;
+}
+export interface PullSuggestion {
+  repo: string | null;
+  package: string;
+  file: string;
+  installed: string[];
+  version: string;
+}
+export type TicketService = Exclude<Ticket['provider'], 'pull'>;
 /** Where tickets go. The access keys themselves never reach the console. */
 export interface TicketSettings {
-  settings: { github_repo: string; jira_site: string; jira_project: string; jira_type: string; retest: boolean };
+  settings: { github_repo: string; jira_site: string; jira_project: string; jira_type: string; retest: boolean; pulls: boolean };
+  /** problem: why no pull request can be made now; key_problem: what is wrong with its key alone. */
+  pulls: { problem: string | null; key_problem: string | null; variable: string };
   expected_path: string;
-  providers: { id: Ticket['provider']; name: string; place: string; problem: string | null }[];
+  providers: { id: TicketService; name: string; place: string; problem: string | null }[];
 }
 
 /** A site login set in .env. The login itself never reaches the console. */
