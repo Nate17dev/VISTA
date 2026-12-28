@@ -16,7 +16,7 @@ import { api, errorMessage } from '@/lib/api';
 import { bytes, cn, duration, formatDateTime, scoreTone, SCANNER_LABEL, seconds, severityCounts, timeAgo } from '@/lib/format';
 import { jobDetail, jobPercent, pipelineFor, scanPercent } from '@/lib/pipeline';
 import { coverageLine, PRESET_KEYS, presetFrom } from '@/lib/coverage';
-import { rank } from '@/lib/priority';
+import { isOpen, rank } from '@/lib/priority';
 import { invalidate } from '@/lib/query';
 import type { Scan, ScanDelta, ScanJob, ScanSchedule, ScanStatus } from '@/lib/types';
 import {
@@ -39,7 +39,7 @@ import {
   SkeletonRows,
   TierBadge,
   useToast,
-  VerifyBadge,
+  FindingBadge,
 } from '@/ui';
 import { LaunchScan } from './scans/LaunchScan';
 import { ScanningCenter } from './scans/ScanningView';
@@ -390,7 +390,7 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
   }, [running, refreshFindings]);
 
   const ranked = useMemo(() => rank(findings.data ?? []), [findings.data]);
-  const counts = useMemo(() => severityCounts((findings.data ?? []).filter((f) => f.verify_status !== 'FIXED')), [findings.data]);
+  const counts = useMemo(() => severityCounts((findings.data ?? []).filter(isOpen)), [findings.data]);
   const events = useMemo(() => (activity.data ?? []).filter((e) => e.ref_id === scanId).slice().reverse(), [activity.data, scanId]);
 
   const cancel = async (): Promise<void> => {
@@ -532,7 +532,7 @@ function ScanDetail({ scanId }: { scanId: string }): JSX.Element {
                                 {f.cve_ids[0] ? ` · ${f.cve_ids[0]}` : ''}
                               </p>
                             </div>
-                            <VerifyBadge status={f.verify_status} />
+                            <FindingBadge finding={f} />
                             <SeverityBadge severity={f.severity} />
                             <div className="w-10 text-right">
                               <CvssChip score={f.cvss_score} source={f.cvss_source} aiScore={f.ai_cvss_score} />

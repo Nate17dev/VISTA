@@ -230,9 +230,28 @@ export interface Finding {
    * probability of exploitation in the next 30 days. null when the scores are
    * not downloaded or none of its CVEs is scored. */
   epss: EpssScore | null;
+  /** The decision in force now, if any. */
+  decision: Decision | null;
   /** Only on GET /api/findings/:id */
+  decision_history?: Decision[];
   extracted?: string[];
   evidence?: string | null;
+}
+
+/** What a person decided about a finding. It holds for the same check at the
+ * same place in later scans, until it ends (backend/app/decisions.py). */
+export interface Decision {
+  id: string;
+  kind: 'accepted' | 'false_alarm';
+  reason: string;
+  decided_by: string;
+  decided_at: string | null;
+  /** The moment it ends; null for a false alarm. */
+  expires_at: string | null;
+  severity: Severity;
+  ended_at: string | null;
+  ended_by: string | null;
+  end_reason: 'expired' | 'worse' | 'withdrawn' | 'replaced' | null;
 }
 
 export interface KevMatch {
@@ -369,7 +388,7 @@ export interface Remediation {
   verification_error?: string;
 }
 
-export type EventKind = 'asset' | 'scan' | 'verification' | 'ai' | 'remediation' | 'settings' | 'report' | 'pdf' | 'ops' | 'recon';
+export type EventKind = 'asset' | 'scan' | 'verification' | 'ai' | 'remediation' | 'settings' | 'report' | 'pdf' | 'ops' | 'recon' | 'finding';
 
 export interface ActivityEvent {
   id: string;
@@ -460,7 +479,7 @@ export interface SecuritySettings {
 }
 
 export interface NotificationSettings {
-  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean; blind_spots: boolean };
+  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean; blind_spots: boolean; accepted_risks: boolean };
   /** Whether a usable webhook URL is present. The URL itself never reaches the console. */
   webhook: { configured: boolean; problem: string | null; variable: string; expected_path: string };
 }

@@ -26,6 +26,7 @@ import {
   SkeletonRows,
   useToast,
 } from '@/ui';
+import { isOpen } from '@/lib/priority';
 
 /** The full asset inventory: every registered host with its authorization, findings and scan actions. */
 export function InventoryView({ onRegister }: { onRegister: () => void }): JSX.Element {
@@ -92,7 +93,7 @@ export function InventoryView({ onRegister }: { onRegister: () => void }): JSX.E
                 asset={a}
                 lastScan={lastScan.get(a.id)}
                 busy={(scans.data ?? []).some((s) => s.asset_id === a.id && isActiveScan(s))}
-                findings={(findings.data ?? []).filter((f) => f.target === a.host && f.verify_status !== 'FIXED')}
+                findings={(findings.data ?? []).filter((f) => f.target === a.host && isOpen(f))}
               />
             ))}
           </ul>

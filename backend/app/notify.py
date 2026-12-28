@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 URL_VARIABLE = "VISTA_WEBHOOK_URL"
 SEVERITIES = ("critical", "high", "medium", "low", "info")
-DEFAULTS = {"enabled": False, "new_findings": True, "min_severity": "high", "reports": True, "blind_spots": True}
+DEFAULTS = {"enabled": False, "new_findings": True, "min_severity": "high", "reports": True, "blind_spots": True, "accepted_risks": True}
 TIMEOUT = 10
 MAX_TEXT = 1500
 
@@ -53,7 +53,7 @@ def validate(patch) -> dict:
     unknown = set(patch) - set(DEFAULTS)
     if unknown:
         raise SettingsError(f"unknown settings: {sorted(unknown)}. The webhook URL is set as {URL_VARIABLE} in the .env file")
-    for name in ("enabled", "new_findings", "reports", "blind_spots"):
+    for name in ("enabled", "new_findings", "reports", "blind_spots", "accepted_risks"):
         if name in patch and not isinstance(patch[name], bool):
             raise SettingsError(f"{name} must be true or false")
     if "min_severity" in patch and patch["min_severity"] not in SEVERITIES:
@@ -64,8 +64,8 @@ def validate(patch) -> dict:
 def load() -> dict:
     try:
         saved = validate(json.loads(_file().read_text(encoding="utf-8")))
-        # Settings saved before this alert existed never agreed to send it.
-        return {**DEFAULTS, "blind_spots": False, **saved}
+        # Settings saved before these alerts existed never agreed to send them.
+        return {**DEFAULTS, "blind_spots": False, "accepted_risks": False, **saved}
     except FileNotFoundError:
         return dict(DEFAULTS)
     except (OSError, ValueError):
@@ -183,3 +183,12 @@ def blind_spots(app, text: str, scan_id: str | None = None) -> None:
             _send(app, "blind_spots", f"VISTA: {text}", "scan", scan_id)
     except Exception:
         log.exception("could not queue a blind spot notification")
+
+
+def reopened(app, text: str, scan_id: str | None = None) -> None:
+    try:
+        cfg = load()
+        if cfg["enabled"] and cfg["accepted_risks"]:
+            _send(app, "accepted_risks", f"VISTA: {text}", "finding", scan_id)
+    except Exception:
+        log.exception("could not queue an accepted-risk notification")

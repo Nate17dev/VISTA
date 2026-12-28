@@ -13,7 +13,7 @@ import { isActiveScan, isFinishedScan, useActivity, useAiConfig, useAssets, useC
 import { useSession } from '@/app/session';
 import { cn, formatDateTime, plural, severityCounts, timeAgo } from '@/lib/format';
 import { pipelineFor } from '@/lib/pipeline';
-import { rank } from '@/lib/priority';
+import { isOpen, rank } from '@/lib/priority';
 import type { Finding, Scan, Severity } from '@/lib/types';
 import { Button, Card, CardHeader, CvssChip, EmptyState, ErrorState, PageHeader, SectionLabel, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
 import { ScoreTrend, SeverityBars } from '@/ui/Charts';
@@ -37,7 +37,7 @@ export function DashboardPage(): JSX.Element {
   const current = useCurrentFindings();
   const all = useFindings();
 
-  const open = useMemo(() => (current.data ?? []).filter((f) => f.verify_status !== 'FIXED'), [current.data]);
+  const open = useMemo(() => (current.data ?? []).filter(isOpen), [current.data]);
   const counts = useMemo(() => severityCounts(open), [open]);
   const resolved = useMemo(() => (all.data ?? []).filter((f) => f.verify_status === 'FIXED').length, [all.data]);
   const latest = useMemo(() => latestByTarget(scans.data ?? []), [scans.data]);
@@ -150,7 +150,7 @@ function OperationsStrip(): JSX.Element {
 
   const running = scans?.filter(isActiveScan) ?? [];
   const authorized = assets?.filter((a) => a.authorized).length ?? 0;
-  const open = findings?.filter((f) => f.verify_status !== 'FIXED') ?? [];
+  const open = findings?.filter(isOpen) ?? [];
   const analysed = open.filter((f) => f.has_ai_analysis).length;
   const proposed = remediations?.filter((r) => r.status === 'proposed').length ?? 0;
   const approved = remediations?.filter((r) => r.status === 'approved').length ?? 0;

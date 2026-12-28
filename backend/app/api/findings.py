@@ -4,7 +4,7 @@ import threading
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import case
 
-from .. import audit
+from .. import audit, decisions
 from ..models import db, Asset, Finding, Scan
 from ..ops import epss, kev
 from ..scanning import verify
@@ -31,6 +31,12 @@ MAX_PAGE = 200
 
 class BadQuery(ValueError):
     pass
+
+
+def present(findings: list[Finding], with_evidence: bool = False) -> list[dict]:
+    """Findings as the app reads them, with KEV, EPSS and any decision."""
+    table = decisions.current()
+    return [_with_kev(decisions.attach(f.to_dict(with_evidence), f, table)) for f in findings]
 
 
 def _with_kev(data: dict) -> dict:
@@ -101,7 +107,7 @@ def list_all_findings():
     try:
         query = _query()
         if "limit" not in request.args:
-            return jsonify([_with_kev(f.to_dict()) for f in query.all()])
+            return jsonify(present(query.all()))
         limit, offset = int(request.args["limit"]), int(request.args.get("offset", 0))
         if not 1 <= limit <= MAX_PAGE or offset < 0:
             raise BadQuery(f"limit must be 1-{MAX_PAGE} and offset >= 0")
@@ -109,7 +115,7 @@ def list_all_findings():
         return jsonify({"error": str(exc) if isinstance(exc, BadQuery) else "limit and offset must be numbers"}), 400
     total = query.order_by(None).count()
     items = query.limit(limit).offset(offset).all()
-    return jsonify({"items": [_with_kev(f.to_dict()) for f in items], "total": total, "limit": limit, "offset": offset})
+    return jsonify({"items": present(items), "total": total, "limit": limit, "offset": offset})
 
 
 @bp.get("/findings/<finding_id>")
@@ -117,7 +123,7 @@ def get_finding(finding_id):
     finding = db.session.get(Finding, finding_id)
     if not finding:
         return jsonify({"error": "not found"}), 404
-    return jsonify(_with_kev(finding.to_dict(with_evidence=True)))
+    return jsonify({**present([finding], with_evidence=True)[0], "decision_history": decisions.history(finding)})
 
 
 @bp.get("/scans/<scan_id>/findings")
@@ -125,7 +131,7 @@ def list_findings(scan_id):
     scan = db.session.get(Scan, scan_id)
     if not scan:
         return jsonify({"error": "not found"}), 404
-    return jsonify([_with_kev(f.to_dict()) for f in scan.findings])
+    return jsonify(present(scan.findings))
 
 
 _VERIFY_MESSAGES = {
@@ -212,4 +218,4 @@ def verify_finding(finding_id):
     status, error = begin_verification(finding, actor if isinstance(actor, str) else None)
     if error:
         return jsonify({"error": error}), status
-    return jsonify(finding.to_dict()), status
+    return jsonify(present([finding])[0]), status

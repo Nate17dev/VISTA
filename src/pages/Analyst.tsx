@@ -9,7 +9,7 @@ import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn, formatClock } from '@/lib/format';
 import { enginesOf, opinionsOf, shownOpinion } from '@/lib/opinions';
-import { rank } from '@/lib/priority';
+import { isOpen, rank } from '@/lib/priority';
 import { invalidate } from '@/lib/query';
 import type { AIEngineId, Finding } from '@/lib/types';
 import { AiBadge, AiUnavailable, Button, Card, ConfirmDialog, EmptyState, HeaderChip, PageHeader, SkeletonRows, Textarea, useToast } from '@/ui';
@@ -65,7 +65,7 @@ function FindingPicker({ findings, selected }: { findings: Finding[]; selected: 
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [open, setOpen] = useState(false);
-  const ranked = rank(findings.filter((f) => f.verify_status !== 'FIXED')).slice(0, 12);
+  const ranked = rank(findings.filter(isOpen)).slice(0, 12);
   return (
     <div className="relative">
       <HeaderChip onClick={() => setOpen((o) => !o)} title="Choose the finding to analyse">

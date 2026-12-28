@@ -1,4 +1,5 @@
 """Attack paths and the fixes to make first for one scan, in report form."""
+from .. import decisions
 from ..models import Scan
 from ..ops import epss, kev
 from ..scanning import folders
@@ -21,9 +22,9 @@ def _titles(findings: list[dict]) -> dict:
 def for_scan(scan: Scan) -> dict:
     """{attack_paths, top_fixes}. A project folder has no attack paths (None):
     nobody reaches source code over a network."""
-    findings = []
+    findings, table = [], decisions.current()
     for f in scan.findings:
-        d = f.to_dict()
+        d = decisions.attach(f.to_dict(), f, table)
         findings.append({**d, "kev_matches": kev.matches(d["cve_ids"]), "epss": epss.best(d["cve_ids"])})
     folder = bool(scan.asset and scan.asset.kind == folders.KIND)
     found = [] if folder else paths.find(findings)

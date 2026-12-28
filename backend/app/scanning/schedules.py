@@ -21,7 +21,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from .. import audit, scheduling
+from .. import audit, decisions, scheduling
 from ..models import Asset, ScanSchedule, db, utcnow
 from ..security import InvalidTarget, normalize_target
 from . import coverage_alerts, jobs
@@ -184,6 +184,7 @@ def start(app) -> None:
             try:
                 with app.app_context():
                     run_due(app)
+                    decisions.expire(app)
                     db.session.remove()
                 _state.update(last_pass=utcnow().isoformat(), last_error=None)
             except Exception as exc:

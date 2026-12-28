@@ -1,4 +1,4 @@
-import type { ScannerName, Severity } from './types';
+import type { Decision, ScannerName, Severity } from './types';
 
 export const cn = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(' ');
 
@@ -74,6 +74,11 @@ export function formatDateTime(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** The last day an accepted risk holds; it ends at midnight after it. Null for a false alarm. */
+export function lastDay(d: Pick<Decision, 'expires_at'>): string | null {
+  return d.expires_at ? new Date(new Date(d.expires_at).getTime() - 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
 }
 
 export function formatClock(iso: string | null | undefined): string {

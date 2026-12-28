@@ -16,7 +16,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocT
 from PIL import Image  # noqa: F401
 
 from .builder import UNAVAILABLE
-from .formats import COVERAGE_INTRO, COVERAGE_STATE, NO_BREAK, NO_PATHS, fix_score, fixes_footer, path_findings, path_place
+from .formats import COVERAGE_INTRO, COVERAGE_STATE, DECISIONS_NOTE, DECISIONS_TITLE, NO_BREAK, NO_PATHS, decision_text, fix_score, fixes_footer, path_findings, path_place
 from .options import SECTION_LABEL
 
 SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
@@ -121,6 +121,14 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
             story.append(_table(rows, [8 * mm, 118 * mm, 16 * mm, 14 * mm, 22 * mm]))
         story.append(Paragraph(_t(fixes_footer(top)), small))
 
+    if data.get("decisions"):
+        story += [Spacer(1, 10), Paragraph(DECISIONS_TITLE, styles["Heading2"]), Paragraph(DECISIONS_NOTE, body), Spacer(1, 4)]
+        rows = [["Finding", "Decision", "Until", "By", "Reason"]]
+        for d in data["decisions"]:
+            rows.append([Paragraph(f"{_t(d['title'])} ({_t(d['severity'])})", small), Paragraph(_t(d["label"]), small), _t(d["until"], "-"),
+                         Paragraph(_t(d["decided_by"]), small), Paragraph(_t(d["reason"]), small)])
+        story.append(_table(rows, [58 * mm, 24 * mm, 20 * mm, 24 * mm, 52 * mm]))
+
     findings = data.get("findings")
     if findings is not None:
         story += [Spacer(1, 10), Paragraph(f"Findings ({len(findings)})", styles["Heading2"])]
@@ -136,6 +144,8 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
             rows.append(("Location", _t(f["url"] or (f"port {f['port']}" if f["port"] else None))))
         if f.get("verification") is not None:
             rows.append(("Verification", _t(f["verification"])))
+        if f.get("decision"):
+            rows.append(("Decision", _t(decision_text(f["decision"]))))
         rows.append(("Detected", _t(f.get("detected_at"))))
         for key, label, fallback in (("description", "Description", UNAVAILABLE), ("references", "References", "None reported"),
                                      ("rule_based_diagnosis", "Diagnosis (rule-based)", UNAVAILABLE)):

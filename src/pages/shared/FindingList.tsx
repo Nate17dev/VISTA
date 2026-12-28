@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import { cn, SEVERITIES, SEVERITY_LABEL } from '@/lib/format';
-import { rank, type Ranked } from '@/lib/priority';
+import { isOpen, rank, type Ranked } from '@/lib/priority';
 import type { Finding, Severity } from '@/lib/types';
 import { CvssChip, EmptyState, ErrorState, SeverityDot, SkeletonRows, TierBadge } from '@/ui';
 
@@ -34,7 +34,7 @@ export function FindingList({
 
   const rows = useMemo<Ranked[]>(() => {
     const q = query.trim().toLowerCase();
-    return rank((findings ?? []).filter((f) => includeFixed || f.verify_status !== 'FIXED')).filter(
+    return rank((findings ?? []).filter((f) => includeFixed || isOpen(f))).filter(
       ({ finding: f }) =>
         (severity === 'all' || f.severity === severity) &&
         (!q || [f.title, f.target, f.port?.toString(), ...f.sources].some((v) => v?.toLowerCase().includes(q))),
@@ -112,7 +112,7 @@ export function FindingList({
       </div>
       {!loading && findings && (
         <div className="border-t border-line px-3 py-2 text-2xs text-ink-faint">
-          {rows.length} of {findings.filter((f) => includeFixed || f.verify_status !== 'FIXED').length} open findings
+          {rows.length} of {findings.filter((f) => includeFixed || isOpen(f)).length} open findings
         </div>
       )}
     </div>

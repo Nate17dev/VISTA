@@ -10,6 +10,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { useAiConfig, useAssets, useCurrentFindings, useRemediations, useScans } from './data';
 import { NAV, navGroupFor, type BadgeKey, type NavGroup, type NavItem } from './nav';
 import { useSession } from './session';
+import { isOpen } from '@/lib/priority';
 
 export const SIDEBAR_WIDE = 244;
 export const SIDEBAR_NARROW = 64;
@@ -23,7 +24,7 @@ function useBadges(): Record<BadgeKey, number> {
     () => ({
       assets: assets?.length ?? 0,
       runningScans: scans?.filter((s) => s.status === 'running').length ?? 0,
-      openFindings: findings?.filter((f) => f.verify_status !== 'FIXED').length ?? 0,
+      openFindings: findings?.filter(isOpen).length ?? 0,
       remediations: remediations?.filter((r) => r.status !== 'rejected' && r.outcome !== 'verified').length ?? 0,
     }),
     [assets, scans, findings, remediations],

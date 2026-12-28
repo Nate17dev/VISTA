@@ -18,7 +18,7 @@ def tier_for(score: float) -> str:
 
 
 def score(f: dict) -> float:
-    if f["verify_status"] == "FIXED":
+    if f["verify_status"] == "FIXED" or (f.get("decision") or {}).get("kind") == "false_alarm":
         return 0
     severity = f["severity"] if f["severity"] in SEVERITY_BASE else "unclassified"
     value = f["cvss_score"] if f["cvss_score"] is not None else f["ai_cvss_score"]

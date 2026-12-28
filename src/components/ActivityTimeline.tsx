@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BrainCircuit, CheckCircle2, Cpu, FileSearch, FileText, Grid3x3, Radar, Settings2, ShieldCheck, Target, Wand2, XCircle, type LucideIcon } from 'lucide-react';
+import { BrainCircuit, CheckCircle2, Cpu, Flag, FileSearch, FileText, Grid3x3, Radar, Settings2, ShieldCheck, Target, Wand2, XCircle, type LucideIcon } from 'lucide-react';
 import { cn, formatClock, timeAgo } from '@/lib/format';
 import type { ActivityEvent, EventKind } from '@/lib/types';
 
@@ -14,6 +14,7 @@ const KIND_ICON: Record<EventKind, LucideIcon> = {
   pdf: FileSearch,
   ops: Cpu,
   recon: Grid3x3,
+  finding: Flag,
 };
 
 /** Where an event's record lives in the console, if it has one. */

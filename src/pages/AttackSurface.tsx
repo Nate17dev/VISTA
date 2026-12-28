@@ -11,6 +11,7 @@ import { buildSurface, LAYER_LABEL, type SurfaceNode } from '@/lib/surface';
 import type { Finding } from '@/lib/types';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, SeverityBadge, SkeletonRows, Stat } from '@/ui';
 import { SeverityMark } from '@/ui/SeverityMark';
+import { isOpen } from '@/lib/priority';
 
 const NODE_W = 172;
 const NODE_H = 28;
@@ -299,7 +300,7 @@ function Inspector({ node, findings }: { node: SurfaceNode | null; findings: Fin
     );
   }
   const own = (ids: string[]): Finding[] => findings.filter((f) => ids.includes(f.id));
-  const hostFindings = node.host ? findings.filter((f) => f.target === node.host && f.verify_status !== 'FIXED') : [];
+  const hostFindings = node.host ? findings.filter((f) => f.target === node.host && isOpen(f)) : [];
   return (
     <Card className="h-fit overflow-hidden">
       <div className="border-b border-line px-5 py-4">

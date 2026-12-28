@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Sparkles } from 'lucide-react';
-import { cn, SCANNER_LABEL, SEVERITY_LABEL } from '@/lib/format';
+import { cn, lastDay, SCANNER_LABEL, SEVERITY_LABEL } from '@/lib/format';
 import type { Tier } from '@/lib/priority';
 import { SeverityMark } from './SeverityMark';
-import type { CvssSource, JobStatus, RemediationOutcome, ScannerName, ScanStatus, Severity, VerifyStatus } from '@/lib/types';
+import type { CvssSource, Finding, JobStatus, RemediationOutcome, ScannerName, ScanStatus, Severity, VerifyStatus } from '@/lib/types';
 
 export type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'bad' | 'ai';
 
@@ -151,6 +151,17 @@ const VERIFY: Record<VerifyStatus, { tone: Tone; label: string }> = {
 export const VerifyBadge = ({ status }: { status: VerifyStatus }): JSX.Element => (
   <Badge tone={VERIFY[status]?.tone ?? 'neutral'}>{VERIFY[status]?.label ?? status}</Badge>
 );
+
+/** A finding's state: the decision someone made about it, else its last re-test. */
+export function FindingBadge({ finding: f }: { finding: Finding }): JSX.Element {
+  if (!f.decision || f.verify_status === 'FIXED') return <VerifyBadge status={f.verify_status} />;
+  const until = lastDay(f.decision);
+  return (
+    <Badge tone="neutral" title={until ? `Accepted risk until ${until}` : 'Marked as a false alarm'}>
+      {until ? 'Accepted risk' : 'False alarm'}
+    </Badge>
+  );
+}
 
 const OUTCOME: Record<RemediationOutcome, { tone: Tone; label: string }> = {
   proposed: { tone: 'ai', label: 'AI recommendation' },

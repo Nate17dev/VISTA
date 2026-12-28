@@ -84,7 +84,7 @@ def redact(data: dict, extra_hosts=()) -> dict:
 
 # ── applying options ─────────────────────────────────────────────────
 EXECUTIVE_FINDING_KEYS = ("id", "title", "scanner", "severity", "cvss", "cve_ids", "port", "verification",
-                          "detected_at", "ai_analysis", "remediation", "kev", "epss")
+                          "detected_at", "ai_analysis", "remediation", "kev", "epss", "decision")
 
 
 def apply(data: dict, opts: ReportOptions) -> dict:

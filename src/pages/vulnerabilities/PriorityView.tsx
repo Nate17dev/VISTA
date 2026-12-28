@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, Info, Search } from 'lucide-react';
 import { HudFrame } from '@/components/HudFrame';
 import { cn, SEVERITY_HEX } from '@/lib/format';
-import { rank, type Tier } from '@/lib/priority';
+import { isOpen, rank, type Tier } from '@/lib/priority';
 import type { Environment, Finding, Severity } from '@/lib/types';
 import { Badge, Card, CardHeader, CvssChip, EmptyState, ErrorState, Segmented, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
 import { PriorityMatrix } from '@/ui/Charts';
@@ -26,7 +26,7 @@ export function PriorityView({ findings, loading, error, onRetry }: { findings: 
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  const ranked = useMemo(() => rank((findings ?? []).filter((f) => f.verify_status !== 'FIXED')), [findings]);
+  const ranked = useMemo(() => rank((findings ?? []).filter(isOpen)), [findings]);
   const tierCounts = useMemo(() => {
     const counts: Record<Tier, number> = { P1: 0, P2: 0, P3: 0, P4: 0 };
     for (const r of ranked) counts[r.priority.tier] += 1;

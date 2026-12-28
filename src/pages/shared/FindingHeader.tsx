@@ -2,9 +2,9 @@ import { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Crosshair } from 'lucide-react';
 import { SCANNER_LABEL } from '@/lib/format';
-import { prioritize, rank } from '@/lib/priority';
+import { isOpen, prioritize, rank } from '@/lib/priority';
 import type { Finding } from '@/lib/types';
-import { Badge, CvssChip, SeverityBadge, TierBadge, VerifyBadge } from '@/ui';
+import { Badge, CvssChip, SeverityBadge, TierBadge, FindingBadge } from '@/ui';
 
 /** Keeps `/base/:findingId` pointing at a real finding - the top-ranked one by default. */
 export function useSelectedFinding(
@@ -17,7 +17,7 @@ export function useSelectedFinding(
   const selected = useMemo(() => lookup?.find((f) => f.id === findingId) ?? null, [lookup, findingId]);
   useEffect(() => {
     if (!findings || !lookup || selected) return;
-    const first = rank(findings.filter((f) => f.verify_status !== 'FIXED'))[0]?.finding ?? findings[0];
+    const first = rank(findings.filter(isOpen))[0]?.finding ?? findings[0];
     if (first) navigate(`${base}/${first.id}`, { replace: true });
   }, [findings, lookup, selected, base, navigate]);
   return selected;
@@ -31,7 +31,7 @@ export function FindingHeader({ finding, actions }: { finding: Finding; actions?
         <div className="flex flex-wrap items-center gap-2">
           <TierBadge tier={priority.tier} />
           <SeverityBadge severity={finding.severity} />
-          <VerifyBadge status={finding.verify_status} />
+          <FindingBadge finding={finding} />
           {finding.environment && <Badge tone={finding.environment === 'production' ? 'bad' : 'neutral'}>{finding.environment}</Badge>}
         </div>
         <h2 className="mt-2.5 font-display text-lg font-semibold leading-snug text-ink">{finding.title}</h2>

@@ -4,7 +4,7 @@ from ..models import Event
 
 bp = Blueprint("activity", __name__, url_prefix="/api/activity")
 
-KINDS = {"asset", "scan", "verification", "ai", "remediation", "settings", "report", "pdf", "ops", "recon"}
+KINDS = {"asset", "scan", "verification", "ai", "remediation", "settings", "report", "pdf", "ops", "recon", "finding"}
 
 
 @bp.get("")

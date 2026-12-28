@@ -15,7 +15,7 @@ def analyse(findings):
     groups = fixes.group(findings)
     urgent = [g for g in groups if g["available"] and g["tier"] in ("P1", "P2")]
     left = fixes.remaining(findings, urgent)
-    any_open = any(map(fixes.is_open, findings))
+    any_open = any(map(fixes.is_real, findings))
     return {
         "fixes": [{**{k: g[k] for k in ("id", "title", "action", "tier", "priority", "severity", "exploited", "available", "points")},
                    "findings": [f["id"] for f in g["findings"]]} for g in groups],

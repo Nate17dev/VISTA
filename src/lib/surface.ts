@@ -1,4 +1,4 @@
-import { prioritize, SEVERITY_ORDER } from './priority';
+import { isOpen, prioritize, SEVERITY_ORDER } from './priority';
 import type { Asset, Finding, Scan, Severity } from './types';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ export function buildSurface(allAssets: Asset[], findings: Finding[], scans: Sca
   // Project folders are not reachable from a network, so they are not on this map.
   const folders = new Set(allAssets.filter((a) => a.kind === 'folder').map((a) => a.host));
   const assets = allAssets.filter((a) => a.kind !== 'folder');
-  const open = findings.filter((f) => f.verify_status !== 'FIXED' && !(f.target && folders.has(f.target)));
+  const open = findings.filter((f) => isOpen(f) && !(f.target && folders.has(f.target)));
   const latestScan = new Map<string, Scan>();
   for (const s of scans) {
     if (!['completed', 'partial'].includes(s.status)) continue;

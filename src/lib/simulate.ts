@@ -1,4 +1,4 @@
-import { prioritize, SEVERITY_ORDER, type Tier } from './priority';
+import { isOpen, isReal, prioritize, SEVERITY_ORDER, type Tier } from './priority';
 import type { Finding, Scan, Severity } from './types';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -90,14 +90,12 @@ function deductions(findings: Finding[]): number {
 
 const scoreOf = (findings: Finding[]): number => Math.max(0, Math.round((100 - deductions(findings)) * 10) / 10);
 
-export const isOpen = (f: Finding): boolean => f.verify_status !== 'FIXED';
-
 /** Open findings as fixes, most urgent first. Informational findings are left
  * out: they are observations, with nothing to fix. */
-export function groupFixes(findings: Finding[]): FixGroup[] {
+export function groupFixes(findings: Finding[], include: (f: Finding) => boolean = isOpen): FixGroup[] {
   const groups = new Map<string, Finding[]>();
   for (const f of findings) {
-    if (!isOpen(f) || f.severity === 'info') continue;
+    if (!include(f) || f.severity === 'info') continue;
     const key = fixKey(f);
     const members = groups.get(key);
     if (members) members.push(f);
@@ -131,15 +129,17 @@ export function groupFixes(findings: Finding[]): FixGroup[] {
  * Findings with no fix yet stay out, so some may remain. */
 export const fixesToClear = (fixes: FixGroup[], tier: Tier): FixGroup[] => fixes.filter((f) => f.available && TIERS.indexOf(f.tier) <= TIERS.indexOf(tier));
 
-/** The open findings that would be left. */
+/** What would be left, accepted risks included: they are still there. */
 export function remaining(findings: Finding[], chosen: FixGroup[]): Finding[] {
   const gone = new Set(chosen.flatMap((g) => g.findings.map((f) => f.id)));
-  return findings.filter((f) => isOpen(f) && !gone.has(f.id));
+  return findings.filter((f) => isReal(f) && !gone.has(f.id));
 }
 
 export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[]): Outcome {
-  const open = findings.filter(isOpen);
+  const real = findings.filter(isReal);
   const left = remaining(findings, chosen);
+  const open = real.filter(isOpen);
+  const openLeft = left.filter(isOpen);
   // Like the backend, only scanners that completed count toward the score.
   const completed = new Set(scans.flatMap((s) => (s.jobs ?? []).filter((j) => j.status === 'completed').map((j) => j.id)));
   const counts = (f: Finding): boolean => f.job_id === null || completed.has(f.job_id);
@@ -148,17 +148,17 @@ export function simulate(findings: Finding[], scans: Scan[], chosen: FixGroup[])
     for (const f of list) if (f.severity !== 'info') n[prioritize(f).tier] += 1;
     return n;
   };
-  const targets = [...new Set(open.filter(counts).map(targetOf))];
+  const targets = [...new Set(real.filter(counts).map(targetOf))];
   return {
     scores: targets
       .map((target) => {
         const on = (f: Finding): boolean => counts(f) && targetOf(f) === target;
-        return { target, before: scoreOf(open.filter(on)), after: scoreOf(left.filter(on)) };
+        return { target, before: scoreOf(real.filter(on)), after: scoreOf(left.filter(on)) };
       })
       .sort((a, b) => a.before - b.before || compare(a.target, b.target)),
     before: tiers(open),
-    after: tiers(left),
+    after: tiers(openLeft),
     open: open.filter((f) => f.severity !== 'info').length,
-    cleared: open.length - left.length,
+    cleared: open.length - openLeft.length,
   };
 }

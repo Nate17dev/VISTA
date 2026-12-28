@@ -2,7 +2,9 @@
 workflow, its API, and enrichment of findings and reports. No real network
 call anywhere here - `epss.fetch` is monkeypatched wherever a download
 would happen."""
+import csv
 import gzip
+import io
 import json
 import threading
 import time
@@ -200,7 +202,8 @@ def test_report_includes_epss_in_json_csv_html_and_summary(client, authorized_as
     assert "EPSS" in data["executive_summary"]["text"]
 
     csv_text = client.get(client.post(f"/api/scans/{scan['id']}/report?format=csv").json["download"]).data.decode()
-    assert csv_text.splitlines()[0].endswith("epss,epss_percentile") and "0.94358" in csv_text
+    rows = list(csv.DictReader(io.StringIO(csv_text)))
+    assert [r["epss"] for r in rows if r["id"] == hit["id"]] == ["0.94358"] and all(r["epss_percentile"] for r in rows if r["epss"])
 
     html = client.get(client.post(f"/api/scans/{scan['id']}/report?format=html").json["download"]).data.decode()
     assert "94.4% chance of exploitation" in html

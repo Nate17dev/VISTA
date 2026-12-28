@@ -7,8 +7,14 @@ from .priority import SEVERITY_ORDER, round1, score, tier_for
 _PACKAGE = re.compile(r"^(\S+) .+? in (.+?) is affected by ")
 
 
+def is_real(f: dict) -> bool:
+    """Still a weakness: not fixed and not a false alarm. Counts in the score and in attack paths."""
+    return f["verify_status"] != "FIXED" and (f.get("decision") or {}).get("kind") != "false_alarm"
+
+
 def is_open(f: dict) -> bool:
-    return f["verify_status"] != "FIXED"
+    """Still something to do: an accepted risk is real, but not on the list."""
+    return is_real(f) and not f.get("decision")
 
 
 def _target(f: dict) -> str:
@@ -56,11 +62,11 @@ def security_score(findings: list[dict]) -> float:
     return max(0, round1(100 - _deductions(findings)))
 
 
-def group(findings: list[dict]) -> list[dict]:
+def group(findings: list[dict], include=is_open) -> list[dict]:
     """Open findings as fixes, most urgent first; observations are left out."""
     groups: dict[str, list[dict]] = {}
     for f in findings:
-        if is_open(f) and f["severity"] != "info":
+        if include(f) and f["severity"] != "info":
             groups.setdefault(_key(f), []).append(f)
     out = []
     for key, members in groups.items():
@@ -83,4 +89,4 @@ def group(findings: list[dict]) -> list[dict]:
 
 def remaining(findings: list[dict], chosen: list[dict]) -> list[dict]:
     gone = {f["id"] for g in chosen for f in g["findings"]}
-    return [f for f in findings if is_open(f) and f["id"] not in gone]
+    return [f for f in findings if is_real(f) and f["id"] not in gone]

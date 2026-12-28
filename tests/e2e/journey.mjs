@@ -436,6 +436,32 @@ await step('fix simulator: switching a fix on changes only the After side', asyn
   await page.getByText('Switch on a fix to compare').waitFor();
 });
 
+await step('accepted risks: a finding leaves the lists and comes back', async () => {
+  const open = async () => (await api('GET', '/api/findings')).data.filter((f) => f.severity !== 'info' && !f.decision);
+  const before = await open();
+  const id = before[0].id;
+  await go(`#/vulnerabilities/${id}`);
+  const drawer = page.getByRole('dialog').first();
+  await drawer.getByRole('button', { name: 'Accept risk' }).click();
+  const form = page.getByRole('dialog', { name: 'Accept this risk' });
+  await form.getByLabel('Reason').fill('E2E: only on this computer');
+  await shot('accept-risk');
+  await audit('accept-risk');
+  await form.getByRole('button', { name: 'Accept risk' }).click();
+  await drawer.getByRole('heading', { name: /^Accepted risk until / }).waitFor({ timeout: 10_000 });
+  await shot('accepted-risk');
+  const saved = (await api('GET', `/api/findings/${id}`)).data.decision;
+  if (saved?.kind !== 'accepted' || !saved.expires_at || (await open()).length !== before.length - 1) throw new Error(`not accepted: ${JSON.stringify(saved)}`);
+  await go('#/vulnerabilities?view=table');
+  await page.getByRole('button', { name: /1 accepted risk or false alarm not shown/ }).click();
+  await page.getByText('Accepted risk', { exact: true }).first().waitFor({ timeout: 5_000 });
+  await go(`#/vulnerabilities/${id}`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Open again' }).click();
+  await page.getByRole('dialog').getByText('1 earlier decision').waitFor({ timeout: 10_000 });
+  if ((await open()).length !== before.length) throw new Error('the finding did not open again');
+  await page.keyboard.press('Escape');
+});
+
 await step('vulnerabilities: register, filters and detail', async () => {
   await go('#/vulnerabilities');
   await page.waitForTimeout(1200);

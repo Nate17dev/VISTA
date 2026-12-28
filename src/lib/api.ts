@@ -16,6 +16,7 @@ import type {
   DatabaseInfo,
   Diagnostics,
   Environment,
+  Decision,
   EventKind,
   Finding,
   ScanDelta,
@@ -277,6 +278,8 @@ export const api = {
   // findings
   findings: () => request<Finding[]>('GET', paths.findings),
   finding: (id: string) => request<Finding>('GET', paths.finding(id)),
+  decide: (input: { finding_ids: string[]; kind: Decision['kind']; reason: string; actor: string; until?: string }) => request<Finding[]>('POST', '/api/decisions', input),
+  withdrawDecision: (finding_ids: string[], actor: string) => request<Finding[]>('POST', '/api/decisions/withdraw', { finding_ids, actor }),
   verify: (id: string, actor?: string) => request<Finding>('POST', `/api/findings/${id}/verify`, { actor }),
 
   // reports

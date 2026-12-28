@@ -55,8 +55,9 @@ def _steps(rule: dict, candidates: list[dict], fix_of: dict) -> list[dict] | Non
 
 
 def find(findings: list[dict]) -> list[dict]:
-    open_ = [f for f in findings if fixes.is_open(f) and f["scanner"] != "trivy" and f["target"]]
-    fix_of = {f["id"]: g for g in fixes.group(open_) if g["available"] for f in g["findings"]}
+    # An accepted risk is still there for an attacker to use.
+    open_ = [f for f in findings if fixes.is_real(f) and f["scanner"] != "trivy" and f["target"]]
+    fix_of = {f["id"]: g for g in fixes.group(open_, fixes.is_real) if g["available"] for f in g["findings"]}
     by_target: dict[str, list[dict]] = {}
     for f in open_:
         by_target.setdefault(f["target"], []).append(f)
@@ -73,7 +74,9 @@ def find(findings: list[dict]) -> list[dict]:
                 if not steps:
                     continue
                 involved = [f for s in steps for f in s["findings"]]
-                options = sorted((s["fixes"] for s in steps if s["fixes"]), key=len)
+                # A step nobody has accepted comes first: that is the one still to be fixed.
+                options = [s["fixes"] for s in sorted(steps, key=lambda s: (any(f.get("decision") for f in s["findings"]), len(s["fixes"] or [])))
+                           if s["fixes"]]
                 out.append({"id": f"{rule['id']}|{target}|{'' if port is None else port}", "rule": rule["id"],
                             "outcome": rule["outcome"], "why": rule["why"], "target": target, "port": port, "steps": steps,
                             "break_with": options[0] if options else None, "priority": max(map(score, involved)),

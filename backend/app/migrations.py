@@ -119,6 +119,13 @@ def _v9_asset_kind(conn) -> None:
         _add_columns(conn, "assets", [("kind", "VARCHAR(10) NOT NULL DEFAULT 'host'")])
 
 
+def _v10_finding_decisions(conn) -> None:
+    """finding_decisions is a new table (create_all() makes it on a fresh database)."""
+    if "finding_decisions" not in set(inspect(conn).get_table_names()):
+        from .models import FindingDecision
+        FindingDecision.__table__.create(conn)
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -129,6 +136,7 @@ MIGRATIONS = [
     (7, "scheduled reports", _v7_report_schedules),
     (8, "scheduled scans", _v8_scan_schedules),
     (9, "project folders as assets", _v9_asset_kind),
+    (10, "accepted risks and false alarms", _v10_finding_decisions),
 ]
 LATEST = MIGRATIONS[-1][0]
 

@@ -44,8 +44,13 @@ const one = (i: number): Partial<Finding> & { id: string } => {
   };
 };
 
-const cases = Array.from({ length: 60 }, () => {
-  const findings = Array.from({ length: 1 + next(14) }, (_, i) => one(i));
+// The last 40 also carry accepted risks and false alarms.
+const decided = (f: ReturnType<typeof one>): ReturnType<typeof one> => {
+  const kind = pick([null, null, 'accepted', 'false_alarm'] as const);
+  return kind ? { ...f, decision: { kind } as Finding['decision'] } : f;
+};
+const cases = Array.from({ length: 100 }, (_, n) => {
+  const findings = Array.from({ length: 1 + next(14) }, (_, i) => (n < 60 ? one(i) : decided(one(i))));
   return { findings, expected: analyse(findings.map((p) => ({ ...defaults, ...p }) as Finding)) };
 });
 writeFileSync('tests/shared/analysis-cases.json', `${JSON.stringify({ defaults, cases }).replace(/\{"findings"/g, '\n{"findings"')}\n`);

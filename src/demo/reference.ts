@@ -271,6 +271,7 @@ export const DEMO_FINDINGS: Finding[] = FINDING_SEEDS.map((s, i) => {
     has_ai_analysis: false,
     kev_matches: [],
     epss: null,
+    decision: null,
     evidence: s.evidence,
   };
 });

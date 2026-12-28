@@ -1,5 +1,5 @@
-import { prioritize, SEVERITY_ORDER } from './priority';
-import { compare, groupFixes, isOpen, type FixGroup } from './simulate';
+import { isReal, prioritize, SEVERITY_ORDER } from './priority';
+import { compare, groupFixes, type FixGroup } from './simulate';
 import { portOf } from './surface';
 import type { Finding, Severity } from './types';
 import rulebook from '../../backend/app/analysis/attack_rules.json';
@@ -77,9 +77,10 @@ export interface AttackPath {
 
 export function findAttackPaths(findings: Finding[]): AttackPath[] {
   // Trivy checks a folder of source code, not a host someone can reach.
-  const open = findings.filter((f) => isOpen(f) && f.scanner !== 'trivy' && f.target);
+  // An accepted risk is still there for an attacker to use.
+  const open = findings.filter((f) => isReal(f) && f.scanner !== 'trivy' && f.target);
   const fixOf = new Map<string, FixGroup>();
-  for (const g of groupFixes(open)) if (g.available) for (const f of g.findings) fixOf.set(f.id, g);
+  for (const g of groupFixes(open, isReal)) if (g.available) for (const f of g.findings) fixOf.set(f.id, g);
 
   const byTarget = new Map<string, Finding[]>();
   for (const f of open) byTarget.set(f.target!, [...(byTarget.get(f.target!) ?? []), f]);
@@ -98,7 +99,9 @@ export function findAttackPaths(findings: Finding[]): AttackPath[] {
         });
         if (steps.some((s) => s.findings.length === 0)) continue;
         const involved = steps.flatMap((s) => s.findings);
-        const options = steps.flatMap((s) => (s.fixes ? [s.fixes] : [])).sort((a, b) => a.length - b.length);
+        // A step nobody has accepted comes first: that is the one still to be fixed.
+        const accepted = (s: PathStep): number => Number(s.findings.some((f) => f.decision));
+        const options = [...steps].sort((a, b) => accepted(a) - accepted(b) || (a.fixes?.length ?? 0) - (b.fixes?.length ?? 0)).flatMap((s) => (s.fixes ? [s.fixes] : []));
         paths.push({
           id: `${rule.id}|${target}|${port ?? ''}`,
           rule: rule.id,
@@ -122,7 +125,7 @@ export function findAttackPaths(findings: Finding[]): AttackPath[] {
 export function bestSingleFix(paths: AttackPath[]): { fix: FixGroup; breaks: number } | null {
   const breaks = new Map<string, { fix: FixGroup; breaks: number }>();
   for (const p of paths) {
-    const alone = new Map(p.steps.filter((s) => s.fixes?.length === 1).map((s) => [s.fixes![0].id, s.fixes![0]]));
+    const alone = new Map(p.steps.filter((s) => s.fixes?.length === 1 && !s.findings.some((f) => f.decision)).map((s) => [s.fixes![0].id, s.fixes![0]]));
     for (const [id, fix] of alone) breaks.set(id, { fix, breaks: (breaks.get(id)?.breaks ?? 0) + 1 });
   }
   const best = [...breaks.values()].sort((a, b) => b.breaks - a.breaks || b.fix.priority - a.fix.priority)[0];

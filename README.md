@@ -25,6 +25,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Attack Paths**: findings that are worse together, such as a script flaw plus a session cookie that
   scripts can read, with the fewest fixes that break each path. Paths come from fixed rules on what
   scanners recorded, are labelled possible rather than proven, and are never tried.
+- **Accepted risks and false alarms**: take a finding off the to-do lists with a reason and a name, and
+  for an accepted risk an end date. It holds for later scans, and opens again with an alert when the
+  date passes or the finding gets worse. Accepted risks still count in the security score.
 - **Signed-in scanning**: Nuclei and ZAP can scan as a signed-in user. VISTA checks that the login
   works before and after the scan, and never stores, shows or logs it.
 - **Changes since the last scan**: what is new, fixed or still present, with optional webhook alerts

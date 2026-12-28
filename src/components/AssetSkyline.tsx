@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { exposureScore } from '@/lib/exposure';
-import { prioritize } from '@/lib/priority';
+import { isOpen, prioritize } from '@/lib/priority';
 import { SEVERITIES } from '@/lib/format';
 import type { Asset, Environment, Finding, Scan, Severity } from '@/lib/types';
 
@@ -109,7 +109,7 @@ export function useAssetModels(assets: Asset[] | undefined, findings: Finding[] 
   return useMemo(
     () =>
       (assets ?? []).map((asset) => {
-        const theirs = (findings ?? []).filter((f) => f.target === asset.host && f.verify_status !== 'FIXED');
+        const theirs = (findings ?? []).filter((f) => f.target === asset.host && isOpen(f));
         const counts = Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Record<Severity, number>;
         for (const f of theirs) counts[f.severity] += 1;
         const worst = SEVERITIES.find((s) => counts[s] > 0) ?? null;

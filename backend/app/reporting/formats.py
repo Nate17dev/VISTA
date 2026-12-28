@@ -46,6 +46,16 @@ def fixes_footer(top: dict) -> str:
     return " ".join(parts)
 
 
+DECISIONS_TITLE = "Accepted risks and false alarms"
+DECISIONS_NOTE = ("Decided by a person, as of the day this report was made. An accepted risk is still there and still counts in the score; "
+                  "a false alarm does not count.")
+
+
+def decision_text(d: dict) -> str:
+    until = f" until {d['until']}" if d["until"] else ""
+    return f"{d['label']}{until}, by {d['decided_by']}: {d['reason']}"
+
+
 def _e(value, fallback: str = UNAVAILABLE) -> str:
     if value is None or value == "" or value == []:
         return escape(fallback)
@@ -120,6 +130,11 @@ def to_html(data: dict) -> str:
         parts += ["<h2>What to fix first</h2>", f"<p>{_e(top['note'])}</p>",
                   f"<table><thead><tr><th>#</th><th>Fix</th><th>Priority</th><th>Findings cleared</th><th>Score after</th></tr></thead><tbody>{rows}</tbody></table>",
                   f"<p class='note'>{_e(fixes_footer(top))}</p>"]
+    if data.get("decisions"):
+        rows = "".join(f"<tr><td>{_e(d['title'])}</td><td>{_e(d['severity'])}</td><td>{_e(d['label'])}</td><td>{_e(d['until'], '-')}</td>"
+                       f"<td>{_e(d['decided_by'])}</td><td>{_e(d['reason'])}</td></tr>" for d in data["decisions"])
+        parts += [f"<h2>{DECISIONS_TITLE}</h2>", f"<p>{_e(DECISIONS_NOTE)}</p>",
+                  f"<table><thead><tr><th>Finding</th><th>Severity</th><th>Decision</th><th>Until</th><th>By</th><th>Reason</th></tr></thead><tbody>{rows}</tbody></table>"]
     if "findings" in data:
         parts.append(f"<h2>Findings ({len(data['findings'])})</h2>")
         if not data["findings"]:
@@ -134,6 +149,8 @@ def to_html(data: dict) -> str:
                 rows.append(("Location", _e(f.get("url") or (f"port {f['port']}" if f.get("port") else None))))
             if f.get("verification") is not None:
                 rows.append(("Verification", _e(f["verification"])))
+            if f.get("decision"):
+                rows.append(("Decision", _e(decision_text(f["decision"]))))
             for key, label in (("description", "Description"), ("references", "References"), ("rule_based_diagnosis", "Diagnosis (rule-based)")):
                 if key in f:
                     rows.append((label, _e(f.get(key), "None reported")))
@@ -221,6 +238,8 @@ def to_sarif(data: dict) -> str:
                                  "cveIds": f.get("cve_ids") or [], "cvss": f.get("cvss"),
                                  "cisaKev": bool(f.get("kev")),
                                  "epss": (f.get("epss") or {}).get("epss")}}
+        if f.get("decision"):   # what SARIF readers use to leave a result out of their open list
+            result["suppressions"] = [{"kind": "external", "status": "accepted", "justification": decision_text(f["decision"])}]
         run["results"].append(result)
     for run in runs.values():
         run["tool"]["driver"].pop("_ids")

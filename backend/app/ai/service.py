@@ -4,6 +4,7 @@ import json
 import logging
 import time
 
+from .. import decisions
 from ..cvss import base_score
 from ..models import db, AIAnalysis, Finding, LocalAnalysis, Remediation, Scan, utcnow
 from . import nim_client, prompts, settings as ai_settings
@@ -99,12 +100,11 @@ def propose_remediation(finding: Finding) -> Remediation:
 def workspace_summary() -> dict:
     """The grounding data the assistant answers from."""
     scans = Scan.query.order_by(Scan.started_at.desc()).limit(10).all()
-    open_findings = (
-        Finding.query.filter(Finding.verify_status != "FIXED")
-        .order_by(Finding.detected_at.desc())
-        .limit(200)
-        .all()
-    )
+    table = decisions.current()
+    recent = Finding.query.filter(Finding.verify_status != "FIXED").order_by(Finding.detected_at.desc()).limit(200).all()
+    decided = [(f, row) for f in recent if (row := decisions.for_finding(f, table))]
+    skip = {f.id for f, _ in decided}
+    open_findings = [f for f in recent if f.id not in skip]
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
     open_findings.sort(key=lambda f: (order.get(f.severity, 5), -(f.cvss_score or 0)))
     counts: dict[str, int] = {}
@@ -121,6 +121,11 @@ def workspace_summary() -> dict:
             {"title": f.title, "severity": f.severity, "target": f.scan.label if f.scan else None,
              "port": f.port, "cvss": f.cvss_score, "verification": f.verify_status}
             for f in open_findings[:25]
+        ],
+        "accepted_risks_and_false_alarms": [
+            {"title": f.title, "severity": f.severity, "target": f.scan.label if f.scan else None,
+             "decision": decisions.LABEL[row.kind], "until": row.to_dict()["expires_at"]}
+            for f, row in decided[:10]
         ],
         "remediations": [
             {"finding": r.finding.title if r.finding else None, "status": r.outcome()}

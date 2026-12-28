@@ -698,6 +698,32 @@ class IntelUpdate(db.Model):
         }
 
 
+class FindingDecision(db.Model):
+    """What someone decided about a finding, and why: an accepted risk with an
+    end date, or a false alarm. Kept after it ends, as a record (decisions.py)."""
+
+    __tablename__ = "finding_decisions"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    target = db.Column(db.String(255), nullable=False, index=True)       # as on the scan
+    finding_key = db.Column(db.String(512), nullable=False, index=True)  # the finding's fingerprint
+    kind = db.Column(db.String(20), nullable=False)                      # accepted / false_alarm
+    reason = db.Column(db.String(500), nullable=False)
+    decided_by = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    expires_at = db.Column(db.DateTime, nullable=True)                   # None only for a false alarm
+    title = db.Column(db.String(255), nullable=False)
+    severity = db.Column(db.String(20), nullable=False)                  # when decided
+    ended_at = db.Column(db.DateTime, nullable=True)
+    ended_by = db.Column(db.String(120), nullable=True)
+    end_reason = db.Column(db.String(20), nullable=True)                 # expired / worse / withdrawn / replaced
+
+    def to_dict(self):
+        return {"id": self.id, "kind": self.kind, "reason": self.reason, "decided_by": self.decided_by,
+                "decided_at": _iso(self.created_at), "expires_at": _iso(self.expires_at), "severity": self.severity,
+                "ended_at": _iso(self.ended_at), "ended_by": self.ended_by, "end_reason": self.end_reason}
+
+
 class CoverageSeen(db.Model):
     """How an asset's areas looked at the last blind spot check, so an alert
     is sent once, when something changes (scanning/coverage_alerts.py)."""

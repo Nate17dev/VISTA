@@ -188,6 +188,8 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['GET', re('/api/findings'), FINDINGS_QUERY],
   ['GET', re(`/api/findings/${ID}`)],
   ['POST', re(`/api/findings/${ID}/verify`)],
+  // accept a risk or mark a false alarm, and undo it
+  ['POST', re('/api/decisions(/withdraw)?')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update

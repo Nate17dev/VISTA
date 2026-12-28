@@ -66,6 +66,12 @@ export function epssRank(percentile: number): string {
 /** Remote-access and data services that are high-value when exposed. */
 export const SENSITIVE_PORTS = new Set([21, 22, 23, 445, 1433, 1521, 2375, 3306, 3389, 5432, 5900, 6379, 9200, 11211, 27017]);
 
+/** Still a weakness: not fixed, and not a false alarm. This is what the score
+ * and attack paths count. Same rules as backend/app/analysis/fixes.py. */
+export const isReal = (f: Finding): boolean => f.verify_status !== 'FIXED' && f.decision?.kind !== 'false_alarm';
+/** Still something to do. An accepted risk is real, but off the to-do lists. */
+export const isOpen = (f: Finding): boolean => isReal(f) && !f.decision;
+
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 const clamp = (n: number): number => Math.min(10, Math.max(0, n));
 
@@ -96,6 +102,10 @@ export function prioritize(f: Finding): Priority {
 
   if (f.verify_status === 'FIXED') {
     return { score: 0, tier: 'P4', base, baseSource, factors: [...factors, { label: 'Verified fixed by re-scan', delta: -base }] };
+  }
+
+  if (f.decision?.kind === 'false_alarm') {
+    return { score: 0, tier: 'P4', base, baseSource, factors: [...factors, { label: 'Marked as a false alarm', delta: -base }] };
   }
 
   let score = base;

@@ -4,14 +4,14 @@ import { ArrowDownWideNarrow, Bug, Search, SlidersHorizontal, X } from 'lucide-r
 import { HudFrame } from '@/components/HudFrame';
 import { useCurrentFindings, useFindings } from '@/app/data';
 import { facetCounts, matches, sortRows, STATE_LABEL, toRows, type FindingFilter, type FindingState, type SortKey } from '@/lib/findings';
-import { cn, SCANNER_LABEL, SEVERITIES, SEVERITY_LABEL, timeAgo } from '@/lib/format';
+import { cn, plural, SCANNER_LABEL, SEVERITIES, SEVERITY_LABEL, timeAgo } from '@/lib/format';
 import type { Finding, ScannerName, Severity } from '@/lib/types';
-import { Badge, Button, CvssChip, EmptyState, ErrorState, ScannerBadge, Segmented, Select, SeverityDot, SkeletonRows, TierBadge, VerifyBadge, VirtualList } from '@/ui';
+import { Badge, Button, CvssChip, EmptyState, ErrorState, ScannerBadge, Segmented, Select, SeverityDot, SkeletonRows, TierBadge, FindingBadge, VirtualList } from '@/ui';
 
 /* The full finding register: every scanner's findings with facets, search and
  * sort. Shown by the Vulnerabilities page's "Table" view. */
 
-const STATES: FindingState[] = ['open', 'verifying', 'still_detected', 'verify_failed', 'fixed'];
+const STATES: FindingState[] = ['open', 'verifying', 'still_detected', 'verify_failed', 'fixed', 'accepted', 'false_alarm'];
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'priority', label: 'Priority' },
   { value: 'severity', label: 'Severity' },
@@ -29,7 +29,7 @@ export function exportCsv(findings: Finding[]): void {
   const lines = [
     head.join(','),
     ...findings.map((f) =>
-      [f.title, f.severity, f.cvss_score ?? f.ai_cvss_score, f.cvss_score !== null ? 'scanner' : f.ai_cvss_score !== null ? 'ai' : '', f.target, f.port, f.service, f.scanner, f.cve_ids.join(' '), f.cwe_ids.join(' '), f.verify_status, f.detected_at, f.id]
+      [f.title, f.severity, f.cvss_score ?? f.ai_cvss_score, f.cvss_score !== null ? 'scanner' : f.ai_cvss_score !== null ? 'ai' : '', f.target, f.port, f.service, f.scanner, f.cve_ids.join(' '), f.cwe_ids.join(' '), f.decision?.kind ?? f.verify_status, f.detected_at, f.id]
         .map(esc)
         .join(','),
     ),
@@ -81,6 +81,7 @@ export function RegisterView({ findingId }: { findingId: string | null }): JSX.E
   // `filter`, `sort` and `dir` are all derived from the search params.
   const query = params.toString();
   const rows = useMemo(() => sortRows(toRows((base ?? []).filter((f) => matches(f, filter))), sort, dir), [base, query]);
+  const decided = (facets.states.get('accepted') ?? 0) + (facets.states.get('false_alarm') ?? 0);
   const filtered = filter.query || filter.severities.size || filter.scanners.size || filter.targets.size || filter.states.size;
 
   return (
@@ -222,7 +223,7 @@ export function RegisterView({ findingId }: { findingId: string | null }): JSX.E
                     </span>
                   </span>
                   <span className="hidden md:block">
-                    <VerifyBadge status={f.verify_status} />
+                    <FindingBadge finding={f} />
                   </span>
                   <span className="text-right">
                     <CvssChip score={f.cvss_score} source={f.cvss_source} aiScore={f.ai_cvss_score} />
@@ -235,7 +236,15 @@ export function RegisterView({ findingId }: { findingId: string | null }): JSX.E
           )}
           {base && (
             <p className="border-t border-line px-4 py-2 text-2xs text-ink-faint">
-              {rows.length} of {base.length} findings · {facets.states.get('open') ?? 0} {STATE_LABEL.open.toLowerCase()}
+              {rows.length} of {plural(base.length, 'finding')} · {facets.states.get('open') ?? 0} {STATE_LABEL.open.toLowerCase()}
+              {decided > 0 && !filter.states.size && (
+                <>
+                  {' · '}
+                  <button onClick={() => update({ status: 'accepted,false_alarm' })} className="text-ink-muted underline hover:text-ink">
+                    {plural(decided, 'accepted risk or false alarm', 'accepted risks and false alarms')} not shown
+                  </button>
+                </>
+              )}
             </p>
           )}
         </HudFrame>

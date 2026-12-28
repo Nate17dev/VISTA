@@ -6,7 +6,7 @@ import { PriorityWheel, type WheelStatus } from '@/components/PriorityWheel';
 import { VulnerabilityDetails } from '@/components/VulnerabilityDetails';
 import { useCurrentFindings, useFindings, useRemediations } from '@/app/data';
 import { cn, SEVERITY_HEX, SEVERITY_LABEL, tint } from '@/lib/format';
-import { rank, type Ranked } from '@/lib/priority';
+import { isOpen, rank, type Ranked } from '@/lib/priority';
 import type { Remediation, Severity } from '@/lib/types';
 import { Button, Drawer, EmptyState, ErrorState, HeaderChip, PageHeader, SkeletonRows } from '@/ui';
 import { AssetView } from './vulnerabilities/AssetView';
@@ -44,7 +44,7 @@ export function VulnerabilitiesPage(): JSX.Element {
   const view = viewOf(params);
   const severity = SEV_CHIPS.find((s) => s === params.get('severity')) ?? null;
 
-  const open = useMemo(() => (current.data ?? []).filter((f) => f.verify_status !== 'FIXED'), [current.data]);
+  const open = useMemo(() => (current.data ?? []).filter(isOpen), [current.data]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
     for (const f of open) c[f.severity] = (c[f.severity] ?? 0) + 1;

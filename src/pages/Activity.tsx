@@ -50,6 +50,7 @@ const CATEGORY: Record<string, string> = {
   settings: 'Settings',
   pdf: 'PDF',
   ops: 'Operations',
+  finding: 'Finding',
 };
 
 const category = (e: ActivityEvent): string => (e.kind === 'remediation' && e.action === 'approved' ? 'Approval' : CATEGORY[e.kind] ?? e.kind);

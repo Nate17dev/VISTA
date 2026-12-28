@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight } from 'lucide-react';
 import { useCurrentFindings } from '@/app/data';
 import { bestSingleFix, findAttackPaths, simulateLink, type AttackPath, type PathStep } from '@/lib/attackPaths';
 import { plural } from '@/lib/format';
-import { Badge, Button, Card, EmptyState, ErrorState, HeaderChip, PageHeader, SeverityBadge, SkeletonRows } from '@/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, FindingBadge, HeaderChip, PageHeader, SeverityBadge, SkeletonRows } from '@/ui';
 
 const SHOWN = 3;
 
@@ -97,7 +97,9 @@ function PathCard({ path: p }: { path: AttackPath }): JSX.Element {
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
         <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-ink-muted">{p.why}</p>
-        {p.breakWith ? (
+        {p.breakWith?.some((g) => g.findings.some((f) => f.decision)) ? (
+          <span className="text-xs text-ink-faint">You accepted the risks that make this path possible.</span>
+        ) : p.breakWith ? (
           <Link to={simulateLink(p.breakWith)}>
             <Button size="sm">{p.breakWith.length === 1 ? 'Break with 1 fix' : `Break with ${p.breakWith.length} fixes`}</Button>
           </Link>
@@ -121,7 +123,10 @@ function Step({ step: s, index }: { step: PathStep; index: number }): JSX.Elemen
             <Link to={`/vulnerabilities/${f.id}`} className="min-w-0 break-words text-xs text-ink-muted hover:text-ink hover:underline">
               {f.title}
             </Link>
-            <SeverityBadge severity={f.severity} className="shrink-0" />
+            <span className="flex shrink-0 items-center gap-1.5">
+              {f.decision && <FindingBadge finding={f} />}
+              <SeverityBadge severity={f.severity} />
+            </span>
           </li>
         ))}
       </ul>

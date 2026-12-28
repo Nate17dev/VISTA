@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck } from 'lucide-react';
 import { useCurrentFindings, useScans } from '@/app/data';
 import { bestNext, pathChanges, type NextFix, type PathChange } from '@/lib/compareFixes';
 import { cn, plural } from '@/lib/format';
-import type { Tier } from '@/lib/priority';
+import { isReal, type Tier } from '@/lib/priority';
 import { fixesToClear, groupFixes, simulate, TIERS, type FixGroup, type Outcome } from '@/lib/simulate';
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonRows, TierBadge } from '@/ui';
 
@@ -35,6 +35,7 @@ export function SimulatorPage(): JSX.Element {
   const serious = useMemo(() => fixesToClear(fixes, 'P2'), [fixes]);
   const usable = fixes.filter((f) => f.available);
   const stuck = fixes.filter((f) => !f.available);
+  const accepted = list.filter((f) => f.decision?.kind === 'accepted' && isReal(f)).length;
 
   const pick = (some: FixGroup[]): void => setSwitched(new Set(some.map((f) => f.id)));
   const toggle = (id: string): void =>
@@ -132,6 +133,14 @@ export function SimulatorPage(): JSX.Element {
                 ))}
                 {stuck.length > STUCK_SHOWN && <li className="px-1 text-xs text-ink-faint">And {stuck.length - STUCK_SHOWN} more with no fix yet.</li>}
               </ul>
+            )}
+            {accepted > 0 && (
+              <p className="mt-3 px-1 text-xs text-ink-faint">
+                <Link to="/vulnerabilities?view=table&status=accepted" className="text-ink-muted underline hover:text-ink">
+                  {plural(accepted, 'accepted risk')}
+                </Link>{' '}
+                not listed, but still counted in the score.
+              </p>
             )}
           </section>
           <p role="status" className="sr-only">

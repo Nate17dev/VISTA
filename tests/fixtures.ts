@@ -42,6 +42,7 @@ export const finding = (patch: Partial<Finding> = {}): Finding => ({
   has_ai_analysis: false,
   kev_matches: [],
   epss: null,
+  decision: null,
   ...patch,
 });
 

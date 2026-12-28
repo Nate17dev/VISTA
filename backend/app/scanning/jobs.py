@@ -18,7 +18,7 @@ import time
 
 from flask import current_app
 
-from .. import audit, notify
+from .. import audit, decisions, notify
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
@@ -791,6 +791,17 @@ def finalize_session(scan_id: str) -> None:
         _finalize(scan_id)
 
 
+def score_of(scan: Scan, table: dict) -> float:
+    """100 minus a weight per issue from the scanners that completed. An issue
+    several scanners confirm costs its highest severity, once; a false alarm
+    costs nothing."""
+    ids = {j.id for j in scan.jobs if j.status == "completed"}
+    counted = [f for f in scan.findings if (f.job_id in ids or not scan.jobs)
+               and getattr(decisions.for_finding(f, table), "kind", None) != decisions.FALSE_ALARM]
+    weights = [max(SEVERITY_WEIGHT.get(f.severity, 1) for f in g) for g in correlate.group(counted)]
+    return max(0.0, round(100 - sum(weights), 1))
+
+
 def _finalize(scan_id: str) -> None:
     scan = db.session.get(Scan, scan_id)
     if not scan or not scan.jobs:
@@ -818,10 +829,8 @@ def _finalize(scan_id: str) -> None:
     shutil.rmtree(_scan_dir(scan_id), ignore_errors=True)
     if completed:
         ids = {j.id for j in completed}
-        counted = [f for f in scan.findings if f.job_id in ids]
-        # An issue several scanners confirm costs its highest severity, once.
-        weights = [max(SEVERITY_WEIGHT.get(f.severity, 1) for f in g) for g in correlate.apply(counted)]
-        scan.core_score = max(0.0, round(100 - sum(weights), 1))
+        correlate.apply([f for f in scan.findings if f.job_id in ids])
+        scan.core_score = score_of(scan, decisions.current())
     audit.record("scan", scan.status,
                  f"Scan of {scan.requested_target or scan.target} {scan.status}: {len(scan.findings)} findings"
                  + (f", score {scan.core_score}" if scan.core_score is not None else "")
@@ -831,6 +840,7 @@ def _finalize(scan_id: str) -> None:
     db.session.commit()
     if alert:
         notify.new_findings(current_app._get_current_object(), *alert, scan.id)
+    decisions.after_scan(current_app._get_current_object(), scan)
     coverage_alerts.after_scan(current_app._get_current_object(), scan)
 
 
@@ -841,6 +851,11 @@ def _alert_new_findings(scan: Scan) -> tuple[str, dict] | None:
     Returns the alert text and its counts by severity, or None."""
     try:
         d = delta.compute(scan)
+        # Something already decided on is not news when it turns up again.
+        table = decisions.current()
+        decided = {f.id for f in scan.findings if decisions.for_finding(f, table)}
+        d["new"] = [f for f in d["new"] if f["id"] not in decided]
+        d["counts"]["new"] = len(d["new"])
         if d["baseline"] or not d["counts"]["new"]:
             return None
         text = delta.alert_message(d, scan.label)
