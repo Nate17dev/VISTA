@@ -19,7 +19,7 @@ const ROLE: Record<ScannerName, string> = {
   nikto: 'Web server misconfiguration checks',
   zap: 'Web application scan (spider + passive, optionally active)',
   testssl: 'TLS/SSL configuration and certificate analysis',
-  trivy: 'Known vulnerabilities in the project’s dependencies',
+  trivy: 'Vulnerable dependencies, leaked passwords and keys, unsafe settings',
 };
 
 const NUCLEI_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
@@ -59,6 +59,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const [ajaxMinutes, setAjaxMinutes] = useState(5);
   const [login, setLogin] = useState('');
   const [includeDev, setIncludeDev] = useState(false);
+  const [secrets, setSecrets] = useState(true);
+  const [setupFiles, setSetupFiles] = useState(true);
   const [confirmed, setConfirmed] = useState(false);
   const [mode, setMode] = useState<LaunchMode>(initialMode);
   const [name, setName] = useState('');
@@ -92,6 +94,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       setAjaxSpider(editing.options.zap?.ajax_spider === true);
       setAjaxMinutes(editing.options.zap?.ajax_minutes ?? 5);
       setIncludeDev(editing.options.trivy?.include_dev === true);
+      setSecrets(editing.options.trivy?.secrets !== false);
+      setSetupFiles(editing.options.trivy?.settings !== false);
       setLogin(editing.options.nuclei?.login ?? editing.options.zap?.login ?? '');
       setName(editing.name);
       setCadence(editing.cadence);
@@ -104,6 +108,8 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setZapMode('baseline');
     setAjaxSpider(false);
     setIncludeDev(false);
+    setSecrets(true);
+    setSetupFiles(true);
     setLogin('');
     setName('');
     setCadence('weekly');
@@ -165,7 +171,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     const options: ScanOptions = {};
     if (selected.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit, ...(chosenLogin ? { login: chosenLogin.name } : {}) };
     if (selected.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}), ...(chosenLogin ? { login: chosenLogin.name } : {}) };
-    if (selected.has('trivy')) options.trivy = { include_dev: includeDev };
+    if (selected.has('trivy')) options.trivy = { include_dev: includeDev, secrets, settings: setupFiles };
     if (scheduling) {
       const input = {
         name: scheduleName,
@@ -220,7 +226,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       title={editing ? `Edit “${editing.name}”` : scheduling ? 'Schedule a scan' : 'Launch a scan'}
       description={
         folder
-          ? 'Trivy reads the dependency files in this folder on this computer. It downloads its vulnerability database when needed (about 2 GB on disk); your project files are not uploaded.'
+          ? 'Trivy reads this folder on this computer. It downloads its vulnerability database when needed (about 2 GB on disk); your project files are not uploaded.'
           : scheduling
           ? 'VISTA starts this scan by itself at the chosen time, while it is running, through the same checks as a manual scan. Real network traffic will be sent to the target each time.'
           : 'Real network traffic will be sent to the target. Only authorized assets can be scanned, and you confirm permission for every scan.'
@@ -361,13 +367,24 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
           )}
 
           {selected.has('trivy') && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas/40 p-4">
-              <input type="checkbox" checked={includeDev} onChange={(e) => setIncludeDev(e.target.checked)} className="mt-0.5 accent-accent" />
-              <span className="text-xs leading-relaxed text-ink-muted">
-                <span className="font-medium text-ink">Include development dependencies</span>
-                <span className="block">Turn this on for Electron and bundled web apps: they often list packages they ship as development dependencies.</span>
-              </span>
-            </label>
+            <section className="space-y-3 rounded-xl border border-line bg-canvas/40 p-4">
+              <h3 className="label">What to look for, besides vulnerable packages</h3>
+              {(
+                [
+                  [secrets, setSecrets, 'Passwords and keys left in files', 'VISTA notes the file and line, never the value.'],
+                  [setupFiles, setSetupFiles, 'Unsafe settings', 'In Docker, Kubernetes, Helm, CloudFormation and Azure files. Terraform is left out, because checking it can download from addresses in the files.'],
+                  [includeDev, setIncludeDev, 'Include development dependencies', 'Turn this on for Electron and bundled web apps: they often list packages they ship as development dependencies.'],
+                ] as const
+              ).map(([on, set, label, hint]) => (
+                <label key={label} className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5 accent-accent" />
+                  <span className="text-xs leading-relaxed text-ink-muted">
+                    <span className="font-medium text-ink">{label}</span>
+                    <span className="block">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </section>
           )}
 
           {selected.has('nuclei') && (

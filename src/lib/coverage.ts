@@ -126,4 +126,6 @@ export const COULD_HIDE: Record<string, string> = {
   encryption: 'Old or weak encryption, and certificate problems',
   signed_in: 'Anything only signed-in users can reach',
   dependencies: 'Packages with known vulnerabilities',
+  secrets: 'Passwords and keys anyone with the code can use',
+  settings: 'Containers that run as administrator, and other unsafe setups',
 };

@@ -52,6 +52,10 @@ export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1
 const targetOf = (f: Finding): string => f.target ?? f.host ?? 'unknown target';
 
 const PACKAGE = /^(\S+) .+? in (.+?) is affected by /;
+/** The backend's wording for a setup file (scanning/project_files.py). */
+const SETTING = /^Unsafe setting in (.+?) \((?:lines?|whole) [^)]*\): /;
+/** The setup file an unsafe setting is in: one edit of that file fixes them all. */
+const setupFile = (f: Finding): string | null => (f.scanner === 'trivy' ? (SETTING.exec(f.description ?? '')?.[1] ?? null) : null);
 /** Trivy's wording (backend scanning/trivy.py) when no release fixes a flaw. */
 const unfixable = (f: Finding): boolean => f.scanner === 'trivy' && /^No fixed version/.test(f.remediation ?? '');
 
@@ -60,6 +64,8 @@ const unfixable = (f: Finding): boolean => f.scanner === 'trivy' && /^No fixed v
  * the same check failing in several places on one target. */
 function fixKey(f: Finding): string {
   const target = targetOf(f);
+  const file = setupFile(f);
+  if (file) return `${target}|settings|${file}`;
   if (f.scanner === 'trivy') {
     const m = PACKAGE.exec(f.description);
     if (m) return `${target}|package|${m[1]}|${m[2]}${unfixable(f) ? '|no fix yet' : ''}`;
@@ -73,14 +79,16 @@ function fixKey(f: Finding): string {
 const issueKey = (f: Finding): string => `${f.port}|${[...f.cve_ids].map((c) => c.toUpperCase()).sort().join(',')}`;
 
 /** The backend's rule: 100 minus a weight per issue, where an issue several
- * scanners confirmed counts once, at its highest severity. Not cut off at 0. */
+ * scanners confirmed, or the settings of one setup file, count once, at the
+ * highest severity. Not cut off at 0. */
 function deductions(findings: Finding[]): number {
   const confirmed = new Map<string, number>();
   let sum = 0;
   for (const f of findings) {
     const weight = SCORE_WEIGHT[f.severity] ?? 1;
-    if (f.sources.length > 1 && f.cve_ids.length && f.port !== null) {
-      const key = issueKey(f);
+    const file = setupFile(f);
+    const key = f.sources.length > 1 && f.cve_ids.length && f.port !== null ? issueKey(f) : file ? `settings|${targetOf(f)}|${file}` : null;
+    if (key) {
       confirmed.set(key, Math.max(confirmed.get(key) ?? 0, weight));
     } else sum += weight;
   }
@@ -106,12 +114,13 @@ export function groupFixes(findings: Finding[], include: (f: Finding) => boolean
       const ranked = members.map((f) => ({ f, p: prioritize(f) })).sort((a, b) => b.p.score - a.p.score || SEVERITY_ORDER[a.f.severity] - SEVERITY_ORDER[b.f.severity]);
       const lead = ranked[0];
       const dependency = lead.f.scanner === 'trivy' ? PACKAGE.exec(lead.f.description) : null;
-      const advice = [...new Set(members.map((f) => f.remediation).filter((r): r is string => Boolean(r)))];
+      const file = setupFile(lead.f);
+      const advice = [...new Set((file ? ranked.map((r) => r.f) : members).map((f) => f.remediation).filter((r): r is string => Boolean(r)))];
       return {
         id,
         target: targetOf(lead.f),
-        title: dependency ? `${unfixable(lead.f) ? 'No fix yet for' : 'Update'} ${dependency[1]} in ${dependency[2]}` : lead.f.title,
-        action: advice.length ? advice.slice(0, 2).join(' ') : null,
+        title: file && members.length > 1 ? `Fix ${members.length} settings in ${file}` : dependency ? `${unfixable(lead.f) ? 'No fix yet for' : 'Update'} ${dependency[1]} in ${dependency[2]}` : lead.f.title,
+        action: advice.length ? advice.slice(0, 2).join(' ') + (file && advice.length > 2 ? ` ${advice.length - 2} more in this file.` : '') : null,
         findings: ranked.map((r) => r.f),
         tier: lead.p.tier,
         priority: lead.p.score,

@@ -34,7 +34,11 @@ HOST_AREAS = (
     ("web_app", "Web application", "zap"),
     ("encryption", "Encryption (TLS)", "testssl"),
 )
-FOLDER_AREAS = (("dependencies", "Project dependencies", "trivy"),)
+FOLDER_AREAS = (
+    ("dependencies", "Project dependencies", "trivy"),
+    ("secrets", "Passwords and keys", "trivy"),
+    ("settings", "Setup files", "trivy"),
+)
 
 
 def _load(text) -> dict:
@@ -61,14 +65,17 @@ def _gap(text: str, detail: str | None = None) -> dict:
 
 
 # ── one job ──────────────────────────────────────────────────────────
-def _inspect(job) -> tuple[list[dict], list[str], dict]:
-    """The gaps, notes and suggested options one finished job leaves."""
+def _inspect(job, key: str | None = None) -> tuple[list[dict], list[str], dict]:
+    """The gaps, notes and suggested options one finished job leaves in area
+    `key`. That matters for Trivy, where one job looks at three areas."""
     config, recorded = _load(job.config), _load(job.parse_notes)
     gaps, notes, options = [], [], {}
     if job.status == "timed_out":
         gaps.append(_gap("The scan ran out of time before it finished.", job.error))
-    if job.warning:
-        gaps.append(_gap("The scanner could not check everything.", job.warning))
+    by_area = recorded.get("warnings")
+    warning = (by_area.get(key) if isinstance(by_area, dict) else job.warning if key != "secrets" else None) if job.scanner == "trivy" else job.warning
+    if warning:
+        gaps.append(_gap("The scanner could not check everything.", warning))
     if job.output_truncated or "truncated" in recorded:
         gaps.append(_gap("The output was too large, so the end of it was not read."))
     if recorded.get("callback_errors"):
@@ -100,7 +107,13 @@ def _inspect(job) -> tuple[list[dict], list[str], dict]:
         notes.append("nmap checks the 1,000 most common TCP ports, not every port and not UDP.")
     elif job.scanner == "testssl" and recorded.get("ambiguous_checks"):
         notes.append("Some encryption checks gave no clear answer.")
-    elif job.scanner == "trivy" and not config.get("include_dev") and "evelopment packages" in (job.warning or ""):
+    elif key == "secrets":
+        notes.append("Looks for keys with a known format and for plain passwords. Test and example files, installed packages "
+                     "and older versions in git are not searched.")
+    elif key == "settings":
+        if recorded.get("setup_files") == []:
+            notes.append("No Docker, Kubernetes, Helm, CloudFormation or Azure files were found.")
+    elif job.scanner == "trivy" and not config.get("include_dev") and "evelopment packages" in (warning or ""):
         options["include_dev"] = True
     return gaps, notes, options
 
@@ -109,21 +122,21 @@ def _short(value) -> str:
     return (", ".join(map(str, value)) if isinstance(value, (list, tuple)) else str(value))[:300]
 
 
-def _best(jobs, now: datetime, max_age: int | None):
+def _best(jobs, now: datetime, max_age: int | None, key: str | None = None):
     """The job that says most about an area: a fresh one with the fewest gaps,
     else the newest. Scans that failed or were cancelled say nothing."""
     usable = sorted((j for j in jobs if j.status in ("completed", "timed_out")), key=_when, reverse=True)
     if not usable:
         return None
     fresh = [j for j in usable if max_age is None or (now - _when(j)).days < max_age]
-    return min(fresh, key=lambda j: len(_inspect(j)[0])) if fresh else usable[0]
+    return min(fresh, key=lambda j: len(_inspect(j, key)[0])) if fresh else usable[0]
 
 
-def _best_per_port(jobs, now: datetime, max_age: int | None) -> list:
+def _best_per_port(jobs, now: datetime, max_age: int | None, key: str | None = None) -> list:
     """The best job for each port the fresh ones covered, so a thorough scan of
     one web server never hides a light scan of another. Newest first; with
     nothing fresh, just the newest usable job."""
-    overall = _best(jobs, now, max_age)
+    overall = _best(jobs, now, max_age, key)
     if overall is None or (max_age is not None and (now - _when(overall)).days >= max_age):
         return [overall] if overall else []
     fresh = [j for j in jobs if max_age is None or (now - _when(j)).days < max_age]
@@ -178,12 +191,18 @@ def _untested(ports, jobs, scanners, wanted, now, max_age) -> list[int]:
     return sorted({p["port"] for p in ports if wanted(str(p.get("service") or ""))} - tested)
 
 
+def _covers(job, key: str) -> bool:
+    """Whether the job looked at this area at all. Folder scans from before the
+    checks for secrets and settings existed have no such option on record."""
+    return key not in ("secrets", "settings") or _load(job.config).get(key) is True
+
+
 # ── areas ────────────────────────────────────────────────────────────
 def _area(key, label, scanner, jobs, now, max_age) -> dict:
-    mine = [j for j in jobs if j.scanner == scanner]
+    mine = [j for j in jobs if j.scanner == scanner and _covers(j, key)]
     area = {"id": key, "label": label, "scanner": scanner, "state": "not_checked", "gaps": [], "notes": [],
             "checked_at": None, "scan_id": None, "untested_ports": None, "fix": {"scanners": [scanner], "target": None, "options": {}}}
-    chosen = _best_per_port(mine, now, max_age)
+    chosen = _best_per_port(mine, now, max_age, key)
     newest = max(mine, key=_when, default=None)
     failed = newest is not None and newest not in chosen and newest.status in ("failed", "cancelled")
     if not chosen:
@@ -194,7 +213,7 @@ def _area(key, label, scanner, jobs, now, max_age) -> dict:
         else:
             area["gaps"].append(_gap("No scan has looked at this yet." if max_age is not None else "This scan did not look at this."))
         return area
-    seen = [(job, *_inspect(job)) for job in chosen]
+    seen = [(job, *_inspect(job, key)) for job in chosen]
     job, _, _, options = next((row for row in seen if row[1]), seen[0])     # the one whose gaps to close first
     for other, gaps, notes, _ in seen:
         where = f"On {_ports_text(sorted(_tested_ports(other)))}: " if len(seen) > 1 else ""
@@ -213,6 +232,8 @@ def _area(key, label, scanner, jobs, now, max_age) -> dict:
         old = set().union(*(_tested_ports(j) for j in mine if j.status in ("completed", "timed_out"))) - covered
         if old:
             area["notes"].append(f"The scan of {_ports_text(sorted(old))} is out of date.")
+    if key == "settings" and area["state"] == "partial" and job.status == "completed":
+        area["fix"] = None        # VISTA leaves Terraform out on purpose: another scan would not change that
     if failed:
         area["notes"].append("A newer scan was cancelled." if newest.status == "cancelled" else "A newer scan failed.")
     return area

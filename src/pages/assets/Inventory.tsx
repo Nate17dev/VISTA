@@ -284,7 +284,7 @@ export function RegisterAsset({ open, onClose, onCreated }: { open: boolean; onC
       open={open}
       onClose={onClose}
       title="Register an asset"
-      description={folder ? 'A project folder on this computer, checked for vulnerable dependencies. Network folders and whole drives are rejected.' : 'A bare hostname or IP address. URLs, ranges and command-line options are rejected.'}
+      description={folder ? 'A project folder on this computer, checked for vulnerable dependencies, leaked passwords and keys, and unsafe settings. Network folders and whole drives are rejected.' : 'A bare hostname or IP address. URLs, ranges and command-line options are rejected.'}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>

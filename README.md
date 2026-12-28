@@ -10,7 +10,7 @@ RECON → SCAN → NORMALIZE → AI ANALYSIS → CVSS PRIORITIZATION → REMEDIA
 
 VISTA is a Windows desktop console for **authorized** security testing. It scans hosts you are
 permitted to test with nmap, Nuclei, Nikto, OWASP ZAP and testssl.sh, and checks project folders
-for vulnerable dependencies with Trivy; normalizes every scanner's output into one finding model; explains findings with NVIDIA NIM; ranks them by remediation priority; drafts
+for vulnerable dependencies, leaked keys and unsafe settings with Trivy; normalizes every scanner's output into one finding model; explains findings with NVIDIA NIM; ranks them by remediation priority; drafts
 fixes that a person reviews, edits, approves and applies; and re-scans to prove each fix held.
 
 ## What sets it apart
@@ -25,6 +25,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Attack Paths**: findings that are worse together, such as a script flaw plus a session cookie that
   scripts can read, with the fewest fixes that break each path. Paths come from fixed rules on what
   scanners recorded, are labelled possible rather than proven, and are never tried.
+- **Leaked passwords and unsafe settings**: a project folder scan also looks for passwords and keys left in files
+  and for unsafe settings in Docker, Kubernetes, Helm, CloudFormation and Azure files. VISTA keeps the file and
+  line, never the value. It does not search git history, test files or installed packages, and leaves Terraform out.
 - **Threat watch**: VISTA downloads CISA's list of attacked flaws and FIRST's EPSS scores once a day and
   tells you when a flaw it already found starts being attacked, without a new scan. Both lists are
   downloaded whole, so nothing about your findings is sent. It can be switched off under Tools.

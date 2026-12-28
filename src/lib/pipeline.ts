@@ -37,7 +37,7 @@ const SCANNER_ROLE: Record<ScannerName, string> = {
   nikto: 'Web server checks',
   zap: 'Web application scan',
   testssl: 'TLS/SSL analysis',
-  trivy: 'Vulnerable dependencies',
+  trivy: 'Dependencies, leaked keys and unsafe settings',
 };
 
 export function jobState(status: JobStatus): StageState {

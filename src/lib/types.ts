@@ -613,7 +613,7 @@ export interface ScanOptions {
   nikto?: { port?: number; ssl?: 'auto' | 'force' | 'disable'; timeout_seconds?: number };
   zap?: { mode?: 'baseline' | 'active'; spider_minutes?: number; active_minutes?: number; timeout_seconds?: number; ajax_spider?: boolean; ajax_minutes?: number; login?: string };
   testssl?: { port?: number; timeout_seconds?: number };
-  trivy?: { include_dev?: boolean; timeout_seconds?: number };
+  trivy?: { include_dev?: boolean; secrets?: boolean; settings?: boolean; timeout_seconds?: number };
 }
 
 /* ── PDF security scanner ───────────────────────────────────────── */

@@ -5,6 +5,7 @@ import re
 from .priority import SEVERITY_ORDER, round1, score, tier_for
 
 _PACKAGE = re.compile(r"^(\S+) .+? in (.+?) is affected by ")
+_SETTING = re.compile(r"^Unsafe setting in (.+?) \((?:lines?|whole) [^)]*\): ")   # scanning/project_files.py
 
 
 def is_real(f: dict) -> bool:
@@ -33,8 +34,16 @@ def _issue(f: dict) -> str:
     return f"{f['port']}|{','.join(sorted(c.upper() for c in f['cve_ids']))}"
 
 
+def _setup_file(f: dict) -> str | None:
+    """The setup file an unsafe setting is in: one edit of that file fixes them all."""
+    m = _SETTING.match(f["description"] or "") if f["scanner"] == "trivy" else None
+    return m[1] if m else None
+
+
 def _key(f: dict) -> str:
     target = _target(f)
+    if file := _setup_file(f):
+        return f"{target}|settings|{file}"
     if f["scanner"] == "trivy":
         m = _PACKAGE.match(f["description"] or "")
         if m:
@@ -51,8 +60,10 @@ def _deductions(findings: list[dict]) -> int:
     confirmed, total = {}, 0
     for f in findings:
         weight = SEVERITY_WEIGHT.get(f["severity"], 1)
-        if _confirmed(f):
-            confirmed[_issue(f)] = max(confirmed.get(_issue(f), 0), weight)
+        file = _setup_file(f)
+        issue = _issue(f) if _confirmed(f) else f"settings|{_target(f)}|{file}" if file else None
+        if issue:
+            confirmed[issue] = max(confirmed.get(issue, 0), weight)
         else:
             total += weight
     return total + sum(confirmed.values())
@@ -72,12 +83,15 @@ def group(findings: list[dict], include=is_open) -> list[dict]:
     for key, members in groups.items():
         ranked = sorted(members, key=lambda f: (-score(f), SEVERITY_ORDER[f["severity"]]))
         lead = ranked[0]
+        file = _setup_file(lead)
         package = _PACKAGE.match(lead["description"] or "") if lead["scanner"] == "trivy" else None
-        advice = list(dict.fromkeys(f["remediation"] for f in members if f["remediation"]))
+        advice = list(dict.fromkeys(f["remediation"] for f in (ranked if file else members) if f["remediation"]))
+        more = f" {len(advice) - 2} more in this file." if file and len(advice) > 2 else ""
         out.append({
             "id": key, "target": _target(lead),
-            "title": f"{'No fix yet for' if _unfixable(lead) else 'Update'} {package[1]} in {package[2]}" if package else lead["title"],
-            "action": " ".join(advice[:2]) or None,
+            "title": f"{'No fix yet for' if _unfixable(lead) else 'Update'} {package[1]} in {package[2]}" if package
+                     else f"Fix {len(members)} settings in {file}" if file and len(members) > 1 else lead["title"],
+            "action": (" ".join(advice[:2]) + more) or None,
             "findings": ranked, "tier": tier_for(score(lead)), "priority": score(lead),
             "severity": min((f["severity"] for f in members), key=SEVERITY_ORDER.get),
             "exploited": any(f["kev_matches"] for f in members),

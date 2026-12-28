@@ -1,23 +1,29 @@
-"""Trivy: known vulnerabilities in a project's dependencies.
+"""Trivy: a project folder's dependencies, leaked passwords and keys, and
+unsafe settings.
 
-Trivy reads the lock and manifest files in a local folder and looks the
-packages up in its vulnerability database. VISTA asks for vulnerabilities
-only (no secret, licence or configuration checks).
+Trivy looks the packages in lock and manifest files up in its vulnerability
+database. The other two checks are in project_files.py.
 
 - Trivy downloads its database when it is missing or old; the project's files
   and package list are not uploaded.
 - `--offline-scan` is always set, so a pom.xml in the scanned project cannot
   make Trivy contact the repositories it names. Some indirect Java
   dependencies may be missed because of it.
+- `--skip-check-update` keeps the setup file checks to the ones built into
+  Trivy, and Terraform is left out, because both would download.
+- Installed packages (node_modules and the like) are skipped: the lock files
+  say what is installed, and the rest is other people's code.
 - It runs in an empty folder and without inherited TRIVY_* variables, so
   neither the scanned project nor the environment can add an ignore list or
-  change the options.
+  change the options. A `trivy:ignore` comment in a setup file still counts:
+  the project's own authors put it there.
 """
 import json
 import os
 import re
 from dataclasses import dataclass, field
 
+from . import project_files
 from .base import ParsedFinding, as_text, cap_evidence, find_cves, find_cwes, normalize_severity
 
 # Known-safe floor and the releases replaced with credential-stealing builds
@@ -34,6 +40,8 @@ class OptionError(ValueError):
 @dataclass
 class TrivyOptions:
     include_dev: bool = False
+    secrets: bool = True       # passwords and keys left in files
+    settings: bool = True      # Docker, Kubernetes and similar setup files
     timeout_seconds: int = 900
 
     def to_dict(self) -> dict:
@@ -65,10 +73,11 @@ def parse_options(raw, defaults: dict) -> TrivyOptions:
     if unknown:
         raise OptionError(f"unsupported trivy options: {sorted(unknown)}")
     opts = TrivyOptions(timeout_seconds=defaults["trivy"]["timeout_seconds"])
-    if "include_dev" in raw:
-        if not isinstance(raw["include_dev"], bool):
-            raise OptionError("include_dev must be true or false")
-        opts.include_dev = raw["include_dev"]
+    for name in ("include_dev", "secrets", "settings"):
+        if name in raw:
+            if not isinstance(raw[name], bool):
+                raise OptionError(f"{name} must be true or false")
+            setattr(opts, name, raw[name])
     if "timeout_seconds" in raw:
         value = raw["timeout_seconds"]
         if isinstance(value, bool) or not isinstance(value, int) or not 60 <= value <= 6 * 3600:
@@ -77,12 +86,22 @@ def parse_options(raw, defaults: dict) -> TrivyOptions:
     return opts
 
 
-def build_command(path: str, folder: str, output_file: str, cache_dir: str, opts: TrivyOptions) -> list[str]:
-    """`folder` is an absolute path that folders.check() returned."""
-    return [path, "fs", "--scanners", "vuln", "--format", "json", "--output", output_file,
+def build_command(path: str, folder: str, run_dir: str, cache_dir: str, opts: TrivyOptions, only: str | None = None) -> list[str]:
+    """`folder` is an absolute path that folders.check() returned. The report
+    goes to report.json in `run_dir`, which also needs project_files.write_rules.
+    `only` names the single check a re-test needs."""
+    checks = [only] if only else ["vuln", *(["secret"] if opts.secrets else []), *(["misconfig"] if opts.settings else [])]
+    return [path, "fs", "--scanners", ",".join(checks), "--format", "json", "--output", os.path.join(run_dir, "report.json"),
             "--cache-dir", cache_dir, "--timeout", f"{opts.timeout_seconds}s", "--exit-code", "0",
-            "--no-progress", "--offline-scan", "--disable-telemetry", "--skip-version-check",
-            *(["--include-dev-deps"] if opts.include_dev else []), folder]
+            "--no-progress", "--offline-scan", "--disable-telemetry", "--skip-version-check", "--skip-check-update",
+            "--secret-config", os.path.join(run_dir, "password-rules.json"), "--misconfig-scanners", project_files.SETUP_TYPES,
+            *project_files.skip_args(folder), *(["--include-dev-deps"] if opts.include_dev else []), folder]
+
+
+def check_for(identity_key: str) -> str:
+    """The one Trivy check that can find this finding again."""
+    return ("secret" if identity_key.startswith(project_files.SECRET)
+            else "misconfig" if identity_key.startswith(project_files.SETTING) else "vuln")
 
 
 def process_env(env: dict) -> dict:
@@ -93,7 +112,8 @@ def process_env(env: dict) -> dict:
 @dataclass
 class Report:
     findings: list[ParsedFinding] = field(default_factory=list)
-    files: set[str] = field(default_factory=set)   # dependency files Trivy read
+    files: set[str] = field(default_factory=set)         # dependency files Trivy read
+    setup_files: set[str] = field(default_factory=set)   # Docker, Kubernetes and similar files it read
 
 
 _CVSS_SOURCES = ("nvd", "ghsa", "redhat")
@@ -171,6 +191,13 @@ def parse_report(text: str, folder: str) -> Report:
         if not isinstance(result, dict):
             continue
         file = (as_text(result.get("Target"), 250) or "unknown file").replace("\\", "/")
+        if result.get("Class") == "secret":
+            report.findings += project_files.secrets(result.get("Secrets"), file, folder)
+            continue
+        if result.get("Class") == "config":
+            report.setup_files.add(file)
+            report.findings += project_files.settings(result.get("Misconfigurations"), file, folder)
+            continue
         report.files.add(file)
         for record in result.get("Vulnerabilities") or []:
             f = _finding(record, file, as_text(result.get("Type"), 100), folder) if isinstance(record, dict) else None
@@ -244,5 +271,5 @@ def _unread_warning(report: Report, folder: str) -> str | None:
                 "lines in requirements.txt.")
     if not report.files:
         return ("Trivy found no dependency files it can read (such as package-lock.json or requirements.txt with exact "
-                "versions), so nothing was checked.")
+                "versions), so no packages were checked.")
     return None

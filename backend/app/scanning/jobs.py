@@ -22,7 +22,7 @@ from .. import audit, decisions, notify
 from .. import config as app_config
 from ..cvss import assess
 from ..models import JOB_ACTIVE, Diagnosis, Finding, Scan, ScanJob, db, utcnow
-from . import correlate, coverage_alerts, delta, discovery, folders, logins, nikto, nmap, nuclei, process, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
+from . import correlate, coverage_alerts, delta, discovery, folders, logins, nikto, nmap, nuclei, process, project_files, registry, settings as scan_settings, soft404, targets, testssl, trivy, zap
 from .base import ParsedFinding
 from .diagnoses import generate_diagnosis
 
@@ -504,7 +504,8 @@ def _execute(app, job_id: str) -> None:
             run_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"trivy-{job.id}")   # empty: see trivy.py
             os.makedirs(run_dir, exist_ok=True)
             output_file = os.path.join(run_dir, "report.json")
-            args = trivy.build_command(info["path"], folder_path, output_file, str(app_config.VISTA_HOME / "trivy-cache"), opts)
+            project_files.write_rules(run_dir)
+            args = trivy.build_command(info["path"], folder_path, run_dir, str(app_config.VISTA_HOME / "trivy-cache"), opts)
             timeout = opts.timeout_seconds + 60   # Trivy enforces its own limit; this is the backstop
             on_line, stats = None, None
             job.parser = "json"
@@ -701,7 +702,12 @@ def _execute(app, job_id: str) -> None:
             sink.flush()
             if checked is not None:
                 notes["dependency_files"] = sorted(checked.files)[:50]
-                job.warning = trivy.coverage_warning(checked, folder_path, result.stderr_tail or "")
+                tail = result.stderr_tail or ""
+                warnings = {"dependencies": trivy.coverage_warning(checked, folder_path, tail),
+                            "settings": project_files.setup_warning(folder_path, tail) if json.loads(job.config or "{}").get("settings") else None}
+                notes["setup_files"] = sorted(checked.setup_files)[:50]
+                notes["warnings"] = {k: v for k, v in warnings.items() if v}
+                job.warning = " ".join(notes["warnings"].values()) or None
         elif job.scanner == "zap":
             zap_failures = zap.plan_failures(result.stdout + "\n" + result.stderr_tail)
             if result.stdout.strip():
@@ -793,12 +799,12 @@ def finalize_session(scan_id: str) -> None:
 
 def score_of(scan: Scan, table: dict) -> float:
     """100 minus a weight per issue from the scanners that completed. An issue
-    several scanners confirm costs its highest severity, once; a false alarm
-    costs nothing."""
+    several scanners confirm costs its highest severity, once, and so do the
+    unsafe settings of one setup file; a false alarm costs nothing."""
     ids = {j.id for j in scan.jobs if j.status == "completed"}
     counted = [f for f in scan.findings if (f.job_id in ids or not scan.jobs)
                and getattr(decisions.for_finding(f, table), "kind", None) != decisions.FALSE_ALARM]
-    weights = [max(SEVERITY_WEIGHT.get(f.severity, 1) for f in g) for g in correlate.group(counted)]
+    weights = [max(SEVERITY_WEIGHT.get(f.severity, 1) for f in g) for g in correlate.issues(counted)]
     return max(0.0, round(100 - sum(weights), 1))
 
 

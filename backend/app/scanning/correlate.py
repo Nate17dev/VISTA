@@ -8,6 +8,8 @@ stays available.
 """
 import json
 
+from .project_files import SETTING
+
 
 def _key(finding):
     try:
@@ -35,6 +37,20 @@ def group(findings) -> list[list]:
         else:
             groups.extend([f] for f in members)
     return groups
+
+
+def issues(findings) -> list[list]:
+    """The groups that count once in the security score. The unsafe settings of
+    one setup file are one: they are the state of a single file, and eighteen
+    small ones in a Kubernetes file are not worse than an open database."""
+    out, files = [], {}
+    for members in group(findings):
+        key = members[0].identity_key or ""
+        if len(members) == 1 and key.startswith(SETTING):
+            files.setdefault((members[0].host, key[len(SETTING):].partition(":")[2]), []).extend(members)
+        else:
+            out.append(members)
+    return out + list(files.values())
 
 
 def apply(findings) -> list[list]:

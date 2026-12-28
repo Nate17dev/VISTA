@@ -101,8 +101,19 @@ def test_dev_dependencies_left_out():
     assert a["state"] == "partial" and a["fix"]["options"] == {"include_dev": True}
 
 
-def test_a_folder_only_has_dependencies():
-    assert [a["id"] for a in coverage.evaluate("folder", "C:/x", [], NOW)["areas"]] == ["dependencies"]
+def test_a_folder_scan_covers_the_areas_it_looked_at():
+    def areas(the_job):
+        return {a["id"]: a for a in coverage.evaluate("folder", "C:/x", [the_job], NOW)["areas"]}
+    before = areas(job("trivy", config={"include_dev": False}))         # from before the other two checks existed
+    assert [(k, a["state"]) for k, a in before.items()] == [("dependencies", "checked"), ("secrets", "not_checked"), ("settings", "not_checked")]
+    on = {"include_dev": False, "secrets": True, "settings": True}
+    clean = areas(job("trivy", config=on, notes={"warnings": {}, "setup_files": []}))
+    assert {a["state"] for a in clean.values()} == {"checked"} and "No Docker" in clean["settings"]["notes"][0]
+    gap = areas(job("trivy", config=on, warning="x", notes={"warnings": {"settings": "2 Terraform files were not checked."}}))
+    assert [a["state"] for a in gap.values()] == ["checked", "checked", "partial"] and gap["settings"]["fix"] is None
+    lock = areas(job("trivy", config=on, warning="x", notes={"warnings": {"dependencies": "Not checked: requirements.txt."}}))
+    assert [a["state"] for a in lock.values()] == ["partial", "checked", "checked"] and lock["dependencies"]["fix"]
+    assert areas(job("trivy", config={**on, "secrets": False}))["secrets"]["state"] == "not_checked"
 
 
 # ── what nmap found against what was tested ──────────────────────────

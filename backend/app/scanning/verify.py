@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from .. import config as app_config
 from ..models import Finding, ScanJob, db
-from . import folders, logins, nikto, nmap, nuclei, process, registry, settings as scan_settings, targets, trivy, zap
+from . import folders, logins, nikto, nmap, nuclei, process, project_files, registry, settings as scan_settings, targets, trivy, zap
 from .base import ParsedFinding
 
 RETEST_TIMEOUT = 900
@@ -137,9 +137,11 @@ def _retest_trivy(finding: Finding, key: str) -> list[ParsedFinding]:
     opts = trivy.TrivyOptions(**{k: v for k, v in config.items() if k in trivy.TrivyOptions.__dataclass_fields__})
     run_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"trivy-{key}")
     os.makedirs(run_dir, exist_ok=True)
+    check = trivy.check_for(finding.identity_key)
     try:
         out = os.path.join(run_dir, "report.json")
-        _run(trivy.build_command(info["path"], folder, out, str(app_config.VISTA_HOME / "trivy-cache"), opts), key,
+        project_files.write_rules(run_dir)
+        _run(trivy.build_command(info["path"], folder, run_dir, str(app_config.VISTA_HOME / "trivy-cache"), opts, only=check), key,
              opts.timeout_seconds + 60, cwd=run_dir, env=trivy.process_env(dict(os.environ)))
         try:
             with open(out, encoding="utf-8", errors="replace") as fh:
@@ -150,8 +152,24 @@ def _retest_trivy(finding: Finding, key: str) -> list[ParsedFinding]:
         shutil.rmtree(run_dir, ignore_errors=True)
     # the file is last in the key; a Maven package name contains a colon itself
     file = finding.identity_key.rsplit(":", 1)[-1]
-    if not still_detected(finding, report.findings) and file not in report.files:
-        raise process.ToolFailed(f"Trivy did not check {file} this time (missing, or without exact versions), so the fix cannot be confirmed")
+    if still_detected(finding, report.findings):
+        return report.findings
+    if check == "secret":        # Trivy lists only the files that have one, so look at the file itself
+        path = os.path.join(folder, *file.split("/"))
+        if os.path.exists(path):
+            try:
+                with open(path, "rb") as fh:
+                    fh.read(1)
+            except OSError:
+                raise process.ToolFailed(f"{file} could not be read, so the fix cannot be confirmed") from None
+        else:
+            rule = finding.identity_key.rsplit(":", 1)[0] + ":"
+            moved = next((f.identity_key[len(rule):] for f in report.findings if f.identity_key.startswith(rule)), None)
+            if moved:
+                raise process.ToolFailed(f"{file} is gone, but the same kind of secret is in {moved}. Scan the folder again to see what is left")
+    elif file not in (report.setup_files if check == "misconfig" else report.files):
+        why = "missing, or no longer a setup file" if check == "misconfig" else "missing, or without exact versions"
+        raise process.ToolFailed(f"Trivy did not check {file} this time ({why}), so the fix cannot be confirmed")
     return report.findings
 
 

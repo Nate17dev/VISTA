@@ -116,18 +116,22 @@ def test_a_compromised_trivy_is_never_available(app, monkeypatch, tmp_path):
     assert registry.diagnose("trivy")["passed"] is False
 
 
-@pytest.mark.parametrize("raw", [[], {"include_dev": 1}, {"timeout_seconds": 5}, {"timeout_seconds": True}, {"config": "x"}])
+@pytest.mark.parametrize("raw", [[], {"include_dev": 1}, {"secrets": "yes"}, {"timeout_seconds": 5}, {"timeout_seconds": True}, {"config": "x"}])
 def test_invalid_options_are_rejected(raw):
     with pytest.raises(trivy.OptionError):
         trivy.parse_options(raw, DEFAULTS)
 
 
 def test_command_and_environment():
-    args = trivy.build_command("trivy", "/p/app", "/t/r.json", "/c", trivy.TrivyOptions())
+    args = trivy.build_command("trivy", "/p/app", "/t", "/c", trivy.TrivyOptions())
     assert args[1] == "fs" and args[-1] == "/p/app"
-    assert args[args.index("--scanners") + 1] == "vuln"
+    assert args[args.index("--scanners") + 1] == "vuln,secret,misconfig"
+    only_packages = trivy.build_command("trivy", "/p/app", "/t", "/c", trivy.TrivyOptions(secrets=False, settings=False))
+    assert only_packages[only_packages.index("--scanners") + 1] == "vuln"
+    assert "terraform" not in args[args.index("--misconfig-scanners") + 1]      # checking it downloads from addresses in the files
+    assert "--skip-check-update" in args and "/p/app/**/node_modules" in args
     assert "--offline-scan" in args and "--disable-telemetry" in args and "--include-dev-deps" not in args
-    assert "--include-dev-deps" in trivy.build_command("trivy", "/p", "/r", "/c", trivy.TrivyOptions(include_dev=True))
+    assert "--include-dev-deps" in trivy.build_command("trivy", "/p", "/t", "/c", trivy.TrivyOptions(include_dev=True))
     assert trivy.process_env({"TRIVY_IGNOREFILE": "x", "trivy_skip_dirs": "y", "PATH": "z"}) == {"PATH": "z"}
 
 
@@ -248,7 +252,7 @@ def test_folder_scan_stores_findings_with_their_fix(client, project, trivy_run, 
     assert [x["id"] for x in client.get("/api/findings?scanner=trivy").json] == [f["id"]]
     assert client.get("/api/findings?scanner=testssl").status_code == 200
     # run outside the project, without inherited options, and cleaned up
-    assert trivy_run["cwd_files"] == [] and not os.path.exists(trivy_run["kwargs"]["cwd"])
+    assert trivy_run["cwd_files"] == ["password-rules.json"] and not os.path.exists(trivy_run["kwargs"]["cwd"])
     assert "TRIVY_IGNOREFILE" not in trivy_run["kwargs"]["env"]
     assert os.path.samefile(trivy_run["args"][-1], project["host"])
     for fmt in ("json", "csv", "html", "sarif", "pdf"):
@@ -291,7 +295,7 @@ def test_job_without_a_usable_report_fails(client, project, trivy_run, exit_code
 def test_a_project_with_nothing_to_read_is_flagged_not_called_clean(client, project, trivy_run):
     trivy_run["report"] = EMPTY
     _, job = _scan(client, project)
-    assert job["status"] == "completed" and "nothing was checked" in job["warning"]
+    assert job["status"] == "completed" and "no packages were checked" in job["warning"]
 
 
 def test_left_out_development_packages_are_mentioned(tmp_path):
