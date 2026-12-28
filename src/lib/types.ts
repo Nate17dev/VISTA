@@ -270,6 +270,28 @@ export interface EpssScore {
   percentile: number;
 }
 
+/** A flaw found earlier that turned dangerous since (backend/app/ops/threats.py). */
+export interface Threat {
+  finding_id: string;
+  title: string;
+  target: string;
+  severity: Severity;
+  cve_id: string;
+  /** Its risk was accepted. */
+  accepted: boolean;
+  /** On CISA's list of attacked flaws, or only a high EPSS score. */
+  kind: 'attacked' | 'likely';
+  noticed_at: string;
+  kev: KevMatch | null;
+  epss: EpssScore | null;
+}
+
+export interface ThreatWatch {
+  auto_update: boolean;
+  lists: { source: string; label: string; available: boolean; updating: boolean; updated_at: string | null; problem: string | null }[];
+  threats: Threat[];
+}
+
 export interface EpssStatus {
   available: boolean;
   count: number;
@@ -479,7 +501,7 @@ export interface SecuritySettings {
 }
 
 export interface NotificationSettings {
-  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean; blind_spots: boolean; accepted_risks: boolean };
+  settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean; blind_spots: boolean; accepted_risks: boolean; threats: boolean };
   /** Whether a usable webhook URL is present. The URL itself never reaches the console. */
   webhook: { configured: boolean; problem: string | null; variable: string; expected_path: string };
 }

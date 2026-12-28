@@ -179,6 +179,7 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
     if (/^\/api\/(scanners\/|settings\/|system\/|ops\/)/.test(route)) {
       throw new ApiError(503, 'Scanner, settings and system details come from the VISTA backend. Sample data has none.', 'demo');
     }
+    if (route === '/api/threats') return { auto_update: false, lists: [], threats: [] };
     if (route === '/api/assets') return assets;
     if (route === '/api/scans') return scans;
     if (route === '/api/coverage') {

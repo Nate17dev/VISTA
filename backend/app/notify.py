@@ -1,5 +1,5 @@
-"""Outbound notifications: one webhook for new-finding and blind spot alerts and
-scheduled reports.
+"""Outbound notifications: one webhook for new-finding, blind spot, accepted-risk
+and threat watch alerts, and scheduled reports.
 
 The webhook URL is a credential (anyone who has it can post), so like the AI
 key it only comes from the environment or a .env file, as VISTA_WEBHOOK_URL.
@@ -7,7 +7,7 @@ It is never stored in settings, returned by the API, logged or put in an
 error. notify.json holds only the switches.
 
 Messages carry counts, the target, the report file name, and for blind spots
-the area names and untested ports. Finding titles
+the area names and untested ports, for threats the CVE numbers. Finding titles
 and evidence stay out: a scanned site can influence them, and they do not
 belong in a chat channel. Report files are never attached.
 
@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 URL_VARIABLE = "VISTA_WEBHOOK_URL"
 SEVERITIES = ("critical", "high", "medium", "low", "info")
-DEFAULTS = {"enabled": False, "new_findings": True, "min_severity": "high", "reports": True, "blind_spots": True, "accepted_risks": True}
+DEFAULTS = {"enabled": False, "new_findings": True, "min_severity": "high", "reports": True, "blind_spots": True, "accepted_risks": True, "threats": True}
 TIMEOUT = 10
 MAX_TEXT = 1500
 
@@ -53,7 +53,7 @@ def validate(patch) -> dict:
     unknown = set(patch) - set(DEFAULTS)
     if unknown:
         raise SettingsError(f"unknown settings: {sorted(unknown)}. The webhook URL is set as {URL_VARIABLE} in the .env file")
-    for name in ("enabled", "new_findings", "reports", "blind_spots", "accepted_risks"):
+    for name in ("enabled", "new_findings", "reports", "blind_spots", "accepted_risks", "threats"):
         if name in patch and not isinstance(patch[name], bool):
             raise SettingsError(f"{name} must be true or false")
     if "min_severity" in patch and patch["min_severity"] not in SEVERITIES:
@@ -65,7 +65,7 @@ def load() -> dict:
     try:
         saved = validate(json.loads(_file().read_text(encoding="utf-8")))
         # Settings saved before these alerts existed never agreed to send them.
-        return {**DEFAULTS, "blind_spots": False, "accepted_risks": False, **saved}
+        return {**DEFAULTS, "blind_spots": False, "accepted_risks": False, "threats": False, **saved}
     except FileNotFoundError:
         return dict(DEFAULTS)
     except (OSError, ValueError):
@@ -192,3 +192,12 @@ def reopened(app, text: str, scan_id: str | None = None) -> None:
             _send(app, "accepted_risks", f"VISTA: {text}", "finding", scan_id)
     except Exception:
         log.exception("could not queue an accepted-risk notification")
+
+
+def threats(app, text: str) -> None:
+    try:
+        cfg = load()
+        if cfg["enabled"] and cfg["threats"]:
+            _send(app, "threats", f"VISTA: {text}", "finding", None)
+    except Exception:
+        log.exception("could not queue a threat notification")

@@ -724,6 +724,20 @@ class FindingDecision(db.Model):
                 "ended_at": _iso(self.ended_at), "ended_by": self.ended_by, "end_reason": self.end_reason}
 
 
+class ThreatSeen(db.Model):
+    """What was known about a CVE on a target's current findings when threat
+    watch last looked, so an alert is sent once, when that changes (ops/threats.py)."""
+
+    __tablename__ = "threat_seen"
+
+    target = db.Column(db.String(500), primary_key=True)
+    cve = db.Column(db.String(30), primary_key=True)
+    exploited = db.Column(db.Boolean, nullable=True)            # on CISA's list; null: no list then
+    likely = db.Column(db.Boolean, nullable=True)               # high EPSS score; null: no scores then
+    exploited_at = db.Column(db.DateTime, nullable=True)        # when VISTA noticed the change
+    likely_at = db.Column(db.DateTime, nullable=True)
+
+
 class CoverageSeen(db.Model):
     """How an asset's areas looked at the last blind spot check, so an alert
     is sent once, when something changes (scanning/coverage_alerts.py)."""

@@ -27,6 +27,8 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/findings/abc/verify'],
     ['POST', '/api/decisions'],
     ['POST', '/api/decisions/withdraw'],
+    ['GET', '/api/threats'],
+    ['PUT', '/api/threats/settings'],
     ['GET', '/api/tools/health'],
     ['GET', '/api/dashboard/summary'],
     ['GET', '/api/ai/config'],

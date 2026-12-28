@@ -1,3 +1,4 @@
+import { ThreatWatchCard } from '@/components/ThreatWatch';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Cpu, Database, DownloadCloud, RefreshCw, Stethoscope, TriangleAlert, XCircle } from 'lucide-react';
@@ -86,6 +87,7 @@ export function ToolsPage(): JSX.Element {
       <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_1.4fr]">
         <div className="space-y-5">
           <EnvironmentCard />
+          <ThreatWatchCard />
           <KevCard />
           <EpssCard />
           <RepairsCard />

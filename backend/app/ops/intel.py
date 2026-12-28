@@ -16,12 +16,18 @@ Nuclei templates
     Delegated to the existing operator-initiated updater in
     scanning.registry; its state is reported here alongside.
 
-Every run is recorded in the intel_updates table and the activity log.
+Every run is recorded in the intel_updates table. Runs someone started are in
+the activity log too; daily ones only when they start to fail.
+
+The KEV catalog and the EPSS scores also update by themselves once a day
+(refresh_due), unless that is switched off. Threat watch (threats.py) looks
+at the findings right before and right after each list changes.
 """
 from __future__ import annotations
 
 import datetime
 import json
+import logging
 import os
 import threading
 import time
@@ -30,13 +36,20 @@ from .. import audit
 from .. import config as app_config
 from ..models import db, IntelUpdate, utcnow
 from ..scanning import process
-from . import epss, kev
+from . import epss, kev, threats
 
 CLAMAV_MIRROR = "database.clamav.net"
 FRESHCLAM_TIMEOUT = 1800
 STALE_AFTER_DAYS = 3
 KEV_LABEL = "CISA KEV catalog"
 EPSS_LABEL = "FIRST EPSS scores"
+AUTO = "Threat watch"           # the actor of an automatic update
+REFRESH_EVERY = datetime.timedelta(hours=24)
+RETRY_AFTER = datetime.timedelta(hours=6)       # e.g. without a network
+FIRST_CHECK = 60                # seconds after start: opening the app comes first
+CHECK_EVERY = 600
+
+log = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _running: set[str] = set()
@@ -140,12 +153,15 @@ def _record_finish(row_id: str, state: str, message: str, version: str | None = 
     row = db.session.get(IntelUpdate, row_id)
     if row is None:
         return
+    before = IntelUpdate.query.filter(IntelUpdate.source == row.source, IntelUpdate.id != row.id).order_by(IntelUpdate.started_at.desc()).first()
+    quiet = actor == AUTO and (state == "succeeded" or (before is not None and before.state == "failed"))
     row.state, row.message, row.version = state, message[:500], version
     row.detail = json.dumps(detail) if detail else None
     row.finished_at = utcnow()
-    audit.record("ops", "intel_updated" if state == "succeeded" else "intel_update_failed",
-                 f"{label} update {state}: {message}"[:500], ref_type="intel", ref_id=row.id, actor=actor,
-                 level="info" if state == "succeeded" else "warning")
+    if not quiet:
+        audit.record("ops", "intel_updated" if state == "succeeded" else "intel_update_failed",
+                     f"{label} update {state}: {message}"[:500], ref_type="intel", ref_id=row.id, actor=actor,
+                     level="info" if state == "succeeded" else "warning")
     db.session.commit()
 
 
@@ -204,7 +220,10 @@ def start_kev_update(app, actor: str | None) -> str | None:
         try:
             with app.app_context():
                 try:
-                    data = kev.write(kev.fetch())
+                    raw = kev.fetch()
+                    threats.safely(app)
+                    data = kev.write(raw)
+                    threats.safely(app)
                     count = len(data["vulnerabilities"])
                     _record_finish(row_id, "succeeded",
                                    f"catalog v{data.get('catalogVersion')}, {count:,} known exploited vulnerabilities",
@@ -235,7 +254,10 @@ def start_epss_update(app, actor: str | None) -> str | None:
         try:
             with app.app_context():
                 try:
-                    info = epss.write(epss.fetch())
+                    raw = epss.fetch()
+                    threats.safely(app)
+                    info = epss.write(raw)
+                    threats.safely(app)
                     when = (info["score_date"] or "")[:10] or "unknown date"
                     _record_finish(row_id, "succeeded",
                                    f"scores for {when}, {info['count']:,} CVEs (model {info['model_version'] or 'unknown'})",
@@ -248,6 +270,74 @@ def start_epss_update(app, actor: str | None) -> str | None:
 
     threading.Thread(target=worker, name="vaoc-epss-update", daemon=True).start()
     return row_id
+
+
+# ── every day by itself ──────────────────────────────────────────────
+LISTS = {"cisa_kev": (KEV_LABEL, kev, start_kev_update), "first_epss": (EPSS_LABEL, epss, start_epss_update)}
+
+
+def settings_file():
+    return app_config.CONFIG_DIR / "threats.json"
+
+
+def auto_update() -> bool:
+    try:
+        return json.loads(settings_file().read_text(encoding="utf-8")).get("auto_update") is not False
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, AttributeError):
+        log.warning("ignoring unreadable threat watch settings")
+        return True
+
+
+def set_auto_update(on: bool) -> None:
+    settings_file().write_text(json.dumps({"auto_update": on}), encoding="utf-8")
+
+
+def _latest(source: str, **by) -> IntelUpdate | None:
+    return IntelUpdate.query.filter_by(source=source, **by).order_by(IntelUpdate.started_at.desc()).first()
+
+
+def refresh_due(app, now: datetime.datetime | None = None) -> list[str]:
+    """Starts the download of each list that is a day old. Returns which."""
+    if not auto_update():
+        return []
+    now = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(datetime.timezone.utc).replace(tzinfo=None)
+    started = []
+    for source, (_, store, start_update) in LISTS.items():
+        tried, worked = _latest(source), _latest(source, state="succeeded")
+        if worked and store.path().exists() and now - worked.started_at < REFRESH_EVERY:
+            continue
+        if tried and tried.state != "succeeded" and now - tried.started_at < RETRY_AFTER:
+            continue
+        if start_update(app, AUTO):
+            started.append(source)
+    return started
+
+
+def freshness() -> list[dict]:
+    out = []
+    for source, (label, store, _) in LISTS.items():
+        tried, worked = _latest(source), _latest(source, state="succeeded")
+        out.append({"source": source, "label": label, "available": store.status()["available"], "updating": is_running(source),
+                    "updated_at": worked.to_dict()["finished_at"] if worked else None,
+                    "problem": tried.message if tried and tried.state == "failed" else None})
+    return out
+
+
+def start(app) -> None:
+    """The daily updates (started by run.py, not by tests)."""
+    def loop():
+        time.sleep(FIRST_CHECK)
+        while True:
+            try:
+                with app.app_context():
+                    refresh_due(app)
+            except Exception:
+                log.exception("threat list check failed")
+            time.sleep(CHECK_EVERY)
+
+    threading.Thread(target=loop, name="threat-watch", daemon=True).start()
 
 
 def is_running(source: str) -> bool:

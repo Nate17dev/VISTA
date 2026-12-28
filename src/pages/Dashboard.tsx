@@ -16,6 +16,7 @@ import { pipelineFor } from '@/lib/pipeline';
 import { isOpen, rank } from '@/lib/priority';
 import type { Finding, Scan, Severity } from '@/lib/types';
 import { Button, Card, CardHeader, CvssChip, EmptyState, ErrorState, PageHeader, SectionLabel, SeverityBadge, SkeletonRows, TierBadge } from '@/ui';
+import { ThreatBanner } from '@/components/ThreatWatch';
 import { ScoreTrend, SeverityBars } from '@/ui/Charts';
 
 /** Each target's latest finished scan - the current picture, not history. */
@@ -72,6 +73,7 @@ export function DashboardPage(): JSX.Element {
         <FirstRun />
       ) : (
         <div className="space-y-6">
+          <ThreatBanner />
           <div>
             <SectionLabel>01 · Security posture</SectionLabel>
             <HudFrame designation="Live readout" className="relative p-6">

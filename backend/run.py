@@ -51,6 +51,9 @@ def main():
     # Scheduled scans: checks once a minute; every run goes through the manual-scan checks.
     from app.scanning import schedules as scan_schedules
     scan_schedules.start(app)
+    # Threat watch: updates the lists of attacked flaws once a day, and says when a known one is on them.
+    from app.ops import intel
+    intel.start(app)
 
     print(f"VISTA backend starting on http://{Config.HOST}:{port}", flush=True)
     print(f"VISTA_READY port={port}", flush=True)  # the desktop shell waits for this line

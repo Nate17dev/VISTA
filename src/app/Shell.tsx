@@ -3,12 +3,12 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { PlugZap } from 'lucide-react';
 import { invalidate } from '@/lib/query';
-import type { Finding, Scan } from '@/lib/types';
+import type { Finding, Scan, Threat } from '@/lib/types';
 import { targetName } from '@/lib/pipeline';
 import { Button, ErrorBoundary, SkeletonRows, TopBarSlotContext, useToast } from '@/ui';
 import { Assistant } from './Assistant';
 import { CommandPalette } from './CommandPalette';
-import { isActiveScan, useFindings, useScans } from './data';
+import { isActiveScan, useFindings, useScans, useThreats } from './data';
 import { useSession } from './session';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -24,6 +24,7 @@ export function Shell(): JSX.Element {
   const closeNav = useCallback(() => setNavOpen(false), []);
 
   useCompletionWatcher();
+  useThreatWatcher();
   useCardSpotlight();
 
   useEffect(() => {
@@ -147,6 +148,25 @@ function useCompletionWatcher(): void {
       else toast.error('Verification failed to run', f.title);
     }
   }, [findings, toast]);
+}
+
+/** Says so when a known flaw starts being attacked, and re-ranks findings when a list was updated. */
+function useThreatWatcher(): void {
+  const toast = useToast();
+  const watch = useThreats().data;
+  const last = useRef<{ told: Set<string>; lists: string } | null>(null);
+
+  useEffect(() => {
+    if (!watch) return;
+    const key = (t: Threat): string => `${t.kind} ${t.target} ${t.cve_id}`;
+    const now = { told: new Set(watch.threats.map(key)), lists: watch.lists.map((l) => l.updated_at).join() };
+    const previous = last.current;
+    last.current = now;
+    if (!previous) return;
+    if (previous.lists !== now.lists) void invalidate('/api/findings', '/api/activity');
+    const fresh = watch.threats.filter((t) => !previous.told.has(key(t)));
+    if (fresh.length) toast.error(fresh.some((t) => t.kind === 'attacked') ? 'Now being attacked' : 'Now likely to be attacked', fresh.length === 1 ? `${fresh[0].title} on ${fresh[0].target}` : `${fresh.length} flaws found earlier. See the dashboard.`);
+  }, [watch, toast]);
 }
 
 /** Cards light up under the cursor: the card under the pointer gets data-lit and --mx/--my. */

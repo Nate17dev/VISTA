@@ -62,7 +62,7 @@ export function NotificationSection(): JSX.Element {
             </p>
           )}
           <p className="mt-2">
-            Messages leave this machine. They contain the target address, finding counts by severity, report names, and unchecked areas and ports, never finding details or the report itself.
+            Messages leave this machine. They contain the target address, finding counts by severity, report names, unchecked areas and ports, and CVE numbers, never finding details or the report itself.
           </p>
         </div>
         <Toggle checked={form.enabled} disabled={!webhook.configured && !form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} label="Send notifications" />
@@ -83,6 +83,7 @@ export function NotificationSection(): JSX.Element {
         <Toggle checked={form.reports} onChange={(v) => setForm({ ...form, reports: v })} label="Scheduled reports" description="When a scheduled report is ready or fails." />
         <Toggle checked={form.blind_spots} onChange={(v) => setForm({ ...form, blind_spots: v })} label="Blind spots" description="When an asset or area passes 30 days without a scan, or something that was checked no longer is. Sent once per change." />
         <Toggle checked={form.accepted_risks} onChange={(v) => setForm({ ...form, accepted_risks: v })} label="Accepted risks" description="When an accepted risk reaches its end date, or a finding you decided on gets worse. Sent once." />
+        <Toggle checked={form.threats} onChange={(v) => setForm({ ...form, threats: v })} label="Threat watch" description="When a flaw you already have starts being attacked, or is likely to be soon. Names the CVE and the target." />
         {error && <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad" role="alert">{error}</p>}
       </div>
       <div className="flex justify-end gap-2 border-t border-line px-5 py-3">

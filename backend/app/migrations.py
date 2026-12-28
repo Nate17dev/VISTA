@@ -126,6 +126,13 @@ def _v10_finding_decisions(conn) -> None:
         FindingDecision.__table__.create(conn)
 
 
+def _v11_threat_seen(conn) -> None:
+    """threat_seen is a new table (create_all() makes it on a fresh database)."""
+    if "threat_seen" not in set(inspect(conn).get_table_names()):
+        from .models import ThreatSeen
+        ThreatSeen.__table__.create(conn)
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -137,6 +144,7 @@ MIGRATIONS = [
     (8, "scheduled scans", _v8_scan_schedules),
     (9, "project folders as assets", _v9_asset_kind),
     (10, "accepted risks and false alarms", _v10_finding_decisions),
+    (11, "threat watch", _v11_threat_seen),
 ]
 LATEST = MIGRATIONS[-1][0]
 

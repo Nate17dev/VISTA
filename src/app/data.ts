@@ -62,6 +62,9 @@ export const useScanFindings = (scanId: string | null) =>
   useQuery(scanId ? paths.scanFindings(scanId) : null, () => api.scanFindings(scanId as string));
 
 /** What changed versus the previous finished scan of the same asset. */
+/** Known flaws that started being attacked, and how fresh the lists are. */
+export const useThreats = () => useQuery(paths.threats, api.threats, { poll: 60_000 });
+
 /** What has not been checked, per asset. Follows scans that finish elsewhere. */
 export const useCoverage = () => useQuery(paths.coverage, api.coverage, { poll: 20_000 });
 export const useScanCoverage = (scanId: string | null) =>

@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = process.env.E2E_OUT ?? path.join(ROOT, 'test-results', 'e2e');
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'vista-e2e-'));
+// No daily downloads from CISA and FIRST during a test.
+fs.mkdirSync(path.join(HOME, 'config'), { recursive: true });
+fs.writeFileSync(path.join(HOME, 'config', 'threats.json'), JSON.stringify({ auto_update: false }));
 const PORT = 8099;
 const TARGET = `http://127.0.0.1:${PORT}/`;
 const SCAN_TIMEOUT_MS = Number(process.env.E2E_SCAN_TIMEOUT_MS ?? 20 * 60_000);

@@ -190,6 +190,9 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['POST', re(`/api/findings/${ID}/verify`)],
   // accept a risk or mark a false alarm, and undo it
   ['POST', re('/api/decisions(/withdraw)?')],
+  // threat watch: known flaws that started being attacked
+  ['GET', re('/api/threats')],
+  ['PUT', re('/api/threats/settings')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update

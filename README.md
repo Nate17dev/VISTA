@@ -25,6 +25,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Attack Paths**: findings that are worse together, such as a script flaw plus a session cookie that
   scripts can read, with the fewest fixes that break each path. Paths come from fixed rules on what
   scanners recorded, are labelled possible rather than proven, and are never tried.
+- **Threat watch**: VISTA downloads CISA's list of attacked flaws and FIRST's EPSS scores once a day and
+  tells you when a flaw it already found starts being attacked, without a new scan. Both lists are
+  downloaded whole, so nothing about your findings is sent. It can be switched off under Tools.
 - **Accepted risks and false alarms**: take a finding off the to-do lists with a reason and a name, and
   for an accepted risk an end date. It holds for later scans, and opens again with an alert when the
   date passes or the finding gets worse. Accepted risks still count in the security score.
