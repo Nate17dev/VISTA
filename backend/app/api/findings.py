@@ -4,7 +4,7 @@ import threading
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import case
 
-from .. import audit, decisions
+from .. import audit, decisions, tickets
 from ..models import db, Asset, Finding, Scan
 from ..ops import epss, kev
 from ..scanning import verify
@@ -123,7 +123,8 @@ def get_finding(finding_id):
     finding = db.session.get(Finding, finding_id)
     if not finding:
         return jsonify({"error": "not found"}), 404
-    return jsonify({**present([finding], with_evidence=True)[0], "decision_history": decisions.history(finding)})
+    return jsonify({**present([finding], with_evidence=True)[0], "decision_history": decisions.history(finding),
+                    "tickets": [t.to_dict() for t in tickets.of([finding])]})
 
 
 @bp.get("/scans/<scan_id>/findings")
@@ -185,10 +186,11 @@ def _run_verification(app, finding_id: str):
         db.session.commit()
 
 
-def begin_verification(finding: Finding, actor: str | None = None):
+def begin_verification(finding: Finding, actor: str | None = None, start: bool = True):
     """Starts a re-test of `finding` in the background. Returns
     (http_status, error_message_or_None). Authorization is re-checked here,
-    because it may have been revoked since the original scan."""
+    because it may have been revoked since the original scan. With
+    start=False the caller runs _run_verification itself."""
     scan = finding.scan
     asset = db.session.get(Asset, scan.asset_id) if scan and scan.asset_id else None
     if not asset or not asset.authorized:
@@ -202,6 +204,8 @@ def begin_verification(finding: Finding, actor: str | None = None):
     db.session.commit()
     log.info("verification started finding=%s target=%s", finding.id, asset.host)
 
+    if not start:
+        return 202, None
     app = current_app._get_current_object()
     threading.Thread(target=_run_verification, args=(app, finding.id), name=f"verify-{finding.id[:8]}", daemon=True).start()
     return 202, None

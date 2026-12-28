@@ -44,6 +44,7 @@ export const useScanSchedules = () => useQuery(paths.scanSchedules, api.scanSche
 export const useScannerSettings = () => useQuery(paths.scannerSettings, api.scannerSettings);
 export const useSecuritySettings = () => useQuery(paths.securitySettings, api.securitySettings);
 export const useNotificationSettings = () => useQuery(paths.notificationSettings, api.notificationSettings);
+export const useTicketSettings = () => useQuery(paths.ticketSettings, api.ticketSettings);
 export const useSiteLogins = () => useQuery(paths.siteLogins, api.siteLogins);
 export const useDatabase = () => useQuery(paths.database, api.database);
 export const useLogs = (lines = 200) => useQuery(paths.logs(lines), () => api.logs(lines));

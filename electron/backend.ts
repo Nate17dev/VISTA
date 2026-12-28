@@ -195,14 +195,18 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['PUT', re('/api/threats/settings')],
   ['GET', re('/api/progress'), { weeks: re('(4|12|26|52)') }],
   ['PUT', re('/api/progress/limits')],
+  // tickets: the access keys stay in .env and never cross this boundary
+  ['POST', re('/api/tickets(/draft)?')],
+  ['POST', re(`/api/tickets/${ID}/check`)],
+  ['POST', re('/api/settings/tickets/check')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update
   ['GET', re('/api/scanners(/(nuclei|nikto|nmap|zap|testssl|trivy))?'), { refresh: /^1$/ }],
   ['POST', re('/api/scanners/(nuclei|nikto|nmap|zap|testssl|trivy)/diagnostics')],
   ['POST', re('/api/scanners/nuclei/templates/update')],
-  ['GET', re('/api/settings/(scanners|security|notifications|logins)')],
-  ['PUT', re('/api/settings/(scanners|security|notifications)')],
+  ['GET', re('/api/settings/(scanners|security|notifications|logins|tickets)')],
+  ['PUT', re('/api/settings/(scanners|security|notifications|tickets)')],
   ['POST', re('/api/settings/notifications/test')],
   // site logins: names and a check only - the login itself never crosses this boundary
   ['POST', re('/api/settings/logins/[a-z0-9][a-z0-9_]{0,39}/check')],
@@ -299,11 +303,15 @@ const AI_GENERATION = new RegExp(`^/api/(ai/(test|chat|local/setup)|findings/${I
 const SCANNER_TIMEOUT_MS = 120_000;
 const SCANNER_PROBE = /^\/api\/(scanners(\/\w+)?\?refresh=1|scanners\/\w+\/diagnostics|tools\/health|scans|settings\/scanners)$/;
 
+/** Creating a ticket asks the service twice, up to 20 s each. */
+const TICKET_TIMEOUT_MS = 60_000;
+
 export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
   if (method === 'POST' && AI_GENERATION.test(apiPath)) return AI_TIMEOUT_MS;
   if (SCANNER_PROBE.test(apiPath) && (method !== 'GET' || apiPath.includes('refresh=1') || apiPath.endsWith('/health'))) {
     return SCANNER_TIMEOUT_MS;
   }
+  if (method === 'POST' && /^\/api\/(settings\/)?tickets(\/|$)/.test(apiPath)) return TICKET_TIMEOUT_MS;
   return REQUEST_TIMEOUT_MS;
 };
 

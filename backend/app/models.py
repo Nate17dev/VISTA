@@ -724,6 +724,47 @@ class FindingDecision(db.Model):
                 "ended_at": _iso(self.ended_at), "ended_by": self.ended_by, "end_reason": self.end_reason}
 
 
+class Ticket(db.Model):
+    """A GitHub issue or Jira issue VISTA created for a fix (tickets.py)."""
+
+    __tablename__ = "tickets"
+
+    id = db.Column(db.String(36), primary_key=True, default=_uuid)
+    provider = db.Column(db.String(10), nullable=False)          # github / jira
+    place = db.Column(db.String(150), nullable=False)            # owner/repository, or the Jira site
+    ref = db.Column(db.String(60), nullable=False)               # 12, or SEC-12
+    title = db.Column(db.String(255), nullable=False)
+    created_by = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    state = db.Column(db.String(10), nullable=False, default="open")   # open / closed, as last seen
+    closed_at = db.Column(db.DateTime, nullable=True)            # when VISTA noticed
+    checked_at = db.Column(db.DateTime, nullable=True)
+    problem = db.Column(db.String(500), nullable=True)           # why the last check failed
+
+    findings = db.relationship("TicketFinding", cascade="all, delete-orphan")
+
+    @property
+    def name(self) -> str:
+        return f"{self.place}#{self.ref}" if self.provider == "github" else self.ref
+
+    def to_dict(self):
+        url = f"https://github.com/{self.place}/issues/{self.ref}" if self.provider == "github" else f"https://{self.place}/browse/{self.ref}"
+        return {"id": self.id, "provider": self.provider, "name": self.name, "url": url, "title": self.title, "state": self.state,
+                "created_by": self.created_by, "created_at": _iso(self.created_at), "closed_at": _iso(self.closed_at),
+                "checked_at": _iso(self.checked_at), "problem": self.problem, "findings": len(self.findings)}
+
+
+class TicketFinding(db.Model):
+    """What a ticket is about: a check at a place, like a decision, so it
+    still fits after later scans."""
+
+    __tablename__ = "ticket_findings"
+
+    ticket_id = db.Column(db.String(36), db.ForeignKey("tickets.id"), primary_key=True)
+    target = db.Column(db.String(255), primary_key=True)
+    finding_key = db.Column(db.String(512), primary_key=True, index=True)
+
+
 class ThreatSeen(db.Model):
     """What was known about a CVE on a target's current findings when threat
     watch last looked, so an alert is sent once, when that changes (ops/threats.py)."""

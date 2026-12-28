@@ -54,6 +54,9 @@ def main():
     # Threat watch: updates the lists of attacked flaws once a day, and says when a known one is on them.
     from app.ops import intel
     intel.start(app)
+    # Tickets: asks every 15 minutes whether one was closed, then tests its findings again.
+    from app import tickets
+    tickets.start(app)
 
     print(f"VISTA backend starting on http://{Config.HOST}:{port}", flush=True)
     print(f"VISTA_READY port={port}", flush=True)  # the desktop shell waits for this line

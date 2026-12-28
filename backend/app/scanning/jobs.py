@@ -914,6 +914,8 @@ def recover_interrupted() -> int:
         else:
             scan.status, scan.finished_at = "failed", utcnow()
             scan.error = "interrupted: VISTA stopped before this scan finished"
+    # A re-test cut short proves nothing, and would otherwise block the next one.
+    Finding.query.filter_by(verify_status="VERIFYING").update({"verify_status": "VERIFY_FAILED"})
     if jobs or legacy:
         audit.record("scan", "recovered", f"{len(jobs)} scan job(s) interrupted by a restart were marked failed",
                      level="warning")

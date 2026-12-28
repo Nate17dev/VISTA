@@ -133,6 +133,15 @@ def _v11_threat_seen(conn) -> None:
         ThreatSeen.__table__.create(conn)
 
 
+def _v12_tickets(conn) -> None:
+    """tickets and ticket_findings are new tables (create_all() makes them on a fresh database)."""
+    from .models import Ticket, TicketFinding
+    have = set(inspect(conn).get_table_names())
+    for model in (Ticket, TicketFinding):
+        if model.__tablename__ not in have:
+            model.__table__.create(conn)
+
+
 MIGRATIONS = [
     (1, "CVSS columns on findings", _v1_cvss),
     (2, "scan jobs, scanner finding fields, CVSS provenance, indexes", _v2_scan_jobs),
@@ -145,6 +154,7 @@ MIGRATIONS = [
     (9, "project folders as assets", _v9_asset_kind),
     (10, "accepted risks and false alarms", _v10_finding_decisions),
     (11, "threat watch", _v11_threat_seen),
+    (12, "tickets", _v12_tickets),
 ]
 LATEST = MIGRATIONS[-1][0]
 

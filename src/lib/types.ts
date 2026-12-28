@@ -256,6 +256,8 @@ export interface Finding {
   decision: Decision | null;
   /** Only on GET /api/findings/:id */
   decision_history?: Decision[];
+  /** Tickets about this finding, newest first (single finding only). */
+  tickets?: Ticket[];
   extracted?: string[];
   evidence?: string | null;
 }
@@ -526,6 +528,28 @@ export interface NotificationSettings {
   settings: { enabled: boolean; new_findings: boolean; min_severity: 'critical' | 'high' | 'medium' | 'low' | 'info'; reports: boolean; blind_spots: boolean; accepted_risks: boolean; threats: boolean };
   /** Whether a usable webhook URL is present. The URL itself never reaches the console. */
   webhook: { configured: boolean; problem: string | null; variable: string; expected_path: string };
+}
+
+/** An issue VISTA created in GitHub or Jira (backend/app/tickets.py). */
+export interface Ticket {
+  id: string;
+  provider: 'github' | 'jira';
+  name: string;
+  url: string;
+  title: string;
+  state: 'open' | 'closed';
+  created_by: string;
+  created_at: string;
+  closed_at: string | null;
+  checked_at: string | null;
+  problem: string | null;
+  findings: number;
+}
+/** Where tickets go. The access keys themselves never reach the console. */
+export interface TicketSettings {
+  settings: { github_repo: string; jira_site: string; jira_project: string; jira_type: string; retest: boolean };
+  expected_path: string;
+  providers: { id: Ticket['provider']; name: string; place: string; problem: string | null }[];
 }
 
 /** A site login set in .env. The login itself never reaches the console. */

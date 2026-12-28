@@ -173,8 +173,9 @@ def public_view() -> dict:
 
 def without_secrets(env: dict) -> dict:
     """An environment for child processes: no program VISTA starts inherits a
-    login. ZAP receives the one it needs under ZAP's own variable names."""
-    return {k: v for k, v in env.items() if not k.upper().startswith(PREFIX)}
+    login, a ticket key or the webhook. ZAP receives the login it needs under
+    ZAP's own variable names."""
+    return {k: v for k, v in env.items() if not k.upper().startswith((PREFIX, "VISTA_GITHUB_", "VISTA_JIRA_", "VISTA_WEBHOOK_"))}
 
 
 # ── checking ─────────────────────────────────────────────────────────
