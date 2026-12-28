@@ -441,7 +441,8 @@ export function EditAssetDetails({ asset, open, onClose }: { asset: Asset; open:
     setOs(asset.os?.source === 'operator' ? asset.os.name : '');
     setEnvironment(asset.environment);
     setError(null);
-  }, [open, asset]);
+    // Only when it opens: a background refresh must not undo what was typed.
+  }, [open, asset.id]);
 
   const submit = async (): Promise<void> => {
     setPending(true);

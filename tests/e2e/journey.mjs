@@ -697,6 +697,11 @@ await step('scans: schedule a scan, run it now, pause and remove it', async () =
   await dialog.getByLabel('Schedule name').fill('E2E nightly');
   await dialog.getByLabel('Repeat').selectOption('daily');
   await dialog.locator('label', { hasText: 'I confirm I have permission' }).locator('input').check();
+  // The page behind it changes and reloads its lists: what was typed must stay.
+  await page.evaluate(() => (window.location.hash = '#/scans?new=1&mode=schedule'));
+  await page.waitForTimeout(2_500);
+  const kept = [await dialog.getByLabel('Schedule name').inputValue(), await dialog.getByLabel('Repeat').inputValue()];
+  if (kept.join() !== 'E2E nightly,daily') throw new Error(`the form was cleared while open: ${kept}`);
   await shot('schedule-dialog');
   await audit('schedule-dialog');
   await dialog.getByRole('button', { name: 'Schedule scan' }).click();

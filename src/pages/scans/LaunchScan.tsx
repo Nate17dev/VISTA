@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, Radar, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useAssets, useScanners, useSiteLogins } from '@/app/data';
@@ -71,11 +71,16 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const registry = scanners.data?.scanners;
   const available = useMemo(() => new Set((registry ?? []).filter((s) => s.available).map((s) => s.name)), [registry]);
 
+  // The form is filled once per opening. The asset and scanner lists refresh in the
+  // background, and that must not undo what someone has typed or unticked.
+  const filled = useRef({ asset: false, scanners: false });
   useEffect(() => {
     if (!open) return;
+    filled.current = { asset: false, scanners: false };
     setConfirmed(false);
     setError(null);
     if (editing) {
+      filled.current = { asset: true, scanners: true };
       setMode('schedule');
       setSelectedAsset(editing.asset_id ?? '');
       setUrl(editing.asset && editing.target !== editing.asset.host ? editing.target : '');
@@ -95,7 +100,6 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       return;
     }
     setMode(initialMode);
-    setSelectedAsset(assetId ?? authorized[0]?.id ?? '');
     setUrl('');
     setZapMode('baseline');
     setAjaxSpider(false);
@@ -105,18 +109,26 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setCadence('weekly');
     setWeekday(6);
     setHour(1);
-    // Default: every available scanner except the opt-in ones (ZAP takes minutes; testssl needs its own binary).
-    setChosen(new Set(SCANNER_ORDER.filter((s) => s !== 'zap' && s !== 'testssl' && available.has(s))));
     if (preset) {
       // From Blind Spots: only a starting point, shown here for review before anything runs.
-      setChosen(new Set(preset.scanners.filter((s) => available.has(s))));
       setUrl(preset.target);
       setLogin(preset.login);
       setZapMode(preset.zapActive ? 'active' : 'baseline');
       setIncludeDev(preset.includeDev);
       if (preset.allSeverities) setSeverities(new Set(['critical', 'high', 'medium', 'low']));
     }
-  }, [open, assetId, authorized, available, editing, initialMode, preset]);
+  }, [open, editing]);
+  useEffect(() => {
+    if (!open || !assets.data || filled.current.asset) return;
+    filled.current.asset = true;
+    setSelectedAsset(assetId ?? authorized[0]?.id ?? '');
+  }, [open, editing, assets.data]);
+  useEffect(() => {
+    if (!open || !registry || filled.current.scanners) return;
+    filled.current.scanners = true;
+    // Default: every available scanner except the opt-in ones (ZAP takes minutes; testssl needs its own binary).
+    setChosen(new Set((preset?.scanners ?? SCANNER_ORDER.filter((s) => s !== 'zap' && s !== 'testssl')).filter((s) => available.has(s))));
+  }, [open, editing, registry]);
 
   const asset = authorized.find((a) => a.id === selectedAsset);
   const folder = asset?.kind === 'folder';
