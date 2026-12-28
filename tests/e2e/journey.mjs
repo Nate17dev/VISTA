@@ -405,6 +405,23 @@ await step('routes: every section renders, legacy links redirect', async () => {
 });
 
 let findingId = null;
+await step('blind spots: the building turns, and a room can be picked', async () => {
+  await go('#/blind-spots');
+  const building = page.getByRole('group', { name: /fully checked/ });
+  await building.waitFor();
+  const room = building.getByRole('button', { name: /^Encryption/ });
+  await page.waitForTimeout(1200); // the opening turn
+  const before = await room.boundingBox();
+  await building.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(800);
+  const after = await room.boundingBox();
+  if (Math.hypot(after.x - before.x, after.y - before.y) < 10) throw new Error('the building did not turn');
+  await room.click();
+  await page.getByLabel('Selected room').getByRole('heading', { name: 'Encryption (TLS)' }).waitFor();
+  await shot('blind-spots');
+});
+
 await step('vulnerabilities: register, filters and detail', async () => {
   await go('#/vulnerabilities');
   await page.waitForTimeout(1200);

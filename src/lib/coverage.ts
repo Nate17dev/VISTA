@@ -99,3 +99,31 @@ export function fixAll(asset: AssetCoverage['asset'], areas: CoverageArea[], reg
   const usable = names.filter((s) => !unusable.includes(s));
   return usable.length > 1 ? { label: `Scan ${usable.length} unchecked areas`, to: scanLink(asset.id, usable) } : null;
 }
+
+/** How an area looks on the Blind Spots building. */
+export type RoomStatus = 'lit' | 'ready' | 'setup' | 'unknown' | 'none';
+
+export function roomStatus(area: CoverageArea, fix: Fix | null): RoomStatus {
+  if (area.state === 'checked') return 'lit';
+  if (area.state === 'not_applicable') return 'none';
+  if (area.state === 'unknown') return 'unknown';
+  return fix?.to.startsWith('/scans') ? 'ready' : 'setup';
+}
+
+/** A room is as bright as its last scan is complete and recent. */
+export const ROOM_LIGHT: Record<CoverageState, number> = { checked: 1, partial: 0.45, outdated: 0.25, not_checked: 0, unknown: 0, not_applicable: 0 };
+
+/** The areas one scan started from here would look at. */
+export const readyAreas = (areas: CoverageArea[], status: (a: CoverageArea) => RoomStatus): CoverageArea[] =>
+  areas.filter((a) => (a.state === 'not_checked' || a.state === 'outdated') && status(a) === 'ready');
+
+/** What kind of problem goes unseen while an area is dark. General, not a finding. */
+export const COULD_HIDE: Record<string, string> = {
+  services: 'Services open to the network that nobody meant to expose',
+  vulnerabilities: 'Known flaws with published attacks',
+  web_server: 'Risky files and default server settings',
+  web_app: 'Weak pages, forms and headers',
+  encryption: 'Old or weak encryption, and certificate problems',
+  signed_in: 'Anything only signed-in users can reach',
+  dependencies: 'Packages with known vulnerabilities',
+};
