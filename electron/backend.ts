@@ -305,14 +305,20 @@ export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
  * loopback stack now and then drops a new connection's handshake, to any
  * local port. A dropped handshake used to sit for 10 s or more and the
  * call failed, so the app showed the backend as unreachable mid-scan.
- * Here the handshake alone gets CONNECT_TIMEOUT_MS; if it has not
- * completed by then it is abandoned and retried on a fresh connection.
+ * Dropping can go on for minutes after a scan, and a healthy handshake
+ * takes a few milliseconds, so many short tries get through where a few
+ * long ones do not: each try gets connectTimeout() and, if it has not
+ * completed by then, is abandoned and retried on a fresh connection,
+ * for up to CONNECT_BUDGET_MS.
  * That is safe for every method: nothing was sent. Once connected, a
  * failure is never retried, so a POST is never delivered twice.
  * ──────────────────────────────────────────────────────────────────── */
 
-export const CONNECT_TIMEOUT_MS = 1_500;
-export const CONNECT_ATTEMPTS = 5;
+export const CONNECT_BUDGET_MS = 12_000;
+/** A refusal is an answer (nothing is listening), so it is not asked for long. */
+export const REFUSED_ATTEMPTS = 5;
+/** 200 ms at first, longer each time in case the computer is just slow. */
+export const connectTimeout = (attempt: number): number => Math.min(1_500, 100 + attempt * 100);
 
 export interface RawResponse {
   status: number;
@@ -396,20 +402,24 @@ export async function requestLocal(
   targetPort: number,
   method: string,
   apiPath: string,
-  opts: { headers?: Record<string, string>; body?: string | Buffer; timeoutMs: number; connectTimeoutMs?: number },
+  opts: { headers?: Record<string, string>; body?: string | Buffer; timeoutMs: number },
+  once: typeof requestOnce = requestOnce,
 ): Promise<RawResponse> {
   const body = opts.body === undefined ? undefined : typeof opts.body === 'string' ? Buffer.from(opts.body, 'utf-8') : opts.body;
   const headers = { ...opts.headers, ...(body ? { 'Content-Length': String(body.length) } : {}) };
   const started = Date.now();
+  let refused = 0;
   for (let attempt = 1; ; attempt += 1) {
     try {
       // the overall budget covers every attempt, not each one
       const left = Math.max(1, opts.timeoutMs - (Date.now() - started));
-      return await requestOnce(targetPort, method, apiPath, headers, body, left, opts.connectTimeoutMs ?? CONNECT_TIMEOUT_MS);
+      return await once(targetPort, method, apiPath, headers, body, left, connectTimeout(attempt));
     } catch (err) {
-      if (!retryable(err) || attempt >= CONNECT_ATTEMPTS || Date.now() - started >= opts.timeoutMs) throw err;
+      if (!retryable(err) || Date.now() - started >= Math.min(opts.timeoutMs, CONNECT_BUDGET_MS)) throw err;
+      const wasRefused = (err as LocalRequestError).code === 'ECONNREFUSED';
+      if (wasRefused && ++refused >= REFUSED_ATTEMPTS) throw err;
       // refused: the backend prints READY just before it binds, so give it a moment
-      if ((err as LocalRequestError).code === 'ECONNREFUSED') await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, wasRefused ? 250 : 20));
     }
   }
 }

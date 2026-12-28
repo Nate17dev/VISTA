@@ -12,7 +12,7 @@ import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 
-import { CONNECT_ATTEMPTS, LocalRequestError, multipartPdf, requestLocal, retryable } from '../electron/backend';
+import { connectTimeout, LocalRequestError, multipartPdf, REFUSED_ATTEMPTS, requestLocal, retryable } from '../electron/backend';
 
 const listen = (server: net.Server, port = 0): Promise<number> =>
   new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)));
@@ -86,12 +86,48 @@ describe('local backend client', () => {
     }
   });
 
+  test('a long run of dropped handshakes is ridden out, and the request is still sent once', async () => {
+    let tries = 0;
+    let sent = 0;
+    const res = await requestLocal(1, 'POST', '/api/scans', { body: '{}', timeoutMs: 15_000 }, async () => {
+      tries += 1;
+      if (tries <= 20) throw new LocalRequestError(tries % 2 ? 'CONNECT_TIMEOUT' : 'ETIMEDOUT', true);
+      sent += 1;
+      return { status: 201, contentType: '', body: Buffer.alloc(0) };
+    });
+    assert.deepEqual([res.status, tries, sent], [201, 21, 1]);
+  });
+
+  test('a failure after the request was sent is final, even in a run of drops', async () => {
+    let tries = 0;
+    const once = async (): Promise<never> => {
+      tries += 1;
+      throw new LocalRequestError(tries < 4 ? 'CONNECT_TIMEOUT' : 'ECONNRESET', tries < 4);
+    };
+    await assert.rejects(requestLocal(1, 'POST', '/api/scans', { timeoutMs: 15_000 }, once), (err: unknown) => err instanceof LocalRequestError && err.code === 'ECONNRESET');
+    assert.equal(tries, 4);
+  });
+
+  test('dropped handshakes are not retried past the time allowed for the call', async () => {
+    const started = Date.now();
+    const drop = async (): Promise<never> => {
+      throw new LocalRequestError('CONNECT_TIMEOUT', true);
+    };
+    await assert.rejects(requestLocal(1, 'GET', '/', { timeoutMs: 300 }, drop));
+    assert.ok(Date.now() - started < 2000);
+  });
+
+  test('tries start short and never exceed 1.5 seconds', () => {
+    assert.equal(connectTimeout(1), 200);
+    for (let i = 1; i < 60; i += 1) assert.ok(connectTimeout(i) <= 1500 && connectTimeout(i + 1) >= connectTimeout(i));
+  });
+
   test('gives up after a bounded number of attempts', async () => {
     const port = await freePort();
     const started = Date.now();
     await assert.rejects(requestLocal(port, 'GET', '/', { timeoutMs: 10_000 }), (err: unknown) => err instanceof LocalRequestError && err.code === 'ECONNREFUSED');
-    // CONNECT_ATTEMPTS refusals with a short pause between them, not the full timeout
-    assert.ok(Date.now() - started < CONNECT_ATTEMPTS * 1000);
+    // REFUSED_ATTEMPTS refusals with a short pause between them, not the full timeout
+    assert.ok(Date.now() - started < REFUSED_ATTEMPTS * 1000);
   });
 
   test('only failures before the handshake completed are retryable', () => {
