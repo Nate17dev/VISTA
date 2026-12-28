@@ -61,6 +61,25 @@ def test_broad_and_private_folders_are_refused(app, tmp_path):
         folders.canonical(str(tmp_path / "file.txt"))
 
 
+@pytest.mark.parametrize("which", ["vista", "profile", "windows"])
+def test_protected_folders_are_recognised_by_another_name(app, monkeypatch, tmp_path, which):
+    """Windows may report them by a shortened name (RUNNER~1) or a link."""
+    real_folder, alias = tmp_path / "long name", str(tmp_path / "LONGNA~1")
+    (real_folder / "inside").mkdir(parents=True)
+    real = os.path.realpath
+    monkeypatch.setattr(os.path, "realpath", lambda p, **k: str(real_folder) if folders.same(p, alias) else real(p, **k))
+    if which == "vista":
+        monkeypatch.setattr(app_config, "VISTA_HOME", alias)
+    elif which == "profile":
+        monkeypatch.setattr(os.path, "expanduser", lambda p: alias)
+    elif os.name != "nt":
+        pytest.skip("Windows only")
+    else:
+        monkeypatch.setenv("SystemRoot", alias)
+    with pytest.raises(folders.FolderRefused):
+        folders.canonical(str(real_folder))
+
+
 def test_network_paths_are_refused_before_they_are_opened(monkeypatch):
     monkeypatch.setattr(os.path, "realpath", lambda *a, **k: pytest.fail("the path was touched"))
     with pytest.raises(folders.FolderRefused):
@@ -71,7 +90,8 @@ def test_a_folder_that_now_resolves_elsewhere_is_refused(monkeypatch, tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir(), b.mkdir()
     stored = folders.canonical(str(a))
-    monkeypatch.setattr(os.path, "realpath", lambda *_a, **_k: str(b))
+    real = os.path.realpath
+    monkeypatch.setattr(os.path, "realpath", lambda p, **k: str(b) if folders.same(p, stored) else real(p, **k))
     with pytest.raises(folders.FolderRefused, match="somewhere else"):
         folders.check(stored)
 

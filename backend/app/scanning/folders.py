@@ -48,6 +48,12 @@ def _within(path: str, parent: str) -> bool:
         return False
 
 
+def _protected(path: str) -> str:
+    """Windows can name one folder several ways (a shortened name such as
+    RUNNER~1, or a link), so both sides are compared by their real path."""
+    return os.path.realpath(path)
+
+
 def _network(path: str) -> bool:
     return path.replace("\\", "/").startswith("//")
 
@@ -72,12 +78,12 @@ def canonical(raw) -> str:
         raise FolderMissing("no folder exists at that path")
     if _key(os.path.dirname(real)) == _key(real):
         raise FolderRefused("a whole drive cannot be scanned; choose a project folder")
-    if _within(os.path.expanduser("~"), real):
+    if _within(_protected(os.path.expanduser("~")), real):
         raise FolderRefused("that folder contains a whole user profile; choose a project folder")
     system = os.environ.get("SystemRoot") if os.name == "nt" else None
-    if system and _within(real, system):
+    if system and _within(real, _protected(system)):
         raise FolderRefused("the Windows folder cannot be scanned")
-    home = str(app_config.VISTA_HOME)
+    home = _protected(str(app_config.VISTA_HOME))
     if _within(real, home) or _within(home, real):
         raise FolderRefused("VISTA's own data folder cannot be scanned")
     stored = real.replace("\\", "/")
