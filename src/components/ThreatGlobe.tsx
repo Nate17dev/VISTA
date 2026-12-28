@@ -72,6 +72,11 @@ const ARCS: [number, number, number][] = (() => {
   return out;
 })();
 
+/** How much of an arc a pulse's trail covers, and how many strokes fade it. */
+const TRAIL = 0.28;
+const TRAIL_LAYERS = 9;
+const RING_STEPS = 180;
+
 const STARS = Array.from({ length: 140 }, (_, i) => {
   const r = (n: number): number => {
     const x = Math.sin(i * 91.17 + n * 47.3) * 9631.7;
@@ -180,7 +185,7 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
     const view = (): { cx: number; cy: number; R: number; yw: number; pt: number } => ({
       cx: W / 2 + lean.x * 14,
       cy: H / 2 + lean.y * 10,
-      R: Math.min(W, H) * 0.34,
+      R: Math.min(W, H) * 0.315, // the widest orbit is 1.5 R and must fit inside the canvas
       yw: yaw + lean.x * 0.15,
       pt: pitch + lean.y * 0.12,
     });
@@ -278,8 +283,8 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
         { tilt: -0.5, rot: 1.9, r: 1.5, speed: -0.04, color: pal.viz },
       ];
       const ringPts = rings.map((rg) =>
-        Array.from({ length: 121 }, (_, i) => {
-          const a = (i / 120) * Math.PI * 2;
+        Array.from({ length: RING_STEPS + 1 }, (_, i) => {
+          const a = (i / RING_STEPS) * Math.PI * 2;
           const x0 = Math.cos(a) * rg.r;
           const z0 = Math.sin(a) * rg.r;
           const y1 = z0 * Math.sin(rg.tilt);
@@ -293,12 +298,30 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
       const drawRings = (front: boolean): void => {
         rings.forEach((rg, k) => {
           const pts = ringPts[k]!;
-          ctx.strokeStyle = `rgba(${rg.color},${front ? 0.55 : 0.18})`;
-          ctx.lineWidth = front ? 1.3 : 1;
-          strokeVisible(ctx, pts.map((q) => ({ ...q, vis: front ? q.z >= 0 : q.z < 0 })));
+          // Brightness follows depth, so the line does not jump where it passes behind
+          // the globe. Depth changes evenly across a flat ring seen at an angle, which
+          // is exactly what a linear gradient square to its turning line draws.
+          const turn = pts.reduce((m, q) => (Math.abs(q.z) < Math.abs(m.z) ? q : m));
+          const len = Math.hypot(turn.x - cx, turn.y - cy) || 1;
+          const [nx, ny] = [-(turn.y - cy) / len, (turn.x - cx) / len];
+          const near = pts.reduce((m, q) => (q.z > m.z ? q : m));
+          const reach = (near.x - cx) * nx + (near.y - cy) * ny;
+          const shade = ctx.createLinearGradient(cx - nx * reach, cy - ny * reach, cx + nx * reach, cy + ny * reach);
+          shade.addColorStop(0, `rgba(${rg.color},0.14)`);
+          shade.addColorStop(0.5, `rgba(${rg.color},0.34)`);
+          shade.addColorStop(1, `rgba(${rg.color},0.6)`);
+          ctx.strokeStyle = Math.abs(reach) < 1 ? `rgba(${rg.color},0.34)` : shade;
+          ctx.lineWidth = 1.2;
+          const inHalf = (z: number): boolean => (front ? z >= 0 : z < 0);
+          // each half runs on to the first point of the other, so they meet
+          strokeVisible(ctx, pts.map((q, i) => ({ ...q, vis: inHalf(q.z) || (i > 0 && inHalf(pts[i - 1]!.z)) })));
           for (let s = 0; s < 2; s++) {
             const frac = (((t * rg.speed + s * 0.5) % 1) + 1) % 1;
-            const q = pts[Math.floor(frac * 120)]!;
+            const at = frac * RING_STEPS;
+            const p0 = pts[Math.floor(at)]!;
+            const p1 = pts[Math.min(RING_STEPS, Math.floor(at) + 1)]!;
+            const f = at - Math.floor(at);
+            const q = { x: p0.x + (p1.x - p0.x) * f, y: p0.y + (p1.y - p0.y) * f, z: p0.z + (p1.z - p0.z) * f };
             if (front !== q.z >= 0) continue;
             const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 11);
             g.addColorStop(0, `rgba(${rg.color},0.9)`);
@@ -372,38 +395,42 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
         }
       }
 
-      // arcs with a travelling packet and a fading trail
+      // arcs with a travelling packet and a fading trail. The packet's place is
+      // worked out every frame, not picked from fixed points, so it glides.
       const arc = (a: V3, b: V3, phase: number, color: string, alpha: number, lift: number): void => {
-        const pts = Array.from({ length: 41 }, (_, i) => {
-          const s = i / 40;
+        const at = (s: number): { x: number; y: number; vis: boolean } => {
           const h = 1 + lift * Math.sin(Math.PI * s);
           const v = rotate(slerp(a, b, s), yw, pt);
           return { x: cx + v[0] * R * h, y: cy - v[1] * R * h, vis: v[2] > 0 || Math.hypot(v[0] * h, v[1] * h) > 1 };
-        });
+        };
+        const span = (from: number, to: number, steps: number): { x: number; y: number; vis: boolean }[] =>
+          Array.from({ length: steps + 1 }, (_, i) => at(from + ((to - from) * i) / steps));
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.strokeStyle = `rgba(${color},${alpha * 0.35})`;
         ctx.lineWidth = 1;
-        strokeVisible(ctx, pts);
-        if (phase < 0 || phase > 1) return;
-        const head = Math.floor(phase * 40);
-        const tail = Math.max(0, head - 9);
-        ctx.lineWidth = 2;
-        for (let i = tail; i < head; i++) {
-          const q0 = pts[i]!;
-          const q1 = pts[i + 1]!;
-          if (!q0.vis || !q1.vis) continue;
-          ctx.strokeStyle = `rgba(${color},${alpha * ((i - tail + 1) / 9)})`;
-          ctx.beginPath();
-          ctx.moveTo(q0.x, q0.y);
-          ctx.lineTo(q1.x, q1.y);
-          ctx.stroke();
+        strokeVisible(ctx, span(0, 1, 64));
+        // past the end, the trail runs on into the host instead of vanishing
+        if (phase > 0 && phase < 1 + TRAIL) {
+          const head = Math.min(1, phase);
+          const tail = Math.max(0, phase - TRAIL);
+          // whole strokes laid over each other, each starting nearer the packet: an even fade with no seams
+          ctx.strokeStyle = `rgba(${color},${alpha * 0.2})`;
+          for (let k = 0; k < TRAIL_LAYERS; k++) {
+            ctx.lineWidth = 1.2 + k * 0.12;
+            strokeVisible(ctx, span(tail + ((head - tail) * k) / TRAIL_LAYERS, head, 20));
+          }
+          const q = at(head);
+          const fade = Math.min(1, phase / 0.08, (1 + TRAIL - phase) / TRAIL); // eases in and out
+          if (q.vis) {
+            ctx.fillStyle = `rgba(${pal.light ? color : '255,255,255'},${fade})`;
+            ctx.beginPath();
+            ctx.arc(q.x, q.y, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
-        const q = pts[head]!;
-        if (q.vis) {
-          ctx.fillStyle = pal.light ? `rgb(${color})` : '#fff';
-          ctx.beginPath();
-          ctx.arc(q.x, q.y, 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.lineCap = 'butt';
+        ctx.lineJoin = 'miter';
       };
       for (const [i, j, off] of ARCS) {
         const ph = reduced ? -1 : (t * 0.28 + off) % 1.5;
@@ -441,8 +468,8 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
         ctx.lineWidth = 2;
         strokeVisible(
           ctx,
-          Array.from({ length: 49 }, (_, k) => {
-            const th = (k / 48) * Math.PI * 2;
+          Array.from({ length: 97 }, (_, k) => {
+            const th = (k / 96) * Math.PI * 2;
             const ring: V3 = [0, 1, 2].map((ax) => pl.p[ax]! * Math.cos(ang) + (u[ax]! * Math.cos(th) + w[ax]! * Math.sin(th)) * Math.sin(ang)) as V3;
             const q = P(ring);
             return { x: q.x, y: q.y, vis: q.z > 0 };
@@ -455,7 +482,7 @@ export function ThreatGlobe({ size = 560, className }: { size?: number; classNam
           ctx.arc(c.x, c.y, 3.5, 0, Math.PI * 2);
           ctx.fill();
         }
-        pl.targets.forEach((ti, k) => arc(pl.p, HOSTS[ti]!, Math.min(1, age * 0.9 - k * 0.15), pal.ai, Math.max(0, 1 - age / 3.2), 0.25));
+        pl.targets.forEach((ti, k) => arc(pl.p, HOSTS[ti]!, age * 0.9 - k * 0.15, pal.ai, Math.max(0, 1 - age / 3.2), 0.25));
       }
 
       drawRings(true);
