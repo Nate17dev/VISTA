@@ -28,6 +28,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Leaked passwords and unsafe settings**: a project folder scan also looks for passwords and keys left in files
   and for unsafe settings in Docker, Kubernetes, Helm, CloudFormation and Azure files. VISTA keeps the file and
   line, never the value. It does not search git history, test files or installed packages, and leaves Terraform out.
+- **Progress over time**: score per week, fixed against new findings, how long fixes take, what is overdue and
+  what keeps coming back; also a report section. A finding counts as fixed only when a re-test, or a later scan
+  that looked at least as widely, no longer finds it.
 - **Threat watch**: VISTA downloads CISA's list of attacked flaws and FIRST's EPSS scores once a day and
   tells you when a flaw it already found starts being attacked, without a new scan. Both lists are
   downloaded whole, so nothing about your findings is sent. It can be switched off under Tools.
@@ -76,6 +79,7 @@ Full setup, every environment variable and troubleshooting: [VISTA_SETUP.md](VIS
 | Dashboard | `/dashboard` | Security score, open findings by severity, live operational status (scans, assets, engines, AI, remediation, verification), the latest scan's pipeline, fix-first list, audit timeline |
 | Scans | `/scans`, `/scans/:id` | Launch scans (scanner selection, options, per-scan permission confirmation); live per-scanner progress; history; each job's status, errors, parse notes and output |
 | Blind Spots | `/blind-spots` | What has not been checked on each asset, why, and a scan that closes the gap |
+| Progress | `/progress` | Whether your targets are getting safer, and what is overdue |
 | Assets | `/assets` | Register, authorize, revoke hosts and project folders; open findings and last scan |
 | Attack Surface | `/attack-surface` | Internet → domain → host → port/service → technology/vulnerability graph with potential exposure paths and an inspector |
 | Vulnerabilities | `/vulnerabilities[/:id]` | Windowed register with search, severity/scanner/asset/status facets and sorting; full detail with evidence, CVE/CWE, CVSS provenance and the priority working; priority queue and matrix |

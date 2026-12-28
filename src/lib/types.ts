@@ -26,6 +26,28 @@ export interface Asset {
 
 export type CoverageState = 'checked' | 'partial' | 'outdated' | 'not_checked' | 'unknown' | 'not_applicable';
 
+export type FixSeverity = 'critical' | 'high' | 'medium' | 'low';
+interface ProgressItem {
+  finding_id: string;
+  title: string;
+  severity: FixSeverity;
+  target: string;
+  label: string;
+}
+/** Whether things are getting safer (backend analysis/progress.py). */
+export interface Progress {
+  weeks: number;
+  summary: string;
+  points: { end: string; score: number | null; targets: number; found: number; fixed: number }[];
+  change: { then: number; now: number; targets: number } | null;
+  targets: { target: string; label: string; scans: number; then: number; then_at: string; now: number; now_at: string; looked_at: 'same' | 'more' | 'less' | 'different' | null }[];
+  fix_times: { severity: FixSeverity; fixed: number; days: number | null; fixed_before: number; days_before: number | null }[];
+  limits: Record<FixSeverity, number>;
+  totals: { open: number; accepted: number; overdue: number; found: number; fixed: number; first_seen: number };
+  overdue: (ProgressItem & { open_days: number; limit_days: number; late_days: number; attacked: boolean })[];
+  returned: (ProgressItem & { times: number; returned_at: string; open: boolean })[];
+}
+
 /** One thing that can be checked on an asset (backend scanning/coverage.py). */
 export interface CoverageArea {
   id: string;
@@ -590,7 +612,7 @@ export interface ChatReply {
 
 export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';
 export type ReportAudience = 'technical' | 'executive';
-export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'attack_paths', 'top_fixes', 'coverage', 'timeline'] as const;
+export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'attack_paths', 'top_fixes', 'progress', 'coverage', 'timeline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 export interface ReportOptions {
   audience: ReportAudience;

@@ -193,6 +193,8 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   // threat watch: known flaws that started being attacked
   ['GET', re('/api/threats')],
   ['PUT', re('/api/threats/settings')],
+  ['GET', re('/api/progress'), { weeks: re('(4|12|26|52)') }],
+  ['PUT', re('/api/progress/limits')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
   // scanners: detection, diagnostics and an operator-initiated template update

@@ -1,6 +1,6 @@
 import { ApiError } from '@/lib/api';
 import type { HttpMethod } from '@/lib/bridge';
-import type { ActivityEvent, Asset, CoverageArea, CoverageCounts, CoverageReport, CoverageState, Finding, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
+import type { ActivityEvent, Asset, CoverageArea, CoverageCounts, CoverageReport, CoverageState, Finding, Progress, Remediation, Scan, ScannerName, ScanJob, ScanStatus, Summary } from '@/lib/types';
 import { MOCK_RECON_RANGES, MOCK_RECON_SWEEPS, MOCK_RECON_VIEWS } from './mock/recon';
 import { demoScanSchedules } from './mock/schedules';
 import { DEMO_ASSETS, DEMO_FINDINGS, DEMO_REMEDIATIONS, DEMO_RUNNING_FINDINGS, DEMO_SCANS } from './reference';
@@ -178,6 +178,11 @@ export function demoRequest(method: HttpMethod, path: string, _body?: unknown): 
     if (route === '/api/scanners') return { checked_at: null, scanners: [] };
     if (/^\/api\/(scanners\/|settings\/|system\/|ops\/)/.test(route)) {
       throw new ApiError(503, 'Scanner, settings and system details come from the VISTA backend. Sample data has none.', 'demo');
+    }
+    if (route === '/api/progress') {
+      const limits = { critical: 7, high: 30, medium: 90, low: 180 };
+      const empty: Progress = { weeks: 12, summary: 'Progress is worked out from your own scans.', points: [], change: null, targets: [], fix_times: [], limits, totals: { open: 0, accepted: 0, overdue: 0, found: 0, fixed: 0, first_seen: 0 }, overdue: [], returned: [] };
+      return empty;
     }
     if (route === '/api/threats') return { auto_update: false, lists: [], threats: [] };
     if (route === '/api/assets') return assets;

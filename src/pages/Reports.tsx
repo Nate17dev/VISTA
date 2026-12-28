@@ -31,6 +31,7 @@ export const SECTION_LABEL: Record<ReportSection, string> = {
   verification: 'Verification',
   attack_paths: 'Attack paths',
   top_fixes: 'What to fix first',
+  progress: 'Progress over time',
   coverage: 'Blind spots',
   timeline: 'Audit timeline',
 };

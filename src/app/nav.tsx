@@ -1,4 +1,4 @@
-import { Activity, ClipboardList, Clock, Compass, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Microscope, Orbit, ScanLine, ScatterChart, Share2, ShieldCheck, SlidersHorizontal, Waypoints, Wrench, type LucideIcon } from 'lucide-react';
+import { Activity, ClipboardList, Clock, Compass, Cpu, EyeOff, Database, FileSearch, FileText, Gauge, ListChecks, Lock, Microscope, Orbit, ScanLine, ScatterChart, Share2, ShieldCheck, SlidersHorizontal, TrendingUp, Waypoints, Wrench, type LucideIcon } from 'lucide-react';
 
 export type BadgeKey = 'assets' | 'runningScans' | 'openFindings' | 'remediations';
 
@@ -62,6 +62,7 @@ export const NAV: NavGroup[] = [
     icon: ClipboardList,
     items: [
       { to: '/reports', label: 'Reports', icon: FileText, description: 'PDF, JSON and CSV reports' },
+      { to: '/progress', label: 'Progress', icon: TrendingUp, description: 'Whether things are getting safer' },
       { to: '/activity', label: 'Activity', icon: Clock, description: 'Audit timeline' },
     ],
   },

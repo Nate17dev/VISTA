@@ -5,8 +5,11 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Line,
+  LineChart,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -27,7 +30,7 @@ const GRID = { stroke: GRID_STROKE, strokeDasharray: '3 5', vertical: false } as
 const EASE = 'ease-out' as const;
 const DRAW_MS = 1100;
 
-function ChartTooltip({ active, payload, label, unit }: TooltipProps<number, string> & { unit?: string }): JSX.Element | null {
+function ChartTooltip({ active, payload, label, unit, absolute }: TooltipProps<number, string> & { unit?: string; absolute?: boolean }): JSX.Element | null {
   if (!active || !payload?.length) return null;
   return (
     <div className="min-w-[132px] rounded-xl border border-line-strong bg-panel/95 px-3.5 py-2.5 shadow-pop backdrop-blur-md">
@@ -39,7 +42,7 @@ function ChartTooltip({ active, payload, label, unit }: TooltipProps<number, str
             {p.name}
           </span>
           <span className="font-display text-[15px] font-semibold text-ink tabular">
-            {p.value}
+            {absolute ? Math.abs(p.value ?? 0) : p.value}
             {unit ?? ''}
           </span>
         </p>
@@ -139,6 +142,49 @@ export function ScoreTrend({ data, height = 220 }: { data: { label: string; scor
         />
       </AreaChart>
     </ResponsiveContainer>
+  );
+}
+
+/** One average score per week. Weeks before the first scan are left empty. */
+export function ScoreByWeek({ data, height = 220 }: { data: { label: string; score: number | null }[]; height?: number }): JSX.Element {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <LineChart data={data} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+        <CartesianGrid {...GRID} />
+        <XAxis dataKey="label" {...AXIS} minTickGap={24} dy={8} />
+        <YAxis domain={[0, 100]} {...AXIS} width={40} />
+        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgb(var(--c-viz) / 0.5)', strokeDasharray: '4 4' }} />
+        <Line type="linear" dataKey="score" name="Average score" stroke="rgb(var(--c-viz))" strokeWidth={2} dot={false} activeDot={<ActiveDot stroke="rgb(var(--c-viz))" />} animationDuration={DRAW_MS} animationEasing={EASE} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Fixed above the line and new below it, so the taller side says who is winning. */
+export function FoundFixedBars({ data, height = 196 }: { data: { label: string; found: number; fixed: number }[]; height?: number }): JSX.Element {
+  const rows = data.map((d) => ({ ...d, below: -d.found }));
+  return (
+    <>
+      <ul className="mb-1 flex gap-4 text-xs text-ink-muted">
+        <li className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-[2px]" style={{ background: 'rgb(var(--c-ok))' }} /> Fixed, above the line
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-[2px]" style={{ background: 'rgb(var(--sev-critical))' }} /> New, below the line
+        </li>
+      </ul>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={rows} stackOffset="sign" margin={{ top: 8, right: 12, left: -8, bottom: 0 }} barCategoryGap="25%">
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="label" {...AXIS} minTickGap={24} dy={8} />
+          <YAxis allowDecimals={false} {...AXIS} width={40} tickFormatter={(v: number) => String(Math.abs(v))} />
+          <Tooltip content={<ChartTooltip absolute />} cursor={{ fill: 'rgb(var(--c-ink) / 0.05)' }} />
+          <ReferenceLine y={0} stroke="rgb(var(--c-ink-faint))" />
+          <Bar dataKey="fixed" name="Fixed" stackId="net" fill="rgb(var(--c-ok))" maxBarSize={24} radius={[4, 4, 0, 0]} animationDuration={DRAW_MS} animationEasing={EASE} />
+          <Bar dataKey="below" name="New" stackId="net" fill="rgb(var(--sev-critical))" maxBarSize={24} radius={[4, 4, 0, 0]} animationDuration={DRAW_MS} animationEasing={EASE} />
+        </BarChart>
+      </ResponsiveContainer>
+    </>
   );
 }
 

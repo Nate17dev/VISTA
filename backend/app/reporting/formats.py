@@ -81,6 +81,26 @@ pre{background:#f3f4f6;padding:8px;border-radius:6px;white-space:pre-wrap;word-b
 """
 
 
+PROGRESS_NOTE = ("A finding counts as fixed only when a re-test, or a later scan that looked at least as widely, did not find it any more. "
+                 "The days are typical (median) days from first seen to gone.")
+
+
+def progress_tables(p: dict) -> list[tuple[str, list[list[str]]]]:
+    """The progress section as titled tables, the same in HTML and PDF."""
+    def days(value):
+        return "-" if value is None else f"{value:g}"
+    out = [("Score per week", [["Week to", "Score", "Fixed", "New"], *[[w["end"], f"{w['score']:g}", str(w["fixed"]), str(w["found"])] for w in p["points"]]])] if p["points"] else []
+    out.append(("Time to fix", [["Severity", "Days allowed", "Fixed", "Typical days", "Typical days before"],
+                                *[[f["severity"].capitalize(), str(p["limits"][f["severity"]]), str(f["fixed"]), days(f["days"]), days(f["days_before"])] for f in p["fix_times"]]]))
+    total = p["totals"]["overdue"]
+    if p["overdue"]:
+        out.append((f"Overdue ({total})" + (f", the first {len(p['overdue'])}" if total > len(p["overdue"]) else ""),
+                    [["Finding", "Severity", "Open for", "Allowed"], *[[o["title"], o["severity"], f"{o['open_days']} days", f"{o['limit_days']} days"] for o in p["overdue"]]]))
+    if p["returned"]:
+        out.append(("Came back after it was gone", [["Finding", "Severity", "Times", "Now"], *[[r["title"], r["severity"], str(r["times"]), "open" if r["open"] else "gone again"] for r in p["returned"]]]))
+    return out
+
+
 def to_html(data: dict) -> str:
     scan, report = data["scan"], data["report"]
     opts = report.get("options") or {}
@@ -175,6 +195,11 @@ def to_html(data: dict) -> str:
                              + (f" - {_e(steps)}" if steps else "") + "</p>")
             block.append("</div>")
             parts.append("".join(block))
+    if data.get("progress"):
+        parts += ["<h2>Progress over time</h2>", f"<p>{_e(data['progress']['sentence'])}</p>", f"<p class='note'>{_e(PROGRESS_NOTE)}</p>"]
+        for title, (head, *body) in progress_tables(data["progress"]):
+            parts.append(f"<p><b>{_e(title)}</b></p><table><thead><tr>" + "".join(f"<th>{_e(h)}</th>" for h in head) + "</tr></thead><tbody>"
+                         + "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in row) + "</tr>" for row in body) + "</tbody></table>")
     if data.get("coverage"):
         rows = "".join(f"<tr><td>{_e(a['label'])}</td><td>{_e(COVERAGE_STATE[a['state']])}</td><td>"
                        + ("<br>".join([_e(g["text"]) + (f" <span class='note'>{_e(g['detail'])}</span>" if g.get("detail") else "")

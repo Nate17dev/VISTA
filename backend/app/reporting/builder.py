@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 from .. import decisions
 from ..models import Event, Remediation, Scan
-from ..analysis import summary
+from ..analysis import progress, summary
 from ..ops import epss, kev
 from ..scanning import coverage
 
@@ -81,6 +81,7 @@ def build(scan: Scan) -> dict:
         "summary": {"findings": len(findings), "severity": severity, "cvss": cvss},
         "findings": [],
         "coverage": _coverage(scan),
+        "progress": _progress(scan),
         **({"attack_paths": None, "top_fixes": None} if scan.status in ("pending", "running") else summary.for_scan(scan)),
     }
     remediations = [r for r in (remediation_for(f) for f in findings) if r]
@@ -132,6 +133,24 @@ def _decision(row) -> dict:
             "decided_at": d["decided_at"], "until": decisions.last_day(row)}
 
 
+PROGRESS_WEEKS, PROGRESS_LISTED = 12, 20
+
+
+def _progress(scan: Scan) -> dict | None:
+    """How this scan's target has developed: up to today for its newest scan,
+    up to the scan itself for an older one."""
+    if scan.status not in ("completed", "partial"):
+        return None
+    newer = Scan.query.filter(Scan.target == scan.target, Scan.status.in_(("completed", "partial")), Scan.started_at > scan.started_at).first()
+    data = progress.compute(PROGRESS_WEEKS, now=(scan.finished_at or scan.started_at) if newer else None, target=scan.target)
+    keep = ("title", "severity")
+    return {"sentence": progress.sentence(data), "weeks": data["weeks"], "comparable": data["change"] is not None,
+            "points": [{**p, "end": p["end"][:10]} for p in data["points"] if p["score"] is not None],
+            "fix_times": data["fix_times"], "limits": data["limits"], "totals": data["totals"],
+            "overdue": [{k: o[k] for k in (*keep, "open_days", "limit_days")} for o in data["overdue"][:PROGRESS_LISTED]],
+            "returned": [{k: r[k] for k in (*keep, "times", "open")} for r in data["returned"][:PROGRESS_LISTED]]}
+
+
 def _coverage(scan: Scan) -> dict | None:
     """What this scan left unchecked, without the console's suggested fixes."""
     result = None if scan.status in ("pending", "running") else coverage.for_scan(scan)
@@ -179,6 +198,12 @@ def executive_summary(data: dict, undecided) -> dict:
     parts += summary.sentences(data)
     if data.get("coverage"):
         parts.append(data["coverage"]["sentence"])
+    trend = data.get("progress")
+    if trend and trend["comparable"]:
+        parts.append(trend["sentence"])
+    if trend and trend["totals"]["overdue"]:
+        n = trend["totals"]["overdue"]
+        parts.append(f"{n} finding{'s have' if n != 1 else ' has'} been open longer than the time allowed for a fix.")
     top = [f for f in undecided if f.severity in ("critical", "high")][:3]
     if top:
         parts.append("Most urgent: " + "; ".join(f"{f.title} ({f.severity})" for f in top) + ".")

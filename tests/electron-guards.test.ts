@@ -29,6 +29,8 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/decisions/withdraw'],
     ['GET', '/api/threats'],
     ['PUT', '/api/threats/settings'],
+    ['GET', '/api/progress?weeks=12'],
+    ['PUT', '/api/progress/limits'],
     ['GET', '/api/tools/health'],
     ['GET', '/api/dashboard/summary'],
     ['GET', '/api/ai/config'],
@@ -150,6 +152,7 @@ describe('backend IPC allowlist', () => {
     ['POST', '/api/remediations/abc/execute'], // VISTA never executes a plan
     ['PUT', '/api/remediations/abc/approve'],
     ['GET', '/api/activity?limit=99999'],
+    ['GET', '/api/progress?weeks=999'],
     ['GET', '/api/activity?kind=scan&kind=ai'], // repeated key
     ['GET', '/api/activity?kind=Scan'],
     ['GET', '/api/activity?'], // empty query

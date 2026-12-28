@@ -16,7 +16,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocT
 from PIL import Image  # noqa: F401
 
 from .builder import UNAVAILABLE
-from .formats import COVERAGE_INTRO, COVERAGE_STATE, DECISIONS_NOTE, DECISIONS_TITLE, NO_BREAK, NO_PATHS, decision_text, fix_score, fixes_footer, path_findings, path_place
+from .formats import COVERAGE_INTRO, COVERAGE_STATE, PROGRESS_NOTE, DECISIONS_NOTE, DECISIONS_TITLE, NO_BREAK, NO_PATHS, decision_text, fix_score, fixes_footer, path_findings, path_place, progress_tables
 from .options import SECTION_LABEL
 
 SEVERITY_COLOURS = {"critical": "#c0304a", "high": "#d9731f", "medium": "#b8961c", "low": "#2f6fc4",
@@ -169,6 +169,13 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
         story.append(KeepTogether(block[:2]))
         story += block[2:]
 
+    if data.get("progress"):
+        story += [Spacer(1, 10), Paragraph("Progress over time", styles["Heading2"]), Paragraph(_t(data["progress"]["sentence"]), body),
+                  Paragraph(PROGRESS_NOTE, small)]
+        for title, rows in progress_tables(data["progress"]):
+            first = (178 - 30 * (len(rows[0]) - 1)) * mm
+            story += [Spacer(1, 6), Paragraph(f"<b>{_t(title)}</b>", body), Spacer(1, 2),
+                      _table([rows[0], *[[Paragraph(_t(c), small) for c in r] for r in rows[1:]]], [first] + [30 * mm] * (len(rows[0]) - 1))]
     if data.get("coverage"):
         story += [Spacer(1, 10), Paragraph("Blind spots", styles["Heading2"]), Paragraph(COVERAGE_INTRO, body)]
         rows = [["Area", "State", "What is missing"]]

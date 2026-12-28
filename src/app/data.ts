@@ -65,6 +65,9 @@ export const useScanFindings = (scanId: string | null) =>
 /** Known flaws that started being attacked, and how fresh the lists are. */
 export const useThreats = () => useQuery(paths.threats, api.threats, { poll: 60_000 });
 
+/** Whether things are getting safer over the last `weeks`. */
+export const useProgress = (weeks: number) => useQuery(paths.progress(weeks), () => api.progress(weeks), { poll: 60_000 });
+
 /** What has not been checked, per asset. Follows scans that finish elsewhere. */
 export const useCoverage = () => useQuery(paths.coverage, api.coverage, { poll: 20_000 });
 export const useScanCoverage = (scanId: string | null) =>

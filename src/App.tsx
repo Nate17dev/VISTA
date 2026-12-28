@@ -21,6 +21,7 @@ const VulnerabilitiesPage = named(() => import('@/pages/Vulnerabilities'), 'Vuln
 const AnalystPage = named(() => import('@/pages/Analyst'), 'AnalystPage');
 const RemediationPage = named(() => import('@/pages/Remediation'), 'RemediationPage');
 const AttackSurfacePage = named(() => import('@/pages/AttackSurface'), 'AttackSurfacePage');
+const ProgressPage = named(() => import('@/pages/Progress'), 'ProgressPage');
 const ReportsPage = named(() => import('@/pages/Reports'), 'ReportsPage');
 const ActivityPage = named(() => import('@/pages/Activity'), 'ActivityPage');
 const ToolsPage = named(() => import('@/pages/Tools'), 'ToolsPage');
@@ -55,6 +56,7 @@ function Routed(): JSX.Element {
           <Route path="/fix-simulator" element={<SimulatorPage />} />
           <Route path="/attack-surface" element={<AttackSurfacePage />} />
           <Route path="/recon" element={<ReconPage />} />
+          <Route path="/progress" element={<ProgressPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="/pdf-scanner" element={<PdfScannerPage />} />
