@@ -68,7 +68,8 @@ def test_full_settings_form_saves_and_is_used(client):
     settings = client.get("/api/ai/config").json["settings"]
     # read back from ai.json, not ignored; provider, redaction and fallback keep their defaults
     assert settings == {**{k: v for k, v in form.items() if k != "actor"}, "provider": "nvidia-nim",
-                        "redact_evidence": False, "auto_fallback": True}
+                        "redact_evidence": False, "auto_fallback": True, "with_local": False,
+                        "local_model": "llama3.1:8b", "local_base_url": "http://localhost:11434/v1"}
     event = Event.query.filter_by(action="ai_config").order_by(Event.ts.desc()).first()
     assert event.actor == "Priya"
 

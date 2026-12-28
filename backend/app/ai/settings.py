@@ -60,7 +60,17 @@ DEFAULTS = {
     # if the configured model is retired/unknown but the provider is reachable,
     # pick a current model and retry once instead of failing the call
     "auto_fallback": True,
+    # with an online provider: also analyse on this machine, and let the local
+    # model answer alone when the online one cannot be reached
+    "with_local": True,
+    "local_model": PROVIDERS["local"]["model"],
+    "local_base_url": PROVIDERS["local"]["base_url"],
 }
+
+# The two places an analysis can run. "main" is the chosen provider.
+MAIN, LOCAL = "main", "local"
+# Loading a local model from disk took 75 s on a laptop, before any answer.
+LOCAL_TIMEOUT_SECONDS = 240
 
 _MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:-]{0,127}$")
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -112,6 +122,24 @@ def load() -> dict:
     return settings
 
 
+def engines(settings: dict | None = None) -> list[str]:
+    """Where analyses run: the chosen provider and, unless that is already a
+    model on this machine, the local one beside it."""
+    settings = settings or load()
+    if settings["with_local"] and not PROVIDERS[settings["provider"]]["local_only"]:
+        return [MAIN, LOCAL]
+    return [MAIN]
+
+
+def for_engine(engine: str = MAIN) -> dict:
+    settings = load()
+    if engine == MAIN:
+        return settings
+    # Nothing leaves this machine, so there is nothing to redact.
+    return {**settings, "provider": "local", "base_url": settings["local_base_url"], "model": settings["local_model"],
+            "timeout_seconds": LOCAL_TIMEOUT_SECONDS, "redact_evidence": False}
+
+
 def provider_info(provider: str | None = None) -> dict:
     return PROVIDERS[provider or load()["provider"]]
 
@@ -149,6 +177,17 @@ def validate(patch: dict, *, partial: bool, provider: str | None = None) -> dict
         if not isinstance(patch["auto_fallback"], bool):
             raise SettingsError("auto_fallback must be true or false")
         out["auto_fallback"] = patch["auto_fallback"]
+    if "with_local" in patch:
+        if not isinstance(patch["with_local"], bool):
+            raise SettingsError("with_local must be true or false")
+        out["with_local"] = patch["with_local"]
+    if "local_model" in patch:
+        name = patch["local_model"]
+        if not isinstance(name, str) or not _MODEL.match(name.strip()):
+            raise SettingsError("local_model must be a model id such as llama3.1:8b")
+        out["local_model"] = name.strip()
+    if "local_base_url" in patch:
+        out["local_base_url"] = _validate_base_url(patch["local_base_url"], local_only=True)
     if "base_url" in patch:
         out["base_url"] = _validate_base_url(patch["base_url"], local_only=PROVIDERS[provider]["local_only"])
     if "model" in patch:
@@ -210,8 +249,8 @@ def save(patch: dict) -> dict:
     return load()
 
 
-def api_key() -> str | None:
-    for name in provider_info()["keys"]:
+def api_key(provider: str | None = None) -> str | None:
+    for name in provider_info(provider)["keys"]:
         value = (os.environ.get(name) or "").strip()
         if value:
             return value
@@ -245,4 +284,8 @@ def public_view() -> dict:
     providers = [{"id": pid, "label": p["label"], "key_names": list(p["keys"]), "key_required": p["key_required"],
                   "local_only": p["local_only"], "default_base_url": p["base_url"], "default_model": p["model"],
                   "hint": p.get("hint")} for pid, p in PROVIDERS.items()]
-    return {"provider": settings["provider"], "providers": providers, "settings": settings, "key": key_status()}
+    running = [{"id": e, "label": PROVIDERS[s["provider"]]["label"], "model": s["model"],
+                "on_this_machine": PROVIDERS[s["provider"]]["local_only"]}
+               for e, s in ((e, for_engine(e)) for e in engines(settings))]
+    return {"provider": settings["provider"], "providers": providers, "settings": settings, "key": key_status(),
+            "engines": running}

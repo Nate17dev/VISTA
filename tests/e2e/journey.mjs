@@ -57,6 +57,7 @@ await new Promise((resolve, reject) => {
 const AI_PORT = 8097;
 const STUB_KEY = 'e2e-local-stub-key-not-a-secret';
 const STUB_MODEL = 'e2e/local-stub';
+const LOCAL_MODEL = 'e2e-on-this-computer:1b'; // stands in for Ollama: same stub, no key, a different opinion
 const STUB_VECTOR = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N'; // 4.3
 const aiCalls = [];
 const stub = createServer((req, res) => {
@@ -64,7 +65,7 @@ const stub = createServer((req, res) => {
   req.on('data', (c) => (raw += c));
   req.on('end', () => {
     const body = JSON.parse(raw || '{}');
-    aiCalls.push({ path: req.url, auth: req.headers.authorization === `Bearer ${STUB_KEY}` });
+    aiCalls.push({ path: req.url, model: body.model, auth: body.model === LOCAL_MODEL ? !req.headers.authorization : req.headers.authorization === `Bearer ${STUB_KEY}` });
     const prompt = body.messages?.[body.messages.length - 1]?.content ?? '';
     let content;
     if (prompt.startsWith('Analyze this vulnerability finding')) {
@@ -72,7 +73,7 @@ const stub = createServer((req, res) => {
         summary: 'Stub analysis: the response is missing a hardening header.',
         technical_detail: 'Root cause (stub): the web server does not set X-Content-Type-Options.',
         impact: 'Stub impact: browsers may MIME-sniff responses.',
-        likelihood: 'low',
+        likelihood: body.model === LOCAL_MODEL ? 'high' : 'low',
         attack_scenario: '',
         affected_component: 'HTTP response headers',
         cvss_vector: STUB_VECTOR,
@@ -107,7 +108,7 @@ const stub = createServer((req, res) => {
       content = '**Stub briefing.** This answer comes from the local e2e stub model, not NVIDIA.';
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ model: STUB_MODEL, choices: [{ message: { role: 'assistant', content } }] }));
+    res.end(JSON.stringify({ model: body.model, choices: [{ message: { role: 'assistant', content } }] }));
   });
 });
 await new Promise((resolve, reject) => {
@@ -244,7 +245,7 @@ if (results.steps.some((s) => !s.ok)) {
 // Before anything could call a model: the endpoint is the local stub, and AI
 // starts disabled, so the dummy key can never reach NVIDIA's cloud.
 await step('AI provider: local stub endpoint, disabled', async () => {
-  const r = await api('PUT', '/api/ai/config', { base_url: `http://127.0.0.1:${AI_PORT}/v1`, model: STUB_MODEL, enabled: false });
+  const r = await api('PUT', '/api/ai/config', { base_url: `http://127.0.0.1:${AI_PORT}/v1`, model: STUB_MODEL, enabled: false, local_base_url: `http://127.0.0.1:${AI_PORT}/v1`, local_model: LOCAL_MODEL });
   if (!r.ok) throw new Error(r.error);
   if (r.data.settings.base_url !== `http://127.0.0.1:${AI_PORT}/v1` || r.data.settings.enabled) throw new Error('settings not applied');
   if (JSON.stringify(r.data).includes(STUB_KEY)) throw new Error('the AI config response contains the key');
@@ -419,7 +420,7 @@ await step('vulnerabilities: register, filters and detail', async () => {
 
 await step('AI analyst: unavailable is stated, nothing is generated', async () => {
   await go(`#/analyst/${findingId}`);
-  await page.getByRole('button', { name: 'Analyze with NIM' }).click();
+  await page.getByRole('button', { name: 'Analyze with AI' }).click();
   await page.getByText('AI analysis unavailable').first().waitFor({ timeout: 30_000 });
   await shot('analyst');
   await audit('analyst');
@@ -468,6 +469,7 @@ await step('AI provider: enable in Settings and test the connection', async () =
   await waitFor(async () => (await api('GET', '/api/ai/config')).data.settings.enabled, 10_000, 300);
   await page.getByRole('button', { name: 'Test connection' }).click();
   await page.getByText('Connected.').waitFor({ timeout: 30_000 });
+  await page.getByText(/Local model answered in/).waitFor({ timeout: 30_000 });
   await shot('settings-ai');
   if (!aiCalls.length || !aiCalls.every((c) => c.auth && c.path === '/v1/chat/completions')) throw new Error('the model was not called correctly');
 });
@@ -477,9 +479,10 @@ await step('AI analysis (local stub) and AI-proposed CVSS', async () => {
   ctoId = findings.find((f) => f.title.includes('X-Content-Type-Options'))?.id;
   if (!ctoId) throw new Error(`no X-Content-Type-Options finding (got: ${findings.map((f) => f.title).join('; ')})`);
   await go(`#/analyst/${ctoId}`);
-  await page.getByRole('button', { name: 'Analyze with NIM' }).click();
+  await page.getByRole('button', { name: 'Analyze with AI' }).click();
   await page.getByText('Evidence referenced').waitFor({ timeout: 60_000 });
   await page.getByText(STUB_MODEL).first().waitFor({ timeout: 5_000 });
+  await page.getByText(/They disagree on likelihood \(low online, high on this computer\)/).waitFor({ timeout: 30_000 });
   await shot('analyst-analysis');
   await audit('analyst-analysis');
   const f = (await api('GET', `/api/findings/${ctoId}`)).data;
@@ -493,6 +496,24 @@ await step('AI analysis (local stub) and AI-proposed CVSS', async () => {
   await shot('cvss-ai-priority');
   await page.keyboard.press('Escape');
   results.cvss = { finding: f.title, ai_cvss_score: f.ai_cvss_score, scanner_cvss: f.cvss_score };
+});
+
+await step('AI with no network: the model on this computer answers alone', async () => {
+  const config = (await api('GET', '/api/ai/config')).data.settings;
+  await api('PUT', '/api/ai/config', { base_url: 'http://127.0.0.1:9/v1' }); // nothing listens here
+  try {
+    await go(`#/analyst/${ctoId}`);
+    await page.getByRole('button', { name: 'Re-run' }).click();
+    await page.getByText(/could not be reached/).first().waitFor({ timeout: 60_000 });
+    await page.locator('button[aria-pressed="true"]', { hasText: LOCAL_MODEL }).waitFor({ timeout: 30_000 });
+    await shot('analyst-offline');
+    await audit('analyst-offline');
+    await go('#/analyst?tab=briefings');
+    await page.getByRole('button', { name: /Executive summary/ }).click();
+    await page.getByText(/Answered by the model on this computer/).waitFor({ timeout: 60_000 });
+  } finally {
+    await api('PUT', '/api/ai/config', { base_url: config.base_url });
+  }
 });
 
 await step('AI analyst briefing (local stub)', async () => {
@@ -703,6 +724,9 @@ await step('security: no key leak, no server errors, model calls local only', as
   // 503 is the designed "AI unavailable" answer of the AI endpoints; any other 5xx is a fault.
   const aiPath = /(\/analysis|\/remediation|\/api\/ai\/)/;
   const serverErrors = logLines.filter((l) => /" 5\d\d /.test(l) && !(/" 503 /.test(l) && aiPath.test(l)));
+  // The no-network step makes the provider fail once, on purpose: 502 is the right answer to that one request.
+  const planned = serverErrors.findIndex((l) => l.includes(`/api/findings/${ctoId}/analysis`) && /" 502 /.test(l));
+  if (planned >= 0) serverErrors.splice(planned, 1);
   const tracebacks = logLines.filter((l) => /Traceback|ERROR/.test(l));
   results.security = { leaks, serverErrors: serverErrors.length, errorLines: tracebacks.slice(0, 10), aiCalls: aiCalls.length };
   if (Object.values(leaks).some(Boolean)) throw new Error(`key leaked: ${JSON.stringify(leaks)}`);

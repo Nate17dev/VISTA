@@ -8,11 +8,13 @@ import { useAiConfig, useAnalysis, useCurrentFindings, useFindings } from '@/app
 import { useSession } from '@/app/session';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cn, formatClock } from '@/lib/format';
+import { enginesOf, opinionsOf, shownOpinion } from '@/lib/opinions';
 import { rank } from '@/lib/priority';
 import { invalidate } from '@/lib/query';
-import type { Finding } from '@/lib/types';
+import type { AIEngineId, Finding } from '@/lib/types';
 import { AiBadge, AiUnavailable, Button, Card, ConfirmDialog, EmptyState, HeaderChip, PageHeader, SkeletonRows, Textarea, useToast } from '@/ui';
 import { FindingTitle, ScenarioView, StackView } from './analyst/AnalysisViews';
+import { Opinions } from './analyst/Opinions';
 import { AiWorking } from './shared/AiWorking';
 import { useSelectedFinding } from './shared/FindingHeader';
 
@@ -115,24 +117,34 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
   const { operator } = useSession();
   const analysis = useAnalysis(finding.id);
   const config = useAiConfig();
-  const [running, setRunning] = useState(false);
-  const [aiError, setAiError] = useState<unknown>(null);
+  const engines = enginesOf(config.data);
+  const [running, setRunning] = useState<AIEngineId[]>([]);
+  const [errors, setErrors] = useState<Partial<Record<AIEngineId, unknown>>>({});
+  const [picked, setPicked] = useState<AIEngineId | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [verifyPending, setVerifyPending] = useState(false);
 
   const run = async (refresh: boolean): Promise<void> => {
-    setRunning(true);
-    setAiError(null);
-    try {
-      await api.analyze(finding.id, refresh, operator ?? undefined);
-      await Promise.all([analysis.refresh(), invalidate('/api/findings', '/api/activity')]);
-      toast.success('Analysis complete', finding.title);
-    } catch (err) {
-      setAiError(err);
-      if (!(err instanceof ApiError && err.aiUnavailable)) toast.error('Analysis failed', errorMessage(err));
-    } finally {
-      setRunning(false);
-    }
+    setRunning(engines.map((e) => e.id));
+    setErrors({});
+    setPicked(null);
+    // Each engine is its own request, so a quick answer never waits for a slow one.
+    const done = await Promise.all(
+      engines.map(async ({ id }) => {
+        try {
+          await api.analyze(finding.id, refresh, operator ?? undefined, engines.length > 1 ? id : undefined);
+          await Promise.all([analysis.refresh(), invalidate('/api/findings', '/api/activity')]);
+          return true;
+        } catch (err) {
+          setErrors((cur) => ({ ...cur, [id]: err }));
+          if (!(err instanceof ApiError && err.aiUnavailable)) toast.error('Analysis failed', errorMessage(err));
+          return false;
+        } finally {
+          setRunning((cur) => cur.filter((x) => x !== id));
+        }
+      }),
+    );
+    if (done.some(Boolean)) toast.success('Analysis complete', finding.title);
   };
 
   const verify = async (): Promise<void> => {
@@ -149,17 +161,23 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
     }
   };
 
-  const data = analysis.data;
+  const opinions = opinionsOf(analysis.data);
+  const data = shownOpinion(opinions, picked, Boolean(errors.main));
+  const busy = running.length > 0;
+  const both = engines.length > 1 || opinions.length > 1;
+  // With two engines, an answer already here stays readable while the other works.
+  const waiting = busy && (!both || !data);
+  const aiError = !busy && (!both || !data) ? errors.main ?? errors.local : null;
   const tail = view === 'stack' ? 'every claim is tethered to scanner evidence or labelled as inference' : 'every step is tethered to the scanner evidence it came from';
 
   return (
     <>
       <PageHeader
         title="AI Analysis"
-        description={<>{shortId(finding.id)} · <AiProviderName /> · {tail}</>}
+        description={<>{shortId(finding.id)} · {both && data?.engine === 'local' ? 'Model on this computer' : <AiProviderName />} · {tail}</>}
         actions={
           <>
-            <Button icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={running} onClick={() => void run(Boolean(data))}>
+            <Button icon={<RefreshCw className="h-3.5 w-3.5" />} disabled={busy} onClick={() => void run(Boolean(data))}>
               {data ? 'Re-run' : 'Run'}
             </Button>
             <Link to="/reports" title="Reports include every stored analysis when “Include AI analysis” is on" className="inline-flex h-[30px] items-center rounded-[6px] bg-primary px-3 text-[12px] text-on-primary shadow-glow-primary hover:bg-primary-soft">
@@ -177,7 +195,18 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
         }
       />
 
-      {running ? (
+      {both && (busy || opinions.length > 0) && (
+        <Opinions
+          engines={engines.length > 1 ? engines : [engines[0], { id: 'local', label: 'Local model', model: null, onThisMachine: true }]}
+          opinions={opinions}
+          shown={data?.engine ?? 'main'}
+          running={running}
+          errors={errors}
+          onPick={setPicked}
+        />
+      )}
+
+      {waiting ? (
         <Card className="p-6">
           <AiWorking label={data ? 'Re-analysing this finding…' : 'Analysing this finding…'} model={config.data?.settings.model} />
         </Card>
@@ -209,7 +238,7 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
             <div>
               <p className="text-[12.5px] font-medium text-ink">Not analysed yet</p>
               <p className="mt-0.5 max-w-lg text-[11px] text-ink-muted">
-                Sends this finding&apos;s scanner evidence to <AiProviderName /> for an explanation, an attack scenario, impact, a CVSS proposal and verification steps. What the scanner saw and what the model concludes stay labelled apart.
+                Sends this finding&apos;s scanner evidence to <AiProviderName />{engines.length > 1 && ' and, separately, to the model on this computer,'} for an explanation, an attack scenario, impact, a CVSS proposal and verification steps. What the scanner saw and what the model concludes stay labelled apart.
               </p>
               <p className="mt-2 text-[10.5px] text-ink-faint">
                 Scanner evidence: <span className="text-ink-muted">{finding.description || 'no further detail'}</span>
@@ -220,7 +249,7 @@ function FindingAnalysis({ finding, findings, view, setView }: { finding: Findin
                 {finding.verify_status === 'VERIFYING' ? 'Re-testing…' : 'Re-test'}
               </Button>
               <Button variant="ai" icon={<Sparkles className="h-4 w-4" />} onClick={() => void run(false)}>
-                Analyze with NIM
+                Analyze with AI
               </Button>
             </div>
           </div>
@@ -287,6 +316,7 @@ interface Briefing {
   error: unknown;
   model?: string;
   latency?: number;
+  localBecause?: string | null;
   at: string;
 }
 
@@ -300,7 +330,7 @@ function Briefings(): JSX.Element {
     setItems((cur) => [{ id, title, question: prompt, answer: null, error: null, at: new Date().toISOString() }, ...cur]);
     try {
       const reply = await api.chat([{ role: 'user', content: prompt }], 'AI Analyst');
-      setItems((cur) => cur.map((b) => (b.id === id ? { ...b, answer: reply.reply, model: reply.model, latency: reply.latency_ms } : b)));
+      setItems((cur) => cur.map((b) => (b.id === id ? { ...b, answer: reply.reply, model: reply.model, latency: reply.latency_ms, localBecause: reply.local_because } : b)));
     } catch (err) {
       setItems((cur) => cur.map((b) => (b.id === id ? { ...b, error: err } : b)));
     }
@@ -389,7 +419,7 @@ function Briefings(): JSX.Element {
                   <AiWorking label="Preparing the briefing…" />
                 )}
               </div>
-              {b.latency !== undefined && <p className="border-t border-line px-5 py-2 text-2xs text-ink-faint">Answered in {(b.latency / 1000).toFixed(1)}s. AI-generated - verify before acting.</p>}
+              {b.latency !== undefined && <p className="border-t border-line px-5 py-2 text-2xs text-ink-faint">{b.localBecause && `Answered by the model on this computer: ${b.localBecause} `}Answered in {(b.latency / 1000).toFixed(1)}s. AI-generated - verify before acting.</p>}
             </motion.article>
           ))
         )}

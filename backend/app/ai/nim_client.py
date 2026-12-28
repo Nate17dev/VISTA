@@ -53,14 +53,14 @@ class AIError(Exception):
         return {"error": self.message, "code": self.code, "ai_unavailable": True}
 
 
-def ensure_available() -> tuple[dict, str | None]:
-    settings = ai_settings.load()
+def ensure_available(engine: str = ai_settings.MAIN) -> tuple[dict, str | None]:
+    settings = ai_settings.for_engine(engine)
     info = ai_settings.provider_info(settings["provider"])
     if not settings["enabled"]:
         raise AIError("disabled", "AI analysis is turned off in Settings")
     if not settings.get("base_url") or not settings.get("model"):
         raise AIError("not_configured", f"{info['label']} needs an endpoint and a model in Settings → AI provider.")
-    key = ai_settings.api_key()
+    key = ai_settings.api_key(settings["provider"])
     if not key and info["key_required"]:
         raise AIError(
             "not_configured",
@@ -134,10 +134,18 @@ def redactor_for(messages: list[dict]) -> tuple[Redactor, list[dict]]:
     return r, [{**m, "content": r.text(m["content"]) if isinstance(m.get("content"), str) else m.get("content")} for m in messages]
 
 
-def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: float | None = None) -> dict:
+def _unreachable(info: dict) -> AIError:
+    if info["local_only"]:
+        return AIError("unavailable", "The AI model on this computer could not be reached. Start Ollama (or your local model server) and try again.")
+    return AIError("unavailable", "The AI provider could not be reached. Check the network connection.")
+
+
+def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: float | None = None,
+         engine: str = ai_settings.MAIN) -> dict:
     """Returns {"content", "model", "latency_ms"}. Raises AIError."""
-    settings, key = ensure_available()
-    label = ai_settings.provider_info(settings["provider"])["label"]
+    settings, key = ensure_available(engine)
+    info = ai_settings.provider_info(settings["provider"])
+    label = info["label"]
     redactor = None
     if settings.get("redact_evidence"):
         redactor, messages = redactor_for(messages)
@@ -157,6 +165,12 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
     for attempt in (1, 2):
         try:
             resp = requests.post(url, json=body, headers=headers, timeout=timeout)
+        except requests.ConnectTimeout:
+            # Never connected (a network with no way out), unlike a slow answer.
+            if attempt == 1:
+                time.sleep(RETRY_DELAY)
+                continue
+            raise _unreachable(info) from None
         except requests.Timeout:
             # A read timeout is not retried: the operator already waited the
             # full configured time once.
@@ -166,7 +180,7 @@ def chat(messages: list[dict], *, max_tokens: int | None = None, temperature: fl
                 time.sleep(RETRY_DELAY)
                 continue
             log.warning("AI provider unreachable: %s", type(exc).__name__)
-            raise AIError("unavailable", "The AI provider could not be reached. Check the network connection.") from None
+            raise _unreachable(info) from None
 
         if resp.status_code in _RETRYABLE and attempt == 1:
             time.sleep(RETRY_DELAY)

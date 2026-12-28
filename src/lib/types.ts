@@ -275,7 +275,13 @@ export interface KevStatus {
 
 export type Level = 'low' | 'medium' | 'high';
 
+/** Where an analysis runs: the chosen provider, or the model on this computer beside it. */
+export type AIEngineId = 'main' | 'local';
+
 export interface Analysis {
+  engine?: AIEngineId;
+  /** On a read: each engine's own analysis, the chosen provider's first. */
+  opinions?: Analysis[];
   id: string;
   finding_id: string;
   model: string;
@@ -507,6 +513,7 @@ export interface AIProviderInfo {
 export interface AIConfig {
   provider: AIProviderId;
   providers?: AIProviderInfo[];
+  engines?: { id: AIEngineId; label: string; model: string | null; on_this_machine: boolean }[];
   settings: {
     provider: AIProviderId;
     redact_evidence: boolean;
@@ -516,6 +523,9 @@ export interface AIConfig {
     timeout_seconds: number;
     temperature: number;
     max_tokens: number;
+    /** Also analyse on this computer, and answer there when the provider cannot be reached. */
+    with_local: boolean;
+    local_model: string;
   };
   key: {
     configured: boolean;
@@ -533,6 +543,8 @@ export interface ChatReply {
   reply: string;
   model: string;
   latency_ms: number;
+  /** Set when the online provider could not be reached and the model on this computer answered: why. */
+  local_because?: string | null;
 }
 
 export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';

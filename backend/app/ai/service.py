@@ -2,10 +2,11 @@
 the provider produced (validated) or raises AIError - never a placeholder."""
 import json
 import logging
+import time
 
 from ..cvss import base_score
-from ..models import db, AIAnalysis, Finding, Remediation, Scan, utcnow
-from . import nim_client, prompts
+from ..models import db, AIAnalysis, Finding, LocalAnalysis, Remediation, Scan, utcnow
+from . import nim_client, prompts, settings as ai_settings
 from .nim_client import AIError
 from .plan_checks import validate_plan
 from .schemas import Analysis, BadModelOutput, RemediationPlan, parse
@@ -16,27 +17,61 @@ MAX_CHAT_MESSAGES = 12
 MAX_CHAT_CHARS = 4000
 
 
-def _call_structured(messages: list[dict], schema, *, attempts: int = 2):
+# The online provider cannot answer right now, through no fault of its settings.
+# A wrong key or model is reported instead, so it gets fixed.
+_OFFLINE = {"unavailable", "rate_limited"}
+# No second attempt once a call has used this much of the console's time limit.
+_RETRY_WITHIN_SECONDS = 50
+
+
+def _ask(messages: list[dict], *, engine: str | None = None, **options) -> dict:
+    """One answer. Given an engine, only that one is asked. Otherwise the chosen
+    provider answers and, when it cannot be reached, the model on this machine
+    does; the result then says why in "local_because"."""
+    if engine:
+        return nim_client.chat(messages, engine=engine, **options)
+    try:
+        return nim_client.chat(messages, **options)
+    except AIError as exc:
+        if exc.code not in _OFFLINE or ai_settings.LOCAL not in ai_settings.engines():
+            raise
+        try:
+            result = nim_client.chat(messages, engine=ai_settings.LOCAL, **options)
+        except AIError as local:
+            raise AIError(exc.code, f"{exc.message} {local.message}") from None
+        log.info("online AI unavailable (%s): answered on this machine", exc.code)
+        return {**result, "local_because": exc.message}
+
+
+def _call_structured(messages: list[dict], schema, *, attempts: int = 2, engine: str | None = None):
     """Local models occasionally emit a malformed object; a single re-ask almost
     always lands clean, so retry once before giving up (the output is re-asked,
     never patched up)."""
     last: BadModelOutput | None = None
+    started = time.monotonic()
     for attempt in range(1, attempts + 1):
-        result = nim_client.chat(messages)
+        result = _ask(messages, engine=engine)
         try:
             return parse(schema, result["content"]), result
         except BadModelOutput as exc:
             last = exc
             log.warning("model output rejected (attempt %d/%d): %s", attempt, attempts, exc)
+            if time.monotonic() - started > _RETRY_WITHIN_SECONDS:
+                break
     raise AIError("bad_response", f"The AI response could not be used ({last}). Try again.") from None
 
 
-def analyze_finding(finding: Finding) -> AIAnalysis:
-    analysis, result = _call_structured(prompts.analysis_messages(finding), Analysis)
+def analyze_finding(finding: Finding, engine: str | None = None) -> AIAnalysis | LocalAnalysis:
+    analysis, result = _call_structured(prompts.analysis_messages(finding), Analysis, engine=engine)
     payload = analysis.model_dump()
     payload["cvss_score"] = base_score(analysis.cvss_vector) if analysis.cvss_vector else None
 
-    row = finding.ai_analysis or AIAnalysis(finding_id=finding.id)
+    # The two engines run side by side, so the other may have been stored meanwhile.
+    db.session.expire(finding)
+    if engine == ai_settings.LOCAL or result.get("local_because"):
+        row = finding.local_analysis or LocalAnalysis(finding_id=finding.id)
+    else:
+        row = finding.main_analysis or AIAnalysis(finding_id=finding.id)
     row.model = result["model"][:128]
     row.payload = json.dumps(payload)
     row.latency_ms = result["latency_ms"]
@@ -45,8 +80,9 @@ def analyze_finding(finding: Finding) -> AIAnalysis:
 
     # An AI proposal is kept in its own fields: it never overwrites (or
     # stands in for) CVSS data the scanner reported.
-    finding.ai_cvss_vector = analysis.cvss_vector
-    finding.ai_cvss_score = payload["cvss_score"]
+    if isinstance(row, AIAnalysis) or finding.main_analysis is None:
+        finding.ai_cvss_vector = analysis.cvss_vector
+        finding.ai_cvss_score = payload["cvss_score"]
     return row
 
 
@@ -111,12 +147,12 @@ def clean_chat_messages(raw) -> list[dict]:
 
 def chat(messages: list[dict], route: str | None) -> dict:
     system = {"role": "system", "content": prompts.chat_system_prompt(workspace_summary(), route)}
-    result = nim_client.chat([system, *messages], max_tokens=1024, temperature=0.3)
+    result = _ask([system, *messages], max_tokens=1024, temperature=0.3)
     return {"reply": result["content"], "model": result["model"], "latency_ms": result["latency_ms"],
-            "fallback": result.get("fallback")}
+            "fallback": result.get("fallback"), "local_because": result.get("local_because")}
 
 
-def test_connection() -> dict:
-    result = nim_client.chat([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=16, temperature=0)
+def test_connection(engine: str = ai_settings.MAIN) -> dict:
+    result = nim_client.chat([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=16, temperature=0, engine=engine)
     return {"ok": True, "model": result["model"], "latency_ms": result["latency_ms"],
             "fallback": result.get("fallback")}

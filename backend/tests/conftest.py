@@ -148,9 +148,13 @@ def nim(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def fresh_ai_settings():
+def fresh_ai_settings(monkeypatch):
     """ai.json lives in the shared test home; no test may inherit another's."""
     from app import config as app_config
+
+    # Most tests are about one provider; test_ai_local.py turns the second on.
+    from app.ai import settings as ai_settings
+    monkeypatch.setitem(ai_settings.DEFAULTS, "with_local", False)
 
     app_config.AI_SETTINGS_FILE.unlink(missing_ok=True)
     yield

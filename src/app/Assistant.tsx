@@ -60,7 +60,7 @@ export function Assistant({ open, onOpenChange }: { open: boolean; onOpenChange:
     try {
       const outgoing = next.slice(-HISTORY).map((m) => ({ ...m, content: m.content.slice(0, MAX_CHARS) }));
       const reply = await api.chat(outgoing, navItemFor(pathname)?.label);
-      setMessages((m) => [...m, { role: 'assistant', content: reply.reply }]);
+      setMessages((m) => [...m, { role: 'assistant', content: reply.local_because ? `${reply.reply}\n\n_Answered by the model on this computer. ${reply.local_because}_` : reply.reply }]);
     } catch (err) {
       setError(err);
       // Keep the question so the operator can retry once AI is available.

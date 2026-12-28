@@ -284,8 +284,8 @@ const IMPORT_BODY_BYTES = 2_600_000;
 export const maxBodyFor = (method: ApiMethod, apiPath: string): number =>
   method === 'POST' && apiPath === '/api/assets/import' ? IMPORT_BODY_BYTES : MAX_BODY_BYTES;
 const REQUEST_TIMEOUT_MS = 15_000;
-/** AI generation waits on the provider: the backend allows up to 120s plus one retry. */
-const AI_TIMEOUT_MS = 150_000;
+/** AI generation waits on the model: a local one gets up to 240s, because loading it from disk alone can take over a minute. */
+const AI_TIMEOUT_MS = 300_000;
 const AI_GENERATION = new RegExp(`^/api/(ai/(test|chat|local/setup)|findings/${ID}/(analysis|remediation))$`);
 
 /** Scanner detection and diagnostics start processes (version probes, template listing). */

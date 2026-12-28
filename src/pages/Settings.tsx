@@ -10,7 +10,7 @@ import { api, errorMessage, paths } from '@/lib/api';
 import { bridge, type AppInfo } from '@/lib/bridge';
 import { cn, timeAgo } from '@/lib/format';
 import { invalidate, useQuery } from '@/lib/query';
-import type { AIConfig, AIProviderId, ScannerInfo } from '@/lib/types';
+import type { AIConfig, AIEngineId, AIProviderId, ScannerInfo } from '@/lib/types';
 import { NotificationSection } from './settings/NotificationSettings';
 import { SiteLoginsSection } from './settings/SiteLogins';
 import { ScannerPaths, SecuritySection } from './settings/ScannerSettings';
@@ -49,6 +49,7 @@ export function SettingsPage(): JSX.Element {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [test, setTest] = useState<TestResult>(null);
+  const [localTest, setLocalTest] = useState<TestResult>(null);
   const [testing, setTesting] = useState(false);
   const [rechecking, setRechecking] = useState(false);
 
@@ -67,6 +68,7 @@ export function SettingsPage(): JSX.Element {
       await api.saveAiConfig({ ...form, actor: operator ?? undefined });
       await invalidate('/api/ai/config', '/api/activity');
       setTest(null);
+      setLocalTest(null);
       toast.success('AI settings saved');
     } catch (err) {
       setError(errorMessage(err));
@@ -77,11 +79,17 @@ export function SettingsPage(): JSX.Element {
 
   const runTest = async (): Promise<void> => {
     setTesting(true);
+    const check = async (engine: AIEngineId, set: (r: TestResult) => void): Promise<void> => {
+      try {
+        const r = await api.testAi(engine);
+        set({ ok: true, model: r.model, latency_ms: r.latency_ms, at: new Date().toISOString() });
+      } catch (err) {
+        set({ ok: false, error: err, at: new Date().toISOString() });
+      }
+    };
     try {
-      const r = await api.testAi();
-      setTest({ ok: true, model: r.model, latency_ms: r.latency_ms, at: new Date().toISOString() });
-    } catch (err) {
-      setTest({ ok: false, error: err, at: new Date().toISOString() });
+      const both = (config.data?.engines?.length ?? 1) > 1;
+      await Promise.all([check('main', setTest), both ? check('local', setLocalTest) : Promise.resolve()]);
     } finally {
       setTesting(false);
     }
@@ -153,7 +161,7 @@ export function SettingsPage(): JSX.Element {
         </nav>
         <motion.div key={current} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={cn('min-w-0', current === 'ai' ? 'contents' : 'space-y-5')}>
           {current === 'ai' && (
-            <AiSection config={config} form={form} setForm={setForm} error={error} test={test} testing={testing} dirty={dirty} onTest={() => void runTest()} scanners={scanners.data?.scanners ?? []} />
+            <AiSection config={config} form={form} setForm={setForm} error={error} test={test} localTest={localTest} testing={testing} dirty={dirty} onTest={() => void runTest()} scanners={scanners.data?.scanners ?? []} />
           )}
           {current === 'scanners' && <ScannerPaths />}
           {current === 'security' && <SecuritySection />}
@@ -180,6 +188,7 @@ function AiSection({
   setForm,
   error,
   test,
+  localTest,
   testing,
   dirty,
   onTest,
@@ -190,6 +199,7 @@ function AiSection({
   setForm: (f: Form) => void;
   error: string | null;
   test: TestResult;
+  localTest: TestResult;
   testing: boolean;
   dirty: boolean;
   onTest: () => void;
@@ -237,7 +247,7 @@ function AiSection({
         </div>
       </section>
 
-      <aside className="card flex h-[580px] flex-col px-5 pb-[13px] pt-[13px]" aria-label="AI provider">
+      <aside className="card flex min-h-[580px] flex-col px-5 pb-[13px] pt-[13px]" aria-label="AI provider">
         <div className="flex items-start justify-between">
           <div>
             <p className="panel-title text-ai-soft">✦ AI provider</p>
@@ -320,6 +330,26 @@ function AiSection({
                 description="Hostnames and IPs leave as placeholders; replies are mapped back"
               />
             </div>
+            {!chosen?.local_only && (
+              <div className="mt-[4px] [&_button[role=switch]]:scale-90">
+                <Toggle
+                  checked={form.with_local}
+                  onChange={(v) => set('with_local', v)}
+                  label="Also use the AI on this computer"
+                  description="Both analyse each finding. With no network, the local one answers alone."
+                />
+                {form.with_local && (
+                  <>
+                    <input value={form.local_model} onChange={(e) => set('local_model', e.target.value)} spellCheck={false} aria-label="Local model" className="mt-[4px] h-[26px] w-full rounded-[5px] border border-line-strong bg-canvas/40 px-[10px] font-mono text-[10.5px] text-ink outline-none focus:border-accent/50" />
+                    {localTest && (
+                      <p className={cn('mt-[4px] text-[9.5px]', localTest.ok ? 'text-ink-muted' : 'text-warn')}>
+                        {localTest.ok ? `Local model answered in ${(localTest.latency_ms / 1000).toFixed(1)}s` : errorMessage(localTest.error)}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             {error && <p className="mt-2 rounded-[5px] border border-bad/30 bg-bad/10 px-2 py-1 text-[10px] text-bad">{error}</p>}
             <div className="mt-auto grid grid-cols-2 gap-[8px] pt-2">
               <Button variant="primary" loading={testing} disabled={dirty} title={dirty ? 'Save first' : undefined} onClick={onTest}>

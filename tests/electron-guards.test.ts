@@ -216,9 +216,9 @@ describe('backend IPC allowlist', () => {
 
 describe('backend request timeouts', () => {
   test('AI generation calls get the long timeout', () => {
-    assert.equal(timeoutFor('POST', '/api/findings/abc/analysis'), 150_000);
-    assert.equal(timeoutFor('POST', '/api/findings/abc/remediation'), 150_000);
-    assert.equal(timeoutFor('POST', '/api/ai/chat'), 150_000);
+    assert.equal(timeoutFor('POST', '/api/findings/abc/analysis'), 300_000);
+    assert.equal(timeoutFor('POST', '/api/findings/abc/remediation'), 300_000);
+    assert.equal(timeoutFor('POST', '/api/ai/chat'), 300_000);
   });
   test('scanner detection and diagnostics get the scanner timeout', () => {
     assert.equal(timeoutFor('GET', '/api/scanners?refresh=1'), 120_000);

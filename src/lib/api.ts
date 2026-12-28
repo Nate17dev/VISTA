@@ -2,6 +2,7 @@ import { bridge, type HttpMethod, type SaveResult } from './bridge';
 import type {
   ActivityEvent,
   AIConfig,
+  AIEngineId,
   Analysis,
   Asset,
   AssetImportFormat,
@@ -301,10 +302,10 @@ export const api = {
   // AI
   aiConfig: () => request<AIConfig>('GET', paths.aiConfig),
   saveAiConfig: (patch: Partial<AIConfig['settings']> & { actor?: string }) => request<AIConfig>('PUT', paths.aiConfig, patch),
-  testAi: () => request<{ ok: boolean; model: string; latency_ms: number }>('POST', '/api/ai/test'),
+  testAi: (engine?: AIEngineId) => request<{ ok: boolean; model: string; latency_ms: number }>('POST', '/api/ai/test', { engine }),
   analysis: (findingId: string) => optional<Analysis>(paths.analysis(findingId)),
-  analyze: (findingId: string, refresh = false, actor?: string) =>
-    request<Analysis>('POST', paths.analysis(findingId), { refresh, actor }),
+  analyze: (findingId: string, refresh = false, actor?: string, engine?: AIEngineId) =>
+    request<Analysis>('POST', paths.analysis(findingId), { refresh, actor, engine }),
   chat: (messages: { role: 'user' | 'assistant'; content: string }[], route?: string) =>
     request<ChatReply>('POST', '/api/ai/chat', { messages, route }),
 

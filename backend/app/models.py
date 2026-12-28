@@ -269,6 +269,11 @@ class Finding(db.Model):
 
     diagnosis = db.relationship("Diagnosis", backref="finding", uselist=False, cascade="all, delete-orphan")
 
+    @property
+    def ai_analysis(self):
+        """The analysis to read first: the chosen provider's, else the local model's."""
+        return self.main_analysis or self.local_analysis
+
     def to_dict(self, with_evidence: bool = False):
         data = {
             "id": self.id,
@@ -342,32 +347,51 @@ class ToolStatus(db.Model):
         }
 
 
-class AIAnalysis(db.Model):
-    """The latest AI analysis of one finding, exactly as the provider returned
-    it after schema validation. Never synthesized locally."""
-
-    __tablename__ = "ai_analyses"
+class _AnalysisFields:
+    """One stored analysis, exactly as the model returned it after schema
+    validation. Never made up by VISTA."""
 
     id = db.Column(db.String(36), primary_key=True, default=_uuid)
-    finding_id = db.Column(db.String(36), db.ForeignKey("findings.id"), nullable=False, unique=True)
     model = db.Column(db.String(128), nullable=False)
     payload = db.Column(db.Text, nullable=False)  # JSON
     latency_ms = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow)
 
-    finding = db.relationship(
-        "Finding", backref=db.backref("ai_analysis", uselist=False, cascade="all, delete-orphan")
-    )
-
     def to_dict(self):
         return {
             "id": self.id,
             "finding_id": self.finding_id,
+            "engine": self.ENGINE,
             "model": self.model,
             "analysis": json.loads(self.payload),
             "latency_ms": self.latency_ms,
             "created_at": _iso(self.created_at),
         }
+
+
+class AIAnalysis(_AnalysisFields, db.Model):
+    """The latest analysis by the chosen AI provider."""
+
+    __tablename__ = "ai_analyses"
+    ENGINE = "main"
+
+    finding_id = db.Column(db.String(36), db.ForeignKey("findings.id"), nullable=False, unique=True)
+    finding = db.relationship(
+        "Finding", backref=db.backref("main_analysis", uselist=False, cascade="all, delete-orphan")
+    )
+
+
+class LocalAnalysis(_AnalysisFields, db.Model):
+    """The latest analysis by the model on this machine, kept beside the online
+    provider's so neither replaces the other."""
+
+    __tablename__ = "local_ai_analyses"
+    ENGINE = "local"
+
+    finding_id = db.Column(db.String(36), db.ForeignKey("findings.id"), nullable=False, unique=True)
+    finding = db.relationship(
+        "Finding", backref=db.backref("local_analysis", uselist=False, cascade="all, delete-orphan")
+    )
 
 
 class Remediation(db.Model):

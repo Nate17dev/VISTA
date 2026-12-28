@@ -48,10 +48,24 @@ def put_config():
     return jsonify(view)
 
 
+def _engine(payload: dict) -> str | None:
+    """Which engine a request names, if any. Raises ValueError for one that is not running."""
+    engine = payload.get("engine")
+    if engine is None:
+        return None
+    if engine not in ai_settings.engines():
+        raise ValueError("that AI engine is not in use; see Settings → AI provider")
+    return engine
+
+
 @bp.post("/ai/test")
 def test_connection():
     try:
-        return jsonify(service.test_connection())
+        engine = _engine(request.get_json(silent=True) or {})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
+        return jsonify(service.test_connection(engine or ai_settings.MAIN))
     except AIError as exc:
         return jsonify(exc.to_dict()), exc.http_status
 
@@ -94,6 +108,12 @@ def local_setup_run():
 
 
 # ── analysis ──────────────────────────────────────────────────────────
+def _with_opinions(finding: Finding) -> dict:
+    """The analysis to read first, plus each engine's own."""
+    rows = [r for r in (finding.main_analysis, finding.local_analysis) if r]
+    return {**finding.ai_analysis.to_dict(), "opinions": [r.to_dict() for r in rows]}
+
+
 @bp.get("/findings/<finding_id>/analysis")
 def get_analysis(finding_id):
     finding = db.session.get(Finding, finding_id)
@@ -101,7 +121,7 @@ def get_analysis(finding_id):
         return jsonify({"error": "not found"}), 404
     if not finding.ai_analysis:
         return jsonify({"error": "no AI analysis yet"}), 404
-    return jsonify(finding.ai_analysis.to_dict())
+    return jsonify(_with_opinions(finding))
 
 
 @bp.post("/findings/<finding_id>/analysis")
@@ -110,10 +130,15 @@ def run_analysis(finding_id):
     if not finding:
         return jsonify({"error": "not found"}), 404
     payload = request.get_json(silent=True) or {}
-    if finding.ai_analysis and not payload.get("refresh"):
-        return jsonify(finding.ai_analysis.to_dict())
     try:
-        row = service.analyze_finding(finding)
+        engine = _engine(payload)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    stored = {None: finding.ai_analysis, ai_settings.MAIN: finding.main_analysis, ai_settings.LOCAL: finding.local_analysis}[engine]
+    if stored and not payload.get("refresh"):
+        return jsonify(stored.to_dict())
+    try:
+        row = service.analyze_finding(finding, engine)
     except AIError as exc:
         db.session.rollback()
         return _ai_error(exc, what=f"AI analysis of {finding.title}", ref_id=finding.id)
