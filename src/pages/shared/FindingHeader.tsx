@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useIsPresent } from 'framer-motion';
 import { Crosshair } from 'lucide-react';
 import { SCANNER_LABEL } from '@/lib/format';
 import { prioritize, rank } from '@/lib/priority';
@@ -15,15 +14,12 @@ export function useSelectedFinding(
   lookup: Finding[] | undefined = findings,
 ): Finding | null {
   const navigate = useNavigate();
-  // A page animating out still renders (with its frozen location); it must
-  // never navigate, or it would pull the operator back from where they went.
-  const present = useIsPresent();
   const selected = useMemo(() => lookup?.find((f) => f.id === findingId) ?? null, [lookup, findingId]);
   useEffect(() => {
-    if (!present || !findings || !lookup || selected) return;
+    if (!findings || !lookup || selected) return;
     const first = rank(findings.filter((f) => f.verify_status !== 'FIXED'))[0]?.finding ?? findings[0];
     if (first) navigate(`${base}/${first.id}`, { replace: true });
-  }, [present, findings, lookup, selected, base, navigate]);
+  }, [findings, lookup, selected, base, navigate]);
   return selected;
 }
 

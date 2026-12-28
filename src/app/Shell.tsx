@@ -1,6 +1,6 @@
-import { Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { UNSAFE_LocationContext as LocationContext, useLocation, useOutlet } from 'react-router-dom';
-import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { PlugZap } from 'lucide-react';
 import { invalidate } from '@/lib/query';
 import type { Finding, Scan } from '@/lib/types';
@@ -12,21 +12,6 @@ import { isActiveScan, useFindings, useScans } from './data';
 import { useSession } from './session';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
-
-/**
- * While a page animates out, keep rendering exactly what it showed. Both the
- * element and the location are frozen: a page that read the *next* URL during
- * its exit (e.g. a ?tab= it no longer has) would re-render mid-animation,
- * which leaves AnimatePresence waiting and the next page never mounts.
- */
-function FrozenOutlet(): JSX.Element | null {
-  const outlet = useOutlet();
-  const location = useContext(LocationContext);
-  const present = useIsPresent();
-  const frozen = useRef({ outlet, location });
-  if (present) frozen.current = { outlet, location };
-  return <LocationContext.Provider value={frozen.current.location}>{frozen.current.outlet}</LocationContext.Provider>;
-}
 
 export function Shell(): JSX.Element {
   const { pathname } = useLocation();
@@ -76,22 +61,21 @@ export function Shell(): JSX.Element {
         <ModeBanner />
         <TopBarSlotContext.Provider value={slot}>
         <main className="relative z-[1] min-h-0 flex-1 overflow-y-auto outline-none" id="main" tabIndex={-1}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={section}
-              className="mx-auto w-full max-w-[1760px] px-5 pb-8 pt-1 sm:px-7"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <ErrorBoundary resetKey={pathname}>
-                <Suspense fallback={<SkeletonRows rows={8} />}>
-                  <FrozenOutlet />
-                </Suspense>
-              </ErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+          {/* Pages fade in but never out. Waiting for an exit animation before showing the
+              next page left the console blank for good when a busy computer missed its end. */}
+          <motion.div
+            key={section}
+            className="mx-auto w-full max-w-[1760px] px-5 pb-8 pt-1 sm:px-7"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <ErrorBoundary resetKey={pathname}>
+              <Suspense fallback={<SkeletonRows rows={8} />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
+          </motion.div>
         </main>
         </TopBarSlotContext.Provider>
       </div>
