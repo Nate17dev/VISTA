@@ -17,7 +17,7 @@ VISTA alone gives a working local AI with **no manual setup** — the real test 
     stop it first, or the app will think Ollama is already there.)
 - **Internet** — first run downloads **~7 GB**: Ollama runtime (~2 GB) + the
   `llama3.1:8b` model (~4.9 GB).
-- The installer **`VISTA Setup 1.3.0.exe`** copied onto that machine.
+- The installer **`VISTA Setup 1.4.0.exe`** copied onto that machine.
 - A GPU helps but is **not required** (CPU works, just slower).
 
 ## Confirm the box is actually clean (PowerShell)
@@ -29,7 +29,7 @@ curl http://localhost:11434                                 # expect connection 
 ---
 
 ## Steps
-1. Run **`VISTA Setup 1.3.0.exe`**. It is unsigned, so SmartScreen shows a
+1. Run **`VISTA Setup 1.4.0.exe`**. It is unsigned, so SmartScreen shows a
    warning → **More info → Run anyway**. Installs **per-user, no admin prompt**.
 2. **Launch VISTA.** The window opens and the backend starts.
 3. **First-run AI auto-setup runs on its own** — it downloads the Ollama runtime,
