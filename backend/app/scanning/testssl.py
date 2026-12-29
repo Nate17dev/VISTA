@@ -81,6 +81,10 @@ def build_command(bash_path: str | None, script_path: str, target: str, port: in
     VISTA created in its own temp folder. A `.sh` script is run through the
     shell interpreter; a packaged testssl binary is run directly."""
     base = [bash_path, script_path] if script_path.lower().endswith(".sh") and bash_path else [script_path]
+    if output_file[1:3] == ":\\":
+        # testssl.sh reads "\t" or "\c" in a Windows path as an escape code and
+        # writes its report somewhere else; Bash accepts C:/... just as well
+        output_file = output_file.replace("\\", "/")
     host = f"[{target}]" if ":" in target else target   # IPv6 literal
     return base + [
         "--jsonfile", output_file,

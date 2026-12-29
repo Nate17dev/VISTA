@@ -227,8 +227,34 @@ def _bash_extra() -> list[str]:
     return ["/bin/bash", "/usr/bin/bash", "/usr/local/bin/bash", "/opt/homebrew/bin/bash"]
 
 
+def _has_hexdump(bash_path: str) -> bool:
+    return os.path.isfile(os.path.join(os.path.dirname(bash_path), "hexdump.exe"))
+
+
 def bash_candidates(cfg: dict) -> list[str]:
-    return _existing([cfg["testssl"].get("bash_path"), _env_path("VISTA_BASH_PATH"), shutil.which("bash"), *_bash_extra()])
+    """A Bash the user chose comes first. Of the ones found on Windows, those
+    that come with hexdump go first: testssl.sh stops without it, and Git for
+    Windows does not include it (MSYS2 does)."""
+    chosen = [cfg["testssl"].get("bash_path"), _env_path("VISTA_BASH_PATH")]
+    found = _existing([shutil.which("bash"), *_bash_extra()])
+    if _WINDOWS:
+        found.sort(key=lambda p: not _has_hexdump(p))
+    return _existing([*chosen, *found])
+
+
+def bash_env(bash_path: str | None) -> dict | None:
+    """The environment to run testssl.sh with, or None to inherit VISTA's.
+
+    On Windows, MSYS2's and Cygwin's bash.exe do not add their own folder to
+    PATH, so a script started from VISTA would not find grep, awk or hexdump.
+    That folder goes first, so tools of two different installs never mix."""
+    if not _WINDOWS or not bash_path:
+        return None
+    folder = os.path.dirname(os.path.abspath(bash_path))
+    if not os.path.isfile(os.path.join(folder, "grep.exe")):
+        return None   # Git's bin\bash.exe sets PATH itself; WSL has its own
+    current = os.environ.get("PATH", "")
+    return {**os.environ, "PATH": os.pathsep.join([folder, current] if current else [folder])}
 
 
 # ── testssl.sh script ─────────────────────────────────────────────────
@@ -480,13 +506,13 @@ def detect_bash(cfg: dict) -> dict:
         if ok and version:
             info.update(available=True, path=path, version=version)
             return info
-    info["message"] = ("Bash was not found. testssl.sh runs under Bash; on Windows install Git for Windows "
-                       "(https://git-scm.com) or enable WSL, then set its path in Settings → Scanners.")
+    info["message"] = ("Bash was not found. testssl.sh runs under Bash; on Windows install MSYS2 "
+                       "(https://www.msys2.org), then set its path in Settings → Scanners.")
     return info
 
 
 if _WINDOWS:
-    TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install Git for Windows (for Bash), download testssl.sh from "
+    TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install MSYS2 (https://www.msys2.org) for Bash, download testssl.sh from "
                             "https://github.com/drwetter/testssl.sh, then set its folder (or testssl.sh) in Settings → Scanners.")
 elif sys.platform == "darwin":
     TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install it with Homebrew (brew install testssl), or download it from "
@@ -494,6 +520,22 @@ elif sys.platform == "darwin":
 else:
     TESTSSL_INSTALL_HINT = ("testssl.sh was not found. Install it from your package manager (e.g. sudo apt install testssl.sh), "
                             "or download it from https://github.com/drwetter/testssl.sh and set its folder in Settings → Scanners.")
+
+
+# Asking testssl.sh itself takes over 40 seconds on Windows: at every start it
+# tries ten connections to a closed port, and Windows retries each for seconds.
+_TESTSSL_NEEDS = "for t in hexdump openssl awk grep sed; do type -p $t >/dev/null || echo missing $t; done; echo checked"
+_TESTSSL_SCRIPT_VERSION = re.compile(r'^declare -r VERSION="(\d+\.\d+[\w.]*)"', re.M)
+
+
+def testssl_script_version(script: str) -> str | None:
+    """The version written near the top of testssl.sh, without running it."""
+    try:
+        with open(script, encoding="utf-8", errors="replace") as fh:
+            found = _TESTSSL_SCRIPT_VERSION.search(fh.read(65536))
+    except OSError:
+        return None
+    return found.group(1) if found else None
 
 
 def detect_testssl(cfg: dict) -> dict:
@@ -514,9 +556,21 @@ def detect_testssl(cfg: dict) -> dict:
     if needs_bash and not bash["available"]:
         info.update(health="error", message=bash["message"])
         return info
-    args = [bash["path"], script, "--version"] if needs_bash else [script, "--version"]
-    ok, out = probe(args, cwd=os.path.dirname(script))
-    version = parse_testssl_version(out)
+    env = bash_env(bash["path"]) if needs_bash else None
+    version = testssl_script_version(script) if needs_bash else None
+    if version:
+        ok, out = probe([bash["path"], "-c", _TESTSSL_NEEDS], cwd=os.path.dirname(script), env=env)
+        if not ok or "missing" in out:
+            version = None
+    else:
+        args = [bash["path"], script, "--version"] if needs_bash else [script, "--version"]
+        ok, out = probe(args, cwd=os.path.dirname(script), env=env)
+        version = parse_testssl_version(out)
+    if not version and ("install hexdump" in out or "missing hexdump" in out):
+        info.update(health="error", message="testssl.sh needs hexdump, which this Bash does not have (Git for Windows "
+                    "leaves it out). Install MSYS2 (https://www.msys2.org); VISTA then finds its Bash by itself."
+                    if _WINDOWS else "testssl.sh needs hexdump. Install it from your package manager.")
+        return info
     if not version:
         info.update(health="error", message=f"testssl.sh did not report its version: {out[-300:] or 'no output'}")
         return info

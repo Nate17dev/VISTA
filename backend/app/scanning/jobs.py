@@ -615,6 +615,7 @@ def _execute(app, job_id: str) -> None:
                              cwd=(run_dir if scanner == "trivy" else
                                   os.path.dirname(info["path"]) if scanner in ("nikto", "zap", "testssl") else None),
                              env=(registry.perl_env((info.get("perl") or {}).get("path")) if scanner == "nikto"
+                                  else registry.bash_env((info.get("bash") or {}).get("path")) if scanner == "testssl"
                                   else zap.process_env(dict(os.environ), login) if scanner == "zap"
                                   else trivy.process_env(dict(os.environ)) if scanner == "trivy" else None))
         if scanner == "nuclei" and path_args and not (result.cancelled or result.timed_out) and result.exit_code == 0:

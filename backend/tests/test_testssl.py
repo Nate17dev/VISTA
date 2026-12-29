@@ -59,7 +59,7 @@ def test_command_runs_the_script_through_bash_with_a_json_file():
     args = testssl.build_command(r"C:\Program Files\Git\bin\bash.exe", r"C:\Tools\testssl.sh\testssl.sh",
                                  "app.lab.internal", 8443, r"C:\VISTA\temp\testssl-j1.json", opts)
     assert args[:2] == [r"C:\Program Files\Git\bin\bash.exe", r"C:\Tools\testssl.sh\testssl.sh"]
-    assert args[args.index("--jsonfile") + 1] == r"C:\VISTA\temp\testssl-j1.json"
+    assert args[args.index("--jsonfile") + 1] == "C:/VISTA/temp/testssl-j1.json"
     assert args[-1] == "app.lab.internal:8443"
     # never interactive, never coloured
     assert args[args.index("--warnings") + 1] == "batch" and "--quiet" in args
