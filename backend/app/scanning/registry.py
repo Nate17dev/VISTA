@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import audit
+from .. import audit, config as app_config
 from . import process, settings as scan_settings, trivy as trivy_scanner
 
 log = logging.getLogger(__name__)
@@ -242,6 +242,31 @@ def bash_candidates(cfg: dict) -> list[str]:
     return _existing([*chosen, *found])
 
 
+# testssl.sh waits for each reply with "ps <pid>", which on MSYS2 and Cygwin
+# succeeds even when that process has ended. Every connection then waited its
+# full limit (10 s), and some checks gave wrong results. MSYS2 also has no
+# pkill, which testssl.sh uses once to end its own 30-second watchdog. Bash
+# reads this file before the script, so testssl.sh stays as it was downloaded.
+_PS_FIX = """ps() {
+  if [[ $# -eq 1 && $1 =~ ^[0-9]+$ ]]; then kill -0 "$1" 2>/dev/null; else command ps "$@"; fi
+}
+type -P pkill >/dev/null || pkill() {
+  if [[ $1 == -HUP && $2 == -P && $3 =~ ^[0-9]+$ ]]; then kill -HUP "$3" 2>/dev/null; else return 1; fi
+}
+"""
+
+
+def _ps_fix_file() -> str | None:
+    path = app_config.VISTA_HOME / "temp" / "bash-ps-fix.sh"
+    try:
+        if not path.is_file() or path.read_bytes() != _PS_FIX.encode():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(_PS_FIX.encode())
+    except OSError:
+        return None   # testssl.sh still works, only slowly
+    return path.as_posix()
+
+
 def bash_env(bash_path: str | None) -> dict | None:
     """The environment to run testssl.sh with, or None to inherit VISTA's.
 
@@ -254,7 +279,9 @@ def bash_env(bash_path: str | None) -> dict | None:
     if not os.path.isfile(os.path.join(folder, "grep.exe")):
         return None   # Git's bin\bash.exe sets PATH itself; WSL has its own
     current = os.environ.get("PATH", "")
-    return {**os.environ, "PATH": os.pathsep.join([folder, current] if current else [folder])}
+    env = {**os.environ, "PATH": os.pathsep.join([folder, current] if current else [folder])}
+    fix = _ps_fix_file()
+    return {**env, "BASH_ENV": fix} if fix else env
 
 
 # ── testssl.sh script ─────────────────────────────────────────────────

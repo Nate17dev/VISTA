@@ -719,7 +719,7 @@ def _execute(app, job_id: str) -> None:
                         pass
             if structured and structured.strip():
                 try:
-                    for f in testssl.parse_json(structured):
+                    for f in testssl.parse_json(structured, stopped=result.timed_out or result.cancelled):
                         sink.add(f)
                 except ValueError as exc:
                     notes["report_error"] = f"testssl output could not be read: {exc}"[:300]
@@ -811,7 +811,9 @@ def _execute(app, job_id: str) -> None:
         if result.cancelled:
             return _finish(job, "cancelled", None)
         if result.timed_out:
-            return _finish(job, "timed_out", f"stopped after {int(timeout)}s")
+            kept = scanner == "testssl" and sink.stored
+            return _finish(job, "timed_out", f"stopped after {int(timeout)}s"
+                           + (f"; {sink.stored} results from the checks it had finished were kept, the rest were not tested" if kept else ""))
         skipped = nuclei.unresponsive_hosts("".join(stderr_lines)) if scanner == "nuclei" else []
         if skipped:
             return _finish(job, "failed", f"Nuclei stopped testing {', '.join(skipped)} because it stopped responding "

@@ -58,7 +58,7 @@ def test_command_runs_the_script_through_bash_with_a_json_file():
     opts = testssl.parse_options({"port": 8443}, DEFAULTS)
     args = testssl.build_command(r"C:\Program Files\Git\bin\bash.exe", r"C:\Tools\testssl.sh\testssl.sh",
                                  "app.lab.internal", 8443, r"C:\VISTA\temp\testssl-j1.json", opts)
-    assert args[:2] == [r"C:\Program Files\Git\bin\bash.exe", r"C:\Tools\testssl.sh\testssl.sh"]
+    assert args[:2] == [r"C:\Program Files\Git\bin\bash.exe", "C:/Tools/testssl.sh/testssl.sh"]
     assert args[args.index("--jsonfile") + 1] == "C:/VISTA/temp/testssl-j1.json"
     assert args[-1] == "app.lab.internal:8443"
     # never interactive, never coloured
@@ -83,7 +83,7 @@ def test_parse_maps_testssl_severities_onto_vista():
 
 def test_debug_rows_are_not_findings():
     findings = testssl.parse_json(JSON)
-    assert len(findings) == 7   # 8 records, the DEBUG row dropped
+    assert len(findings) == 6   # 8 records, without the DEBUG row and the run time
     assert "openssl_path" not in {f.scanner_ref for f in findings}
 
 
@@ -154,6 +154,7 @@ def testssl_run(fake_scanners, monkeypatch):
                 fh.write(spec["report"])
         result = process.ProcessResult(args=list(args), started_at=process._now())
         result.exit_code, result.ended_at = spec["exit"], process._now()
+        result.timed_out = spec.get("timed_out", False)
         return result
     monkeypatch.setattr(process, "run", run)
     return spec
@@ -168,7 +169,7 @@ def _scan(client):
 def test_job_stores_findings_even_when_some_checks_were_ambiguous(client, authorized_asset, testssl_run, exit_code):
     testssl_run["exit"] = exit_code
     scan, job = _scan(client)
-    assert job["status"] == "completed" and job["findings_count"] == 7
+    assert job["status"] == "completed" and job["findings_count"] == 6
     assert testssl_run["args"][0].endswith("bash.exe") and testssl_run["args"][-1] == "127.0.0.1:8443"
     found = client.get(f"/api/scans/{scan['id']}/findings").json
     assert "critical" in {f["severity"] for f in found}
@@ -185,3 +186,42 @@ def test_job_without_usable_results_fails(client, authorized_asset, testssl_run,
     testssl_run.update(exit=exit_code, report=report)
     _, job = _scan(client)
     assert job["status"] == "failed" and job["error"]
+
+
+def _cut_off(report):
+    """The report as testssl.sh leaves it when it is ended while writing."""
+    return report.rstrip()[:-1].rstrip() + ',\n  {"id": "BREACH", "sever'
+
+
+def test_a_scan_that_ran_out_of_time_keeps_the_checks_it_finished(client, authorized_asset, testssl_run):
+    testssl_run.update(exit=None, timed_out=True, report=_cut_off(JSON))
+    scan, job = _scan(client)
+    assert job["status"] == "timed_out" and job["findings_count"] == 6
+    assert "6 results" in job["error"] and "not tested" in job["error"]
+    assert len(client.get(f"/api/scans/{scan['id']}/findings").json) == 6
+
+
+def test_a_cut_off_report_counts_only_when_the_scan_was_stopped():
+    assert len(testssl.parse_json(_cut_off(JSON), stopped=True)) == len(testssl.parse_json(JSON))
+    with pytest.raises(ValueError):
+        testssl.parse_json(_cut_off(JSON))
+    for nothing_whole in ("", "[", '[{"id": "x"', "{not json"):
+        with pytest.raises(ValueError):
+            testssl.parse_json(nothing_whole, stopped=True)
+
+
+@pytest.mark.parametrize("check_id, finding, title", [
+    ("overall_grade", "T", "Overall TLS grade: T"),
+    ("TLS1", "offered (deprecated)", "TLS 1.0: offered (deprecated)"),
+    ("security_headers", "--", "Security headers: none"),
+    ("clientsimulation-ie_8_win7", "No connection", "Client ie 8 win7: No connection"),
+    ("cert", "-----BEGIN CERTIFICATE-----\nMIID", "Certificate: included in the evidence"),
+])
+def test_a_title_says_what_was_checked(check_id, finding, title):
+    found = testssl.parse_json(json.dumps([{"id": check_id, "severity": "INFO", "finding": finding, "port": "443"}]))
+    assert [f.title for f in found] == [title]
+
+
+def test_notes_about_testssl_itself_are_not_findings():
+    notes = [{"id": i, "severity": "WARN", "finding": "x"} for i in ("scanTime", "rating_doc", "rating_spec", "engine_problem")]
+    assert testssl.parse_json(json.dumps(notes)) == []

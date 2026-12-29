@@ -35,6 +35,9 @@ def test_the_bash_folder_goes_first_on_path(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", "elsewhere")
     env = registry.bash_env(_bash(tmp_path / "msys", "grep"))
     assert env["PATH"].split(os.pathsep) == [str(tmp_path / "msys"), "elsewhere"]
+    # Bash loads a "ps" that tells ended processes from running ones
+    fix = open(env["BASH_ENV"], "rb").read()
+    assert b"kill -0" in fix and b"\r" not in fix and "\\" not in env["BASH_ENV"]
 
 
 def test_other_shells_keep_the_environment_as_it_is(monkeypatch, tmp_path):

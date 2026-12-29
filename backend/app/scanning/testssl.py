@@ -75,19 +75,25 @@ def parse_options(raw, defaults: dict) -> TestsslOptions:
     return opts
 
 
+def _for_bash(path: str) -> str:
+    """C:\\... as C:/..., which Bash accepts too. testssl.sh reads "\\t" or
+    "\\c" in a path as an escape code: its report then lands somewhere else and
+    it does not find its own list of trusted authorities."""
+    return path.replace("\\", "/") if path[1:3] == ":\\" else path
+
+
 def build_command(bash_path: str | None, script_path: str, target: str, port: int, output_file: str,
                   opts: TestsslOptions) -> list[str]:
     """`target` has already passed target validation; `output_file` is a path
     VISTA created in its own temp folder. A `.sh` script is run through the
     shell interpreter; a packaged testssl binary is run directly."""
-    base = [bash_path, script_path] if script_path.lower().endswith(".sh") and bash_path else [script_path]
-    if output_file[1:3] == ":\\":
-        # testssl.sh reads "\t" or "\c" in a Windows path as an escape code and
-        # writes its report somewhere else; Bash accepts C:/... just as well
-        output_file = output_file.replace("\\", "/")
+    if script_path.lower().endswith(".sh") and bash_path:
+        base = [bash_path, _for_bash(script_path)]
+    else:
+        base = [script_path]
     host = f"[{target}]" if ":" in target else target   # IPv6 literal
     return base + [
-        "--jsonfile", output_file,
+        "--jsonfile", _for_bash(output_file),
         "--warnings", "batch",   # never wait for a keypress
         "--color", "0",          # no ANSI escapes in the output
         "--quiet",               # no banner
@@ -112,6 +118,35 @@ def _host_ip(value) -> tuple[str | None, str | None]:
     return text, None
 
 
+# testssl.sh's notes about itself, not about the target.
+_ABOUT_ITSELF = {"scanTime", "rating_spec", "rating_doc", "engine_problem"}
+# Plain names for the checks people act on; others use testssl.sh's own id.
+_NAMES = {
+    "overall_grade": "Overall TLS grade", "cert": "Certificate", "cert_trust": "Certificate name",
+    "cert_chain_of_trust": "Certificate trust", "cert_expirationStatus": "Certificate expiry",
+    "cert_notAfter": "Certificate valid until", "cert_subjectAltName": "Certificate names (SAN)",
+    "cert_revocation": "Certificate revocation", "DNS_CAArecord": "DNS CAA record",
+    "security_headers": "Security headers", "cipherlist_OBSOLETED": "Obsolete CBC ciphers",
+    "cipherlist_3DES_IDEA": "3DES and IDEA ciphers", "cipherlist_LOW": "Weak ciphers",
+    "cipherlist_EXPORT": "Export ciphers", "cipherlist_NULL": "Ciphers without encryption",
+    "cipherlist_aNULL": "Ciphers without authentication", "FS": "Forward secrecy",
+    "TLS1": "TLS 1.0", "TLS1_1": "TLS 1.1", "TLS1_2": "TLS 1.2", "TLS1_3": "TLS 1.3",
+}
+
+
+def _title(check_id: str | None, finding: str | None) -> str:
+    """Most results are only "offered" or "--": the title says of what."""
+    text = " ".join((finding or "").split())
+    if not check_id:
+        return text
+    name = _NAMES.get(check_id) or check_id.replace("clientsimulation-", "Client ").replace("_", " ")
+    if text in ("", "--"):
+        return f"{name}: none"
+    if text.startswith("-----BEGIN"):
+        return f"{name}: included in the evidence"
+    return text if text.lower().startswith(name.lower()) else f"{name}: {text}"
+
+
 def _finding(record: dict) -> ParsedFinding | None:
     check_id = as_text(record.get("id"), 120)
     finding = as_text(record.get("finding"), 4000)
@@ -120,10 +155,12 @@ def _finding(record: dict) -> ParsedFinding | None:
     raw_sev = str(record.get("severity") or "").strip().upper()
     if raw_sev == "DEBUG":
         return None   # testssl's own debugging output, never a finding
+    if check_id in _ABOUT_ITSELF:
+        return None
     severity = normalize_severity(_SEVERITY.get(raw_sev, raw_sev))
     host, ip = _host_ip(record.get("ip") or record.get("fqdn/ip") or record.get("fqdn"))
     port = as_port(record.get("port"))
-    title = (finding or check_id or "").strip()
+    title = _title(check_id, finding)
     cve = record.get("cve")
     return ParsedFinding(
         scanner="testssl",
@@ -142,11 +179,35 @@ def _finding(record: dict) -> ParsedFinding | None:
     )
 
 
-def parse_json(text: str) -> list[ParsedFinding]:
+def _whole_records(text: str) -> list:
+    """The complete records of a report that was cut off while being written."""
+    decoder, records = json.JSONDecoder(), []
+    at = text.find("[") + 1
+    while at:
+        start = text.find("{", at)
+        if start < 0 or text[at:start].strip(" \t\r\n,"):
+            break
+        try:
+            record, at = decoder.raw_decode(text, start)
+        except ValueError:
+            break
+        records.append(record)
+    return records
+
+
+def parse_json(text: str, stopped: bool = False) -> list[ParsedFinding]:
     """testssl.sh `--jsonfile` output: a JSON array of check records, each
     with an id, severity and finding. Raises ValueError for anything else, so
-    an unexpected format is reported instead of looking like a clean scan."""
-    data = json.loads(text)
+    an unexpected format is reported instead of looking like a clean scan.
+
+    `stopped`: testssl.sh was ended early and could not close the array; the
+    checks it had written are still read."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = _whole_records(text) if stopped else None
+        if not data:
+            raise
     if not isinstance(data, list):
         raise ValueError("expected a list of check records")
     findings = []
