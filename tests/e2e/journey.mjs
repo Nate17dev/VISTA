@@ -823,8 +823,11 @@ if (PACKAGED) {
   // Clean shutdown: the bundled backend (and any scanner it ran) must not outlive the app.
   await new Promise((r) => setTimeout(r, 3000));
   const { execSync } = await import('node:child_process');
-  const left = execSync('tasklist /FI "IMAGENAME eq vista-backend.exe" /NH', { encoding: 'utf8' });
-  const alive = /vista-backend\.exe/i.test(left);
+  // Only this build's own: an installed VISTA may be open at the same time.
+  const list = execSync('powershell -NoProfile -Command "Get-Process vista-backend -ErrorAction SilentlyContinue | ForEach-Object Path; exit 0"', { encoding: 'utf8' });
+  const folder = path.resolve(path.dirname(process.env.E2E_EXECUTABLE)).toLowerCase();
+  const left = list.split(/\r?\n/).filter((l) => l.trim().toLowerCase().startsWith(folder)).join('\n');
+  const alive = Boolean(left);
   results.steps.push({ name: 'clean shutdown: no backend process left', ok: !alive, ms: 0, error: alive ? left.trim() : undefined });
   log(`${alive ? '✗' : '✓'} clean shutdown: no backend process left`);
 }
