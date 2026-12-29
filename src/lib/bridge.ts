@@ -77,7 +77,8 @@ export interface Bridge {
   /** A cancelled dialog answers with ok false and no error. */
   backup: {
     chooseFolder: (standard?: boolean) => Promise<BackendResult>;
-    openFile: () => Promise<BackendResult>;
+    /** With a password: tries it on the file picked last, without asking for a file again. */
+    openFile: (password?: string) => Promise<BackendResult>;
     restore: (id: string) => Promise<BackendResult>;
   };
 }

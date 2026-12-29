@@ -301,3 +301,88 @@ def test_the_api(client, home):
     assert client.post("/api/backups/restore", json={"id": "../x"}).status_code == 400
     ready = client.post("/api/backups/prepare", json={"name": got["backups"][0]["name"]}).get_json()
     assert client.post("/api/backups/restore", json={"id": ready["id"]}).status_code == 200
+
+
+# ── password ─────────────────────────────────────────────────────────
+windows = pytest.mark.skipif(os.name != "nt", reason="uses the encryption built into Windows")
+PASSWORD = "correct horse battery"
+
+
+@windows
+def test_a_locked_backup_shows_nothing_and_opens_with_the_password(app, home):
+    asset("very-recognisable-name")
+    backup.set_password(PASSWORD)
+    made = backup.create()
+    path = backup.folder() / made["name"]
+    raw = path.read_bytes()
+    assert made["name"].endswith(".vistabackup") and backup.listing()[0]["locked"]
+    assert b"PK\x03\x04" not in raw[:200] and b"manifest" not in raw and b"recognisable" not in raw
+    saved = (config.CONFIG_DIR / "backup.json").read_text()
+    assert PASSWORD not in saved and "key" not in backup.view()
+
+    asset("two")
+    preview = backup.prepare_named(made["name"])           # this computer has the key
+    done = backup.confirm(preview["id"], None)
+    assert done["safety"].endswith(".vistabackup")         # the safety copy is locked too
+    assert restart(app)["ok"] and names() == ["very-recognisable-name"]
+
+    # another computer, or VISTA installed again
+    (config.CONFIG_DIR / "backup.json").unlink()
+    with pytest.raises(backup.PasswordNeeded, match="locked"):
+        backup.prepare(path)
+    with pytest.raises(backup.PasswordNeeded, match="not right"):
+        backup.prepare(path, "wrong password")
+    assert backup.prepare(path, PASSWORD)["counts"]["assets"] == 1
+    assert not list((config.VISTA_HOME / "temp").glob("backup-*"))   # nothing readable is left behind
+
+
+@windows
+def test_a_damaged_locked_backup_is_refused(app, home):
+    backup.set_password(PASSWORD)
+    path = backup.folder() / backup.create()["name"]
+    raw = bytearray(path.read_bytes())
+    raw[-40] ^= 1
+    path.write_bytes(raw)
+    with pytest.raises(backup.BackupError, match="damaged") as caught:
+        backup.prepare(path)
+    assert not isinstance(caught.value, backup.PasswordNeeded)
+    path.write_bytes(raw[:60])
+    with pytest.raises(backup.BackupError, match="damaged"):
+        backup.prepare(path)
+
+
+@windows
+def test_a_lost_key_stops_the_backup_instead_of_leaving_it_open(app, home):
+    backup.set_password(PASSWORD)
+    lock = backup.load()["lock"]
+    backup._save(lock={**lock, "key": lock["key"][:-12] + "AAAAAAAAAAA="})
+    assert backup.run_due() == "failed"
+    assert "Set the backup password again" in backup.view()["error"] and backup.listing() == []
+    backup.set_password(PASSWORD)
+    assert backup.view()["error"] is None and backup.run_due() == "made" and backup.listing()[0]["locked"]
+
+
+@windows
+def test_an_old_password_still_opens_old_backups(app, home):
+    backup.set_password(PASSWORD)
+    old = backup.create()["name"]
+    backup.set_password("a different password")
+    with pytest.raises(backup.PasswordNeeded):
+        backup.prepare_named(old)
+    assert backup.prepare_named(old, PASSWORD)
+    backup.set_password(None)
+    assert backup.create()["name"].endswith(".zip")
+
+
+@windows
+def test_the_password_api(client, home):
+    assert client.put("/api/backups/password", json={"password": "short"}).status_code == 400
+    assert client.put("/api/backups/password", json={}).status_code == 400
+    assert client.put("/api/backups/password", json={"password": PASSWORD}).get_json()["locked"]
+    name = client.post("/api/backups", json={}).get_json()["name"]
+    got = client.delete("/api/backups/password", json={})
+    assert got.status_code == 200 and not got.get_json()["locked"]
+    ask = client.post("/api/backups/prepare", json={"name": name})
+    assert ask.status_code == 423
+    assert client.post("/api/backups/prepare", json={"name": name, "password": PASSWORD}).status_code == 200
+    assert not any(PASSWORD in (e.message or "") for e in Event.query.all())

@@ -578,9 +578,12 @@ export interface Backup {
   size: number;
   /** False for a file another VISTA made in a shared folder. */
   this_computer: boolean;
+  locked: boolean;
 }
 export type BackupCounts = Partial<Record<'assets' | 'scans' | 'findings' | 'remediations', number>>;
 export interface BackupState {
+  /** A password is set, so new backups are encrypted. */
+  locked: boolean;
   auto: boolean;
   keep: number;
   folder: string;

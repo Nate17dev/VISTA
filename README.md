@@ -42,7 +42,8 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
   `VISTA_GITHUB_TOKEN`, or `VISTA_JIRA_EMAIL` and `VISTA_JIRA_TOKEN`.
 - **Backup and restore**: scans, findings, fix plans, reports and settings in one file, made daily and whenever you
   ask, in a folder you choose. A restore checks the file on a separate copy, backs up what you have now, and only
-  then swaps it in. Backups are not encrypted, and access keys (the `.env` file) are never in them.
+  then swaps it in. Set a password to encrypt them (AES-256-GCM); without one they are readable by anyone who has
+  the file. A forgotten password cannot be recovered. Access keys (the `.env` file) are never in a backup.
 - **Progress over time**: score per week, fixed against new findings, how long fixes take, what is overdue and
   what keeps coming back; also a report section. A finding counts as fixed only when a re-test, or a later scan
   that looked at least as widely, no longer finds it.

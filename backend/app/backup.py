@@ -7,6 +7,11 @@ Making one is safe while VISTA is in use: SQLite's own backup copies the
 database as it was at one moment. The file is written under a temporary
 name, read back and checked, and only then given its real name.
 
+With a password set, the file is encrypted before any of it reaches the
+backup folder (see sealed.py). The password itself is never kept: a key made
+from it is, tied to this Windows account, so daily backups run by themselves.
+If that key cannot be opened, the backup fails; it is never made unlocked.
+
 Restoring happens in two steps, so a bad file can never cost anything:
 
   prepare()        unpacks into a folder of its own, checks every file against
@@ -22,6 +27,7 @@ stay this computer's own, and so do the AI settings when it has any.
 Scheduled scans come back paused, because permission may have been withdrawn
 after the backup was made.
 """
+import base64
 import hashlib
 import json
 import logging
@@ -35,6 +41,7 @@ import time
 import uuid
 import zipfile
 import zlib
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
@@ -45,7 +52,7 @@ from sqlalchemy.pool import NullPool
 
 from . import audit
 from . import config as app_config
-from . import migrations
+from . import migrations, sealed
 from .models import JOB_ACTIVE, ReconSweep, ScanJob, db
 
 log = logging.getLogger(__name__)
@@ -63,17 +70,21 @@ MAX_UNPACKED = 20 * 1024 ** 3
 CHUNK = 1024 * 1024
 CHECK_EVERY = 600
 EVERY = timedelta(hours=24)
-DEFAULTS = {"auto": True, "keep": 7, "folder": None}
+DEFAULTS = {"auto": True, "keep": 7, "folder": None, "lock": None}
 
 # vista-backup-20261229-231500-a1b2c3.zip, vista-auto-..., vista-before-restore-...
 # The last part names the computer's own VISTA, so two of them can share a folder.
-_NAME = re.compile(r"vista-(backup|auto|before-restore)-(\d{8}-\d{6})-([0-9a-f]{6})\.zip")
+_NAME = re.compile(r"vista-(backup|auto|before-restore)-(\d{8}-\d{6})-([0-9a-f]{6})(\.zip|\.vistabackup)")
 _work = threading.Lock()
 _file_lock = threading.Lock()
 
 
 class BackupError(ValueError):
     """Something the person can act on. Safe to show."""
+
+
+class PasswordNeeded(BackupError):
+    """The file is locked, and the key on this computer does not open it."""
 
 
 # ── settings ─────────────────────────────────────────────────────────
@@ -143,6 +154,62 @@ def set_folder(path) -> dict:
     except OSError:
         raise BackupError("VISTA cannot write to that folder. Choose another one") from None
     return _save(folder=str(chosen), error=None)
+
+
+# ── password ─────────────────────────────────────────────────────────
+def set_password(password) -> dict:
+    """Locks the backups made from now on; None leaves them open. Older files keep the password they had."""
+    if password is None:
+        return _save(lock=None, error=None)
+    if not isinstance(password, str) or not sealed.MIN_PASSWORD <= len(password) <= sealed.MAX_PASSWORD or not password.strip():
+        raise BackupError(f"the password must have at least {sealed.MIN_PASSWORD} characters")
+    salt = os.urandom(16)
+    try:
+        key = sealed.protect(sealed.master_key(password, salt))
+    except sealed.SealError as exc:
+        raise BackupError(str(exc)) from exc
+    return _save(lock={"salt": salt.hex(), "key": base64.b64encode(key).decode()}, error=None)
+
+
+def _stored_key() -> tuple[bytes, bytes] | None:
+    """The master key and its salt, or None when no password is set."""
+    lock = load()["lock"]
+    if lock is None:
+        return None
+    try:
+        return sealed.unprotect(base64.b64decode(lock["key"], validate=True)), bytes.fromhex(lock["salt"])
+    except (sealed.SealError, ValueError, KeyError, TypeError) as exc:
+        log.warning("the stored backup key could not be opened: %s", type(exc).__name__)
+        raise BackupError("Windows can no longer open the stored backup key. Set the backup password again") from exc
+
+
+def _key_for(path: Path, password) -> bytes:
+    salt = sealed.salt_of(path)
+    if isinstance(password, str) and password:
+        return sealed.master_key(password[:sealed.MAX_PASSWORD], salt)
+    try:
+        kept = _stored_key()
+    except BackupError:
+        kept = None
+    if kept and kept[1] == salt:
+        return kept[0]
+    raise PasswordNeeded("this backup is locked. Enter the password it was made with")
+
+
+@contextmanager
+def _opened(path: Path, key: bytes | None):
+    """The plain zip: the file itself, or an unlocked copy that exists only inside the `with`."""
+    if key is None:
+        yield path
+        return
+    plain = app_config.VISTA_HOME / "temp" / f"backup-{uuid.uuid4().hex}.zip"
+    plain.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with plain.open("wb") as out:
+            sealed.unseal(path, out, key)
+        yield plain
+    finally:
+        plain.unlink(missing_ok=True)
 
 
 # ── what is backed up ────────────────────────────────────────────────
@@ -240,8 +307,23 @@ def _disk_problem(exc: OSError) -> str:
     return "the backup folder could not be written to"
 
 
+@contextmanager
+def _sink(path: Path, lock: tuple[bytes, bytes] | None):
+    with path.open("wb") as raw:
+        if lock is None:
+            yield raw
+            return
+        writer = sealed.Writer(raw, *lock)
+        try:
+            yield writer
+            writer.finish()
+        finally:
+            writer.abandon()
+
+
 def _create(kind: str, actor: str | None) -> dict:
     settings = load() if load().get("id") else _save()
+    lock = _stored_key()
     target = folder()
     if settings["folder"] is None:
         target.mkdir(parents=True, exist_ok=True)
@@ -249,7 +331,7 @@ def _create(kind: str, actor: str | None) -> dict:
         raise BackupError(f"the backup folder is not there: {target}. Connect the drive, or choose another folder")
     while True:
         now = datetime.now().astimezone()
-        name = f"vista-{kind}-{now:%Y%m%d-%H%M%S}-{settings['id']}.zip"
+        name = f"vista-{kind}-{now:%Y%m%d-%H%M%S}-{settings['id']}{'.vistabackup' if lock else '.zip'}"
         final = target / name
         if not final.exists():
             break
@@ -260,7 +342,7 @@ def _create(kind: str, actor: str | None) -> dict:
     try:
         _copy_database(snapshot)
         files = {}
-        with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+        with _sink(partial, lock) as sink, zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
             files[DATABASE] = _add(archive, snapshot, DATABASE)
             for item in CONFIG_FILES:
                 path = app_config.CONFIG_DIR / item
@@ -275,7 +357,8 @@ def _create(kind: str, actor: str | None) -> dict:
                         "kind": kind, "version": _version(), "schema": _schema(snapshot), "counts": _counts(snapshot),
                         "files": files}
             archive.writestr(MANIFEST, json.dumps(manifest, indent=1))
-        _read(partial)
+        with _opened(partial, lock and lock[0]) as plain:
+            _read(plain)
         os.replace(partial, final)
     finally:
         partial.unlink(missing_ok=True)
@@ -303,7 +386,7 @@ def listing() -> list[dict]:
                 continue
             made = datetime.strptime(match[2], "%Y%m%d-%H%M%S").astimezone(timezone.utc)
             out.append({"name": entry.name, "kind": match[1], "created_at": made.isoformat(), "size": entry.stat().st_size,
-                        "this_computer": match[3] == own})
+                        "this_computer": match[3] == own, "locked": match[4] != ".zip"})
         except (OSError, ValueError, OverflowError):
             continue
     return sorted(out, key=lambda b: (b["created_at"], b["name"]), reverse=True)
@@ -327,7 +410,7 @@ def _same_drive(a: Path, b: Path) -> bool:
 
 def view() -> dict:
     s = load()
-    return {"auto": s["auto"], "keep": s["keep"], "folder": str(folder()), "is_default": s["folder"] is None,
+    return {"auto": s["auto"], "keep": s["keep"], "locked": s["lock"] is not None, "folder": str(folder()), "is_default": s["folder"] is None,
             "available": s["folder"] is None or folder().is_dir(), "same_drive": _same_drive(folder(), app_config.VISTA_HOME),
             "backups": listing(), "last": s["last"], "error": s["error"], "keys_file": str(app_config.USER_ENV_FILE)}
 
@@ -456,21 +539,23 @@ def _marker() -> Path:
     return _staging() / "ready.json"
 
 
-def prepare(path: Path) -> dict:
+def prepare(path: Path, password: str | None = None) -> dict:
     """Unpacks and checks a backup beside the data in use, and says what is in it."""
     if not _work.acquire(blocking=False):
         raise BackupError("another backup or restore is running. Try again in a moment")
     try:
         database_path()
         shutil.rmtree(_staging(), ignore_errors=True)
-        key = uuid.uuid4().hex
-        place = _staging() / key
+        ticket = uuid.uuid4().hex
+        place = _staging() / ticket
         place.mkdir(parents=True)
         try:
-            manifest = _read(path, place)
+            key = _key_for(path, password) if sealed.is_sealed(path) else None
+            with _opened(path, key) as plain:
+                manifest = _read(plain, place)
             paused = _check_database(place / DATABASE)
             version = manifest.get("version")
-            preview = {"id": key, "name": path.name, "created_at": str(manifest.get("created_at"))[:40],
+            preview = {"id": ticket, "name": path.name, "created_at": str(manifest.get("created_at"))[:40],
                        "version": version[:40] if isinstance(version, str) else None,
                        "counts": _counts(place / DATABASE), "current": _counts(database_path()),
                        "reports": sum(f.startswith("reports/") for f in manifest["files"]), "paused": paused}
@@ -479,6 +564,12 @@ def prepare(path: Path) -> dict:
         except BaseException:
             shutil.rmtree(place, ignore_errors=True)
             raise
+    except FileNotFoundError as exc:
+        raise BackupError("that backup is no longer there") from exc
+    except sealed.WrongKey as exc:
+        raise PasswordNeeded("that password is not right") from exc
+    except sealed.SealError as exc:
+        raise BackupError("this file is damaged or is not a VISTA backup") from exc
     except OSError as exc:
         log.warning("could not prepare a restore: %s", exc)
         raise BackupError("the backup could not be read or unpacked") from exc
@@ -486,10 +577,10 @@ def prepare(path: Path) -> dict:
         _work.release()
 
 
-def prepare_named(name) -> dict:
+def prepare_named(name, password: str | None = None) -> dict:
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         raise BackupError("choose a backup from the list")
-    return prepare(folder() / name)
+    return prepare(folder() / name, password)
 
 
 def _busy() -> bool:
@@ -548,6 +639,8 @@ def _swap(ready: Path, live: Path, kept: Path) -> None:
 
 def apply_pending() -> dict | None:
     """Run before the database is opened. Returns what was done, or None."""
+    for left in (app_config.VISTA_HOME / "temp").glob("backup-*"):  # from a backup that was cut short
+        left.unlink(missing_ok=True)
     if not _marker().is_file():
         shutil.rmtree(_staging(), ignore_errors=True)
         return None

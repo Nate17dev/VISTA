@@ -347,15 +347,22 @@ ipcMain.handle('vista:backup:folder', async (event, standard: unknown) => {
   return callBackend('PUT', '/api/backups/folder', { path: folder, actor: readPrefs().operator ?? null });
 });
 
-ipcMain.handle('vista:backup:open', async (event) => {
+/** Kept so a password can be tried on the file that was just picked, without the page learning its path. */
+let pickedBackup: string | null = null;
+
+ipcMain.handle('vista:backup:open', async (event, password: unknown) => {
   if (!fromApp(event) || !mainWindow) return noBackup('Not permitted');
+  if (typeof password === 'string') {
+    return pickedBackup ? callBackend('POST', '/api/backups/prepare-file', { path: pickedBackup, password }) : noBackup('Choose the backup again');
+  }
   const choice = await dialog.showOpenDialog(mainWindow, {
     title: 'Choose a VISTA backup',
     properties: ['openFile'],
-    filters: [{ name: 'VISTA backup', extensions: ['zip'] }],
+    filters: [{ name: 'VISTA backup', extensions: ['vistabackup', 'zip'] }],
   });
   if (choice.canceled || !choice.filePaths[0]) return noBackup(null);
-  return callBackend('POST', '/api/backups/prepare-file', { path: choice.filePaths[0] });
+  pickedBackup = choice.filePaths[0];
+  return callBackend('POST', '/api/backups/prepare-file', { path: pickedBackup });
 });
 
 let restoring = false;

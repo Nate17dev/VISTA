@@ -7,6 +7,14 @@ export const BACKUP_KIND: Record<Backup['kind'], string> = {
   'before-restore': 'Before a restore',
 };
 
+export const MIN_PASSWORD = 10;
+
+/** Why the two entries cannot be used as a password yet; null when they can. */
+export function passwordProblem(first: string, second: string): string | null {
+  if (first.length < MIN_PASSWORD || !first.trim()) return `Use at least ${MIN_PASSWORD} characters`;
+  return first === second ? null : 'The two entries are different';
+}
+
 const OLD_DAYS = 7;
 
 /** One line on whether there is a recent copy to fall back on, from the files that are really in the folder. */

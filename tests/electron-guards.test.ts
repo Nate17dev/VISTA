@@ -34,6 +34,8 @@ describe('backend IPC allowlist', () => {
     ['GET', '/api/backups'],
     ['POST', '/api/backups'],
     ['PUT', '/api/backups'],
+    ['PUT', '/api/backups/password'],
+    ['DELETE', '/api/backups/password'],
     ['POST', '/api/backups/prepare'],
     ['POST', '/api/tickets'],
     ['POST', '/api/tickets/draft'],

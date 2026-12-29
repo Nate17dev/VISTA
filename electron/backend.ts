@@ -220,7 +220,8 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   // backups: choosing a folder or a file, and starting a restore, go through the main process only
   ['GET', re('/api/backups')],
   ['POST', re('/api/backups(/prepare)?')],
-  ['PUT', re('/api/backups')],
+  ['PUT', re('/api/backups(/password)?')],
+  ['DELETE', re('/api/backups/password')],
   ['POST', re('/api/pulls(/suggest|/prepare)?')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],

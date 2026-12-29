@@ -250,10 +250,13 @@ export const api = {
   backups: () => request<BackupState>('GET', paths.backups),
   createBackup: (actor?: string) => request<Backup>('POST', paths.backups, { actor }),
   saveBackupSettings: (patch: { auto?: boolean; keep?: number; actor?: string }) => request<BackupState>('PUT', paths.backups, patch),
-  prepareRestore: (name: string) => request<RestorePreview>('POST', `${paths.backups}/prepare`, { name }),
+  setBackupPassword: (password: string, actor?: string) => request<BackupState>('PUT', `${paths.backups}/password`, { password, actor }),
+  removeBackupPassword: (actor?: string) => request<BackupState>('DELETE', `${paths.backups}/password`, { actor }),
+  /** Answers 423 when the backup is locked and this computer cannot open it by itself. */
+  prepareRestore: (name: string, password?: string) => request<RestorePreview>('POST', `${paths.backups}/prepare`, { name, password }),
   // These three open a system dialog or restart the backend, so the main process does them. null: cancelled.
   chooseBackupFolder: (standard = false) => desktopBackup<BackupState>((b) => b.chooseFolder(standard)),
-  openBackup: () => desktopBackup<RestorePreview>((b) => b.openFile()),
+  openBackup: (password?: string) => desktopBackup<RestorePreview>((b) => b.openFile(password)),
   restoreBackup: async (id: string): Promise<{ safety: string }> => {
     const done = await desktopBackup<{ safety: string }>((b) => b.restore(id));
     if (!done) throw new ApiError(0, 'The backup was not restored');

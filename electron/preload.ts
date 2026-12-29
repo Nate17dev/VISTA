@@ -42,7 +42,7 @@ const api = {
   /** Backups: folders and files are picked in the system's own dialog, never named by the page. */
   backup: {
     chooseFolder: (standard = false) => ipcRenderer.invoke('vista:backup:folder', standard),
-    openFile: () => ipcRenderer.invoke('vista:backup:open'),
+    openFile: (password?: string) => ipcRenderer.invoke('vista:backup:open', password),
     restore: (id: string) => ipcRenderer.invoke('vista:backup:restore', id),
   },
   /** First-run / self-heal local-AI setup progress (install, model download, selection). */
