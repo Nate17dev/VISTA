@@ -39,6 +39,12 @@ const api = {
     analyzePdf: (bytes: Uint8Array, filename: string, force = false) => ipcRenderer.invoke('vista:pdf:analyze', bytes, filename, force),
     exportPdfAnalysis: (id: string, format: 'json' | 'csv') => ipcRenderer.invoke('vista:pdf:export', id, format),
   },
+  /** Backups: folders and files are picked in the system's own dialog, never named by the page. */
+  backup: {
+    chooseFolder: (standard = false) => ipcRenderer.invoke('vista:backup:folder', standard),
+    openFile: () => ipcRenderer.invoke('vista:backup:open'),
+    restore: (id: string) => ipcRenderer.invoke('vista:backup:restore', id),
+  },
   /** First-run / self-heal local-AI setup progress (install, model download, selection). */
   ai: {
     onSetup: (cb: (p: { phase: string; detail: string; percent?: number }) => void) => {

@@ -40,6 +40,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Tickets**: turns a fix into a GitHub or Jira Cloud issue after you have read the text, and tests the finding
   again when the issue is closed. Public repositories are refused. Access keys come only from the `.env` file:
   `VISTA_GITHUB_TOKEN`, or `VISTA_JIRA_EMAIL` and `VISTA_JIRA_TOKEN`.
+- **Backup and restore**: scans, findings, fix plans, reports and settings in one file, made daily and whenever you
+  ask, in a folder you choose. A restore checks the file on a separate copy, backs up what you have now, and only
+  then swaps it in. Backups are not encrypted, and access keys (the `.env` file) are never in them.
 - **Progress over time**: score per week, fixed against new findings, how long fixes take, what is overdue and
   what keeps coming back; also a report section. A finding counts as fixed only when a re-test, or a later scan
   that looked at least as widely, no longer finds it.
@@ -102,7 +105,7 @@ Full setup, every environment variable and troubleshooting: [VISTA_SETUP.md](VIS
 | Reports | `/reports` | PDF, HTML, JSON, CSV or SARIF per scan, with attack paths, what to fix first and what the scan left unchecked; scheduled reports |
 | Activity | `/activity` | The audit timeline, filterable, CSV export |
 | Tools | `/tools` | Scanner health, versions, diagnostics, Nuclei template updates, ClamAV/YARA detection, database, backend log |
-| Settings | `/settings/:section` | AI provider, scanner paths and limits, lab-target policy, site logins, notifications, tickets, preferences |
+| Settings | `/settings/:section` | AI provider, scanner paths and limits, lab-target policy, site logins, notifications, tickets, backups, preferences |
 
 Shortcuts: **Ctrl+K** search, **Ctrl+B** collapse the sidebar, **Ctrl+J** the AI analyst panel.
 

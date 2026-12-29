@@ -74,6 +74,12 @@ export interface Bridge {
     analyzePdf: (bytes: Uint8Array, filename: string, force?: boolean) => Promise<BackendResult>;
     exportPdfAnalysis: (id: string, format: 'json' | 'csv') => Promise<SaveResult>;
   };
+  /** A cancelled dialog answers with ok false and no error. */
+  backup: {
+    chooseFolder: (standard?: boolean) => Promise<BackendResult>;
+    openFile: () => Promise<BackendResult>;
+    restore: (id: string) => Promise<BackendResult>;
+  };
 }
 
 declare global {

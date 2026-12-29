@@ -15,6 +15,7 @@ import {
   downloadScheduledReport,
   type ReportFormat,
   onBackendStatus,
+  restartBackend,
   startBackend,
   stopBackend,
 } from './backend';
@@ -330,4 +331,44 @@ ipcMain.handle('vista:remediation:export', async (event, id: unknown, format: un
   if (choice.canceled || !choice.filePath) return { saved: false, error: null };
   await fs.promises.writeFile(choice.filePath, bytes);
   return { saved: true, error: null };
+});
+
+/* ── IPC: backups. The page never names a path: a person picks it here. ── */
+const noBackup = (error: string | null) => ({ ok: false, status: 0, data: null, error });
+
+ipcMain.handle('vista:backup:folder', async (event, standard: unknown) => {
+  if (!fromApp(event) || !mainWindow) return noBackup('Not permitted');
+  let folder: string | null = null;
+  if (standard !== true) {
+    const choice = await dialog.showOpenDialog(mainWindow, { title: 'Where to keep VISTA backups', properties: ['openDirectory', 'createDirectory'] });
+    if (choice.canceled || !choice.filePaths[0]) return noBackup(null);
+    folder = choice.filePaths[0];
+  }
+  return callBackend('PUT', '/api/backups/folder', { path: folder, actor: readPrefs().operator ?? null });
+});
+
+ipcMain.handle('vista:backup:open', async (event) => {
+  if (!fromApp(event) || !mainWindow) return noBackup('Not permitted');
+  const choice = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose a VISTA backup',
+    properties: ['openFile'],
+    filters: [{ name: 'VISTA backup', extensions: ['zip'] }],
+  });
+  if (choice.canceled || !choice.filePaths[0]) return noBackup(null);
+  return callBackend('POST', '/api/backups/prepare-file', { path: choice.filePaths[0] });
+});
+
+let restoring = false;
+/** Backs up the current data, then restarts the backend, which swaps the checked copy in. */
+ipcMain.handle('vista:backup:restore', async (event, id: unknown) => {
+  if (!fromApp(event) || restoring || typeof id !== 'string') return noBackup('Not permitted');
+  restoring = true;
+  try {
+    const confirmed = await callBackend('POST', '/api/backups/restore', { id, actor: readPrefs().operator ?? null });
+    if (!confirmed.ok) return confirmed;
+    const now = await restartBackend();
+    return now.state === 'ready' ? confirmed : noBackup(now.detail ?? 'The backend did not start again');
+  } finally {
+    restoring = false;
+  }
 });

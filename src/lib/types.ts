@@ -571,6 +571,37 @@ export interface PullSuggestion {
   installed: string[];
   version: string;
 }
+export interface Backup {
+  name: string;
+  kind: 'backup' | 'auto' | 'before-restore';
+  created_at: string;
+  size: number;
+  /** False for a file another VISTA made in a shared folder. */
+  this_computer: boolean;
+}
+export type BackupCounts = Partial<Record<'assets' | 'scans' | 'findings' | 'remediations', number>>;
+export interface BackupState {
+  auto: boolean;
+  keep: number;
+  folder: string;
+  is_default: boolean;
+  available: boolean;
+  same_drive: boolean;
+  backups: Backup[];
+  error: string | null;
+  keys_file: string;
+}
+/** A backup that was checked and unpacked beside the data in use, ready to be swapped in. */
+export interface RestorePreview {
+  id: string;
+  name: string;
+  created_at: string;
+  version: string | null;
+  counts: BackupCounts;
+  current: BackupCounts;
+  reports: number;
+  paused: number;
+}
 export type TicketService = Exclude<Ticket['provider'], 'pull'>;
 /** Where tickets go. The access keys themselves never reach the console. */
 export interface TicketSettings {

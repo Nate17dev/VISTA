@@ -62,10 +62,11 @@ def create_app(static_folder: str | None = None) -> tuple[Flask, SocketIO]:
     from .api.progress import bp as progress_bp
     from .api.tickets import bp as tickets_bp
     from .api.pulls import bp as pulls_bp
+    from .api.backups import bp as backups_bp
 
     for bp in (assets_bp, scans_bp, findings_bp, reports_bp, tools_bp, dashboard_bp,
                ai_bp, remediation_bp, activity_bp, scanners_bp, pdf_bp, ops_bp, recon_bp, report_schedules_bp,
-               scan_schedules_bp, notifications_bp, logins_bp, coverage_bp, decisions_bp, threats_bp, progress_bp, tickets_bp, pulls_bp):
+               scan_schedules_bp, notifications_bp, logins_bp, coverage_bp, decisions_bp, threats_bp, progress_bp, tickets_bp, pulls_bp, backups_bp):
         app.register_blueprint(bp)
 
     from .telemetry.socket_events import register_socket_events

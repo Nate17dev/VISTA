@@ -1,4 +1,4 @@
-import { bridge, type HttpMethod, type SaveResult } from './bridge';
+import { bridge, type BackendResult, type Bridge, type HttpMethod, type SaveResult } from './bridge';
 import type {
   ActivityEvent,
   AIConfig,
@@ -59,6 +59,9 @@ import type {
   ThreatWatch,
   TemplateUpdate,
   Tool,
+  Backup,
+  BackupState,
+  RestorePreview,
 } from './types';
 
 /* ────────────────────────────────────────────────────────────────────
@@ -169,6 +172,7 @@ export const paths = {
   kevStatus: '/api/ops/intel/kev',
   threats: '/api/threats',
   ticketSettings: '/api/settings/tickets',
+  backups: '/api/backups',
   progress: (weeks: number) => `/api/progress?weeks=${weeks}`,
   epssStatus: '/api/ops/intel/epss',
   reconRanges: '/api/recon/ranges',
@@ -196,6 +200,15 @@ export interface StartScanInput {
   scanners: ScannerName[];
   options?: ScanOptions;
   actor?: string;
+}
+
+async function desktopBackup<T>(act: (b: Bridge['backup']) => Promise<BackendResult>): Promise<T | null> {
+  const b = bridge();
+  if (!b || mode !== 'live') throw new ApiError(503, 'This needs the VISTA desktop app');
+  const res = await act(b.backup);
+  if (res.ok) return res.data as T;
+  if (!res.error) return null;
+  throw new ApiError(res.status, res.error);
 }
 
 export const api = {
@@ -234,6 +247,18 @@ export const api = {
   saveNotificationSettings: (patch: Partial<NotificationSettings['settings']> & { actor?: string }) =>
     request<NotificationSettings>('PUT', paths.notificationSettings, patch),
   testNotification: (actor?: string) => request<{ ok: true }>('POST', `${paths.notificationSettings}/test`, { actor }),
+  backups: () => request<BackupState>('GET', paths.backups),
+  createBackup: (actor?: string) => request<Backup>('POST', paths.backups, { actor }),
+  saveBackupSettings: (patch: { auto?: boolean; keep?: number; actor?: string }) => request<BackupState>('PUT', paths.backups, patch),
+  prepareRestore: (name: string) => request<RestorePreview>('POST', `${paths.backups}/prepare`, { name }),
+  // These three open a system dialog or restart the backend, so the main process does them. null: cancelled.
+  chooseBackupFolder: (standard = false) => desktopBackup<BackupState>((b) => b.chooseFolder(standard)),
+  openBackup: () => desktopBackup<RestorePreview>((b) => b.openFile()),
+  restoreBackup: async (id: string): Promise<{ safety: string }> => {
+    const done = await desktopBackup<{ safety: string }>((b) => b.restore(id));
+    if (!done) throw new ApiError(0, 'The backup was not restored');
+    return done;
+  },
   ticketSettings: () => request<TicketSettings>('GET', paths.ticketSettings),
   saveTicketSettings: (patch: Partial<TicketSettings['settings']> & { actor?: string }) => request<TicketSettings>('PUT', paths.ticketSettings, patch),
   testTickets: (provider: TicketService) => request<{ ok: true; message: string }>('POST', `${paths.ticketSettings}/check`, { provider }),

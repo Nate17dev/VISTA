@@ -31,6 +31,10 @@ describe('backend IPC allowlist', () => {
     ['PUT', '/api/threats/settings'],
     ['GET', '/api/progress?weeks=12'],
     ['PUT', '/api/progress/limits'],
+    ['GET', '/api/backups'],
+    ['POST', '/api/backups'],
+    ['PUT', '/api/backups'],
+    ['POST', '/api/backups/prepare'],
     ['POST', '/api/tickets'],
     ['POST', '/api/tickets/draft'],
     ['POST', '/api/pulls'],
@@ -144,6 +148,9 @@ describe('backend IPC allowlist', () => {
   }
 
   const refused: Array<[unknown, unknown]> = [
+    ['PUT', '/api/backups/folder'], // the main process alone passes paths and starts a restore
+    ['POST', '/api/backups/prepare-file'],
+    ['POST', '/api/backups/restore'],
     ['DELETE', '/api/assets/abc'], // wrong verb for the path
     ['GET', '/api/scans/../../etc'], // traversal
     ['GET', '/api/scans/abc/report/download'], // binary, main-process only

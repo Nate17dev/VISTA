@@ -70,7 +70,7 @@ export function startBackend(): void {
     return;
   }
 
-  const env: NodeJS.ProcessEnv = { ...process.env, VISTA_API_TOKEN: token, PYTHONUNBUFFERED: '1' };
+  const env: NodeJS.ProcessEnv = { ...process.env, VISTA_API_TOKEN: token, PYTHONUNBUFFERED: '1', VISTA_APP_VERSION: app.getVersion() };
   if (!env.VISTA_NMAP_PATH && fs.existsSync(DEFAULT_NMAP)) env.VISTA_NMAP_PATH = DEFAULT_NMAP;
 
   setStatus({ state: 'starting', detail: null });
@@ -130,6 +130,24 @@ export function stopBackend(): void {
     }
   }
   if (proc.exitCode === null) proc.kill();
+}
+
+/** Stops the backend, waits until it has really gone, starts it and waits until it answers. */
+export async function restartBackend(): Promise<BackendStatus> {
+  const proc = child;
+  if (proc && proc.exitCode === null) {
+    const gone = new Promise<void>((resolve) => proc.once('exit', () => resolve()));
+    stopBackend();
+    await Promise.race([gone, new Promise<void>((resolve) => setTimeout(resolve, 10_000))]);
+  }
+  return new Promise((resolve) => {
+    const off = onBackendStatus((next) => {
+      if (next.state === 'starting') return;
+      off();
+      resolve(next);
+    });
+    startBackend();
+  });
 }
 
 /* ── the request path used by the IPC proxy ─────────────────────────── */
@@ -199,6 +217,10 @@ const ALLOWED: Array<[ApiMethod, RegExp, QuerySpec?]> = [
   ['POST', re('/api/tickets(/draft)?')],
   ['POST', re(`/api/tickets/${ID}/check`)],
   ['POST', re('/api/settings/tickets/check')],
+  // backups: choosing a folder or a file, and starting a restore, go through the main process only
+  ['GET', re('/api/backups')],
+  ['POST', re('/api/backups(/prepare)?')],
+  ['PUT', re('/api/backups')],
   ['POST', re('/api/pulls(/suggest|/prepare)?')],
   ['GET', re('/api/tools/health')],
   ['GET', re('/api/dashboard/summary')],
@@ -308,6 +330,8 @@ const SCANNER_PROBE = /^\/api\/(scanners(\/\w+)?\?refresh=1|scanners\/\w+\/diagn
 const TICKET_TIMEOUT_MS = 60_000;
 /** Preparing a pull request reads GitHub and may run npm twice, 60 s each. */
 const PULL_TIMEOUT_MS = 180_000;
+/** A backup copies and re-reads every report, possibly to a slow USB drive. */
+const BACKUP_TIMEOUT_MS = 900_000;
 
 export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
   if (method === 'POST' && AI_GENERATION.test(apiPath)) return AI_TIMEOUT_MS;
@@ -315,6 +339,7 @@ export const timeoutFor = (method: ApiMethod, apiPath: string): number => {
     return SCANNER_TIMEOUT_MS;
   }
   if (method === 'POST' && /^\/api\/pulls(\/|$)/.test(apiPath)) return PULL_TIMEOUT_MS;
+  if (method === 'POST' && /^\/api\/backups(\/|$)/.test(apiPath)) return BACKUP_TIMEOUT_MS;
   if (method === 'POST' && /^\/api\/(settings\/)?tickets(\/|$)/.test(apiPath)) return TICKET_TIMEOUT_MS;
   return REQUEST_TIMEOUT_MS;
 };

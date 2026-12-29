@@ -36,7 +36,12 @@ def main():
         # Secure by default: with no token supplied the API is unreachable.
         print("VISTA_API_TOKEN not set - API calls will be rejected. Launch through the desktop shell.", flush=True)
     port = pick_free_port(Config.PORT_RANGE_START, Config.PORT_RANGE_END)
+    # A restore the operator confirmed is swapped in before the database is opened.
+    from app import backup
+    restored = backup.apply_pending()
     app, socketio = create_app(static_folder=resolve_static_folder())
+    with app.app_context():
+        backup.record_result(restored)
     # Probe the scanners once in the background so the first screen that
     # needs them does not wait on version checks.
     from app.scanning import registry
@@ -57,6 +62,8 @@ def main():
     # Tickets: asks every 15 minutes whether one was closed, then tests its findings again.
     from app import tickets
     tickets.start(app)
+    # Backups: once a day, unless switched off.
+    backup.start(app)
 
     print(f"VISTA backend starting on http://{Config.HOST}:{port}", flush=True)
     print(f"VISTA_READY port={port}", flush=True)  # the desktop shell waits for this line
