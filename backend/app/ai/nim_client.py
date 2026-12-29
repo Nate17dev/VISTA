@@ -69,7 +69,7 @@ def ensure_available(engine: str = ai_settings.MAIN) -> tuple[dict, str | None]:
     return settings, key
 
 
-_NON_CHAT = ("embed", "rerank", "reward", "guard", "ocr", "whisper")
+_NON_CHAT = ("embed", "rerank", "reward", "guard", "ocr", "whisper", "orpheus")
 
 
 def available_models(settings: dict | None = None, key: str | None = None) -> list[str]:

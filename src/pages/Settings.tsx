@@ -277,9 +277,9 @@ function AiSection({
                   aria-checked={form.provider === p.id}
                   title={p.hint ?? (p.local_only ? 'Runs on this machine' : `${p.label} · key ${p.key_names[0]}`)}
                   onClick={() => pick(p.id)}
-                  className={cn('rounded-[3px] px-[9px] py-[2px]', form.provider === p.id ? 'bg-elevated text-ink' : 'text-ink-muted hover:text-ink')}
+                  className={cn('rounded-[3px] px-[6px] py-[2px]', form.provider === p.id ? 'bg-elevated text-ink' : 'text-ink-muted hover:text-ink')}
                 >
-                  {p.id === 'nvidia-nim' ? 'NVIDIA NIM' : p.id === 'openai' ? 'OpenAI' : p.id === 'gemini' ? 'Gemini' : p.id === 'local' ? 'Local' : 'Custom'}
+                  {p.id === 'nvidia-nim' ? 'NVIDIA' : p.id === 'openai' ? 'OpenAI' : p.id === 'gemini' ? 'Gemini' : p.id === 'groq' ? 'Groq' : p.id === 'local' ? 'Local' : 'Custom'}
                 </button>
               ))}
             </div>

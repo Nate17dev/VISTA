@@ -345,7 +345,7 @@ def test_providers_are_listed_without_keys(client, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-value")
     body = client.get("/api/ai/config").json
     ids = {p["id"] for p in body["providers"]}
-    assert ids == {"nvidia-nim", "openai", "gemini", "local", "custom"}
+    assert ids == {"nvidia-nim", "openai", "gemini", "groq", "local", "custom"}
     assert "sk-secret-value" not in client.get("/api/ai/config").get_data(as_text=True)
 
 
@@ -380,6 +380,19 @@ def test_gemini_provider_uses_its_openai_compatible_endpoint(client, nim, monkey
     call = nim.calls[-1]
     assert call["url"] == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     assert call["headers"]["Authorization"] == "Bearer gm-test-key"
+
+
+def test_groq_provider_uses_its_own_endpoint_and_key(client, nim, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gq-test-key")
+    resp = client.put("/api/ai/config", json={"provider": "groq"})
+    assert resp.status_code == 200, resp.json
+    assert resp.json["settings"]["model"] == "openai/gpt-oss-120b"
+    assert resp.json["key"]["variable"] == "GROQ_API_KEY" and "gq-test-key" not in resp.get_data(as_text=True)
+    nim.responses.append(FakeResponse(content="ready"))
+    assert client.post("/api/ai/test").status_code == 200
+    call = nim.calls[-1]
+    assert call["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert call["headers"]["Authorization"] == "Bearer gq-test-key"
 
 
 def test_missing_key_names_the_providers_variable(client, monkeypatch):
