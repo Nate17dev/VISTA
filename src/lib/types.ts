@@ -256,6 +256,8 @@ export interface Finding {
   decision: Decision | null;
   /** Only on GET /api/findings/:id */
   decision_history?: Decision[];
+  /** Where it falls in OWASP Top 10:2025 and PCI DSS v4.0.1 (backend analysis/standards.py). Not a compliance result. */
+  standards?: { owasp: { id: string; title: string; url: string }[]; pci: { id: string; title: string }[] };
   /** Tickets about this finding, newest first (single finding only). */
   tickets?: Ticket[];
   extracted?: string[];
@@ -699,7 +701,7 @@ export interface ChatReply {
 
 export type ReportFormat = 'pdf' | 'json' | 'csv' | 'html' | 'sarif';
 export type ReportAudience = 'technical' | 'executive';
-export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'attack_paths', 'top_fixes', 'progress', 'coverage', 'timeline'] as const;
+export const REPORT_SECTIONS = ['scanners', 'findings', 'ai', 'remediation', 'verification', 'attack_paths', 'top_fixes', 'standards', 'progress', 'coverage', 'timeline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 export interface ReportOptions {
   audience: ReportAudience;

@@ -31,6 +31,7 @@ export const SECTION_LABEL: Record<ReportSection, string> = {
   verification: 'Verification',
   attack_paths: 'Attack paths',
   top_fixes: 'What to fix first',
+  standards: 'Security standards',
   progress: 'Progress over time',
   coverage: 'Blind spots',
   timeline: 'Audit timeline',
@@ -507,6 +508,7 @@ function SettingsPanel({ scan, findings, analysed, verified, actions, state, onP
       </div>
       <div className="mt-[12px] space-y-[8px] [&_button[role=switch]]:scale-90 [&_p]:text-[11px] [&_p]:leading-[14px] [&_span]:text-[9.5px]">
         <Toggle checked={o.sections.includes('ai')} onChange={(v) => actions.toggleSection('ai', v)} label="Include AI analysis" description="Labelled with the model that wrote it" />
+        <Toggle checked={o.sections.includes('standards')} onChange={(v) => actions.toggleSection('standards', v)} label="Link to security standards" description="OWASP Top 10:2025 and PCI DSS v4.0.1" />
         <Toggle checked={o.redact} onChange={(v) => actions.setOptions({ redact: v })} label="Redact hostnames and IPs" description="Replaced with host-1, ip-1… in every section" />
         <Toggle
           checked={actions.effective('scanners')}

@@ -16,10 +16,10 @@ from dataclasses import dataclass, field
 
 AUDIENCES = ("technical", "executive")
 SECTIONS = ("scanners", "findings", "ai", "remediation", "verification", "attack_paths", "top_fixes",
-            "progress", "coverage", "timeline")
+            "standards", "progress", "coverage", "timeline")
 SECTION_LABEL = {"scanners": "Scanners and configuration", "findings": "Findings", "ai": "AI analysis",
                  "remediation": "Remediation plans", "verification": "Verification", "attack_paths": "Attack paths",
-                 "top_fixes": "What to fix first", "progress": "Progress over time", "coverage": "Blind spots",
+                 "top_fixes": "What to fix first", "standards": "Security standards", "progress": "Progress over time", "coverage": "Blind spots",
                  "timeline": "Audit timeline"}
 EXECUTIVE_DROPS = ("scanners", "timeline")
 
@@ -84,7 +84,7 @@ def redact(data: dict, extra_hosts=()) -> dict:
 
 # ── applying options ─────────────────────────────────────────────────
 EXECUTIVE_FINDING_KEYS = ("id", "title", "scanner", "severity", "cvss", "cve_ids", "port", "verification",
-                          "detected_at", "ai_analysis", "remediation", "kev", "epss", "decision")
+                          "detected_at", "ai_analysis", "remediation", "kev", "epss", "decision", "standards")
 
 
 def apply(data: dict, opts: ReportOptions) -> dict:
@@ -94,7 +94,7 @@ def apply(data: dict, opts: ReportOptions) -> dict:
     sections = opts.sections
     if "scanners" not in sections:
         out.pop("scanners", None)
-    for section in ("attack_paths", "top_fixes", "progress"):
+    for section in ("attack_paths", "top_fixes", "standards", "progress"):
         if section not in sections:
             out.pop(section, None)
     if opts.audience == "executive" and out.get("top_fixes"):
@@ -121,6 +121,8 @@ def apply(data: dict, opts: ReportOptions) -> dict:
                 f["ai_proposed_cvss"] = None
             if "remediation" not in sections:
                 f["remediation"] = None
+            if "standards" not in sections:
+                f.pop("standards", None)
             if "verification" not in sections:
                 f["verification"] = None
             if opts.audience == "executive":

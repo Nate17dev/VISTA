@@ -40,6 +40,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Tickets**: turns a fix into a GitHub or Jira Cloud issue after you have read the text, and tests the finding
   again when the issue is closed. Public repositories are refused. Access keys come only from the `.env` file:
   `VISTA_GITHUB_TOKEN`, or `VISTA_JIRA_EMAIL` and `VISTA_JIRA_TOKEN`.
+- **Security standards**: each finding is linked to OWASP Top 10:2025, by the weakness types OWASP lists, and to the
+  PCI DSS v4.0.1 requirements a scan can speak to; shown on the finding and as a report section. It is not a
+  compliance result.
 - **Backup and restore**: scans, findings, fix plans, reports and settings in one file, made daily and whenever you
   ask, in a folder you choose. A restore checks the file on a separate copy, backs up what you have now, and only
   then swaps it in. Set a password to encrypt them (AES-256-GCM); without one they are readable by anyone who has

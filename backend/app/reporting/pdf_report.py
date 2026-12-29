@@ -15,6 +15,7 @@ from reportlab.platypus import KeepTogether, Paragraph, Preformatted, SimpleDocT
 # flows - keep this import so PyInstaller's dependency scan keeps PIL.
 from PIL import Image  # noqa: F401
 
+from ..analysis import standards
 from .builder import UNAVAILABLE
 from .formats import COVERAGE_INTRO, COVERAGE_STATE, PROGRESS_NOTE, DECISIONS_NOTE, DECISIONS_TITLE, NO_BREAK, NO_PATHS, decision_text, fix_score, fixes_footer, path_findings, path_place, progress_tables
 from .options import SECTION_LABEL
@@ -121,6 +122,16 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
             story.append(_table(rows, [8 * mm, 118 * mm, 16 * mm, 14 * mm, 22 * mm]))
         story.append(Paragraph(_t(fixes_footer(top)), small))
 
+    if data.get("standards"):
+        s = data["standards"]
+        story += [Spacer(1, 10), Paragraph("Security standards", styles["Heading2"]), Paragraph(_t(s["note"]), body)]
+        for name, key in ((standards.OWASP_NAME, "owasp"), (standards.PCI_NAME, "pci")):
+            rows = [["Entry", "What it covers", "Findings", "Worst"],
+                    *[[r[0], Paragraph(_t(r[1]), small), r[2], r[3]] for r in standards.table(s[key])]]
+            story.append(KeepTogether([Spacer(1, 6), Paragraph(f"<b>{_t(name)}</b>", body), Spacer(1, 2),
+                                       _table(rows, [22 * mm, 108 * mm, 24 * mm, 24 * mm])]))
+        story.append(Paragraph(_t(standards.footer(s)), small))
+
     if data.get("decisions"):
         story += [Spacer(1, 10), Paragraph(DECISIONS_TITLE, styles["Heading2"]), Paragraph(DECISIONS_NOTE, body), Spacer(1, 4)]
         rows = [["Finding", "Decision", "Until", "By", "Reason"]]
@@ -146,6 +157,8 @@ def build_pdf_report(data: dict, output_path: Path) -> Path:
             rows.append(("Verification", _t(f["verification"])))
         if f.get("decision"):
             rows.append(("Decision", _t(decision_text(f["decision"]))))
+        if f.get("standards"):
+            rows.append(("Standards", _t(standards.text(f["standards"]), "Not linked")))
         rows.append(("Detected", _t(f.get("detected_at"))))
         for key, label, fallback in (("description", "Description", UNAVAILABLE), ("references", "References", "None reported"),
                                      ("rule_based_diagnosis", "Diagnosis (rule-based)", UNAVAILABLE)):

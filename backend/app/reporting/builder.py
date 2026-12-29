@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 from .. import decisions
 from ..models import Event, Remediation, Scan
-from ..analysis import progress, summary
+from ..analysis import progress, standards, summary
 from ..ops import epss, kev
 from ..scanning import coverage
 
@@ -108,7 +108,7 @@ def build(scan: Scan) -> dict:
                       "verified": bool(f.cvss_verified), "note": f.cvss_note}
                      if f.cvss_score is not None or f.cvss_vector else None),
             "ai_proposed_cvss": {"score": f.ai_cvss_score, "vector": f.ai_cvss_vector} if f.ai_cvss_vector else None,
-            "cve_ids": d["cve_ids"], "url": f.url, "port": f.port, "method": f.method,
+            "cve_ids": d["cve_ids"], "standards": d["standards"], "url": f.url, "port": f.port, "method": f.method,
             "template_id": f.template_id, "scanner_ref": f.scanner_ref,
             "description": f.description or None, "references": d["references"],
             "evidence": (evidence[:EVIDENCE_IN_REPORT] + (" [truncated]" if len(evidence) > EVIDENCE_IN_REPORT else "")) or None,
@@ -120,6 +120,7 @@ def build(scan: Scan) -> dict:
             "kev": {"source": "CISA Known Exploited Vulnerabilities catalog", "matches": kev_hits} if kev_hits else None,
             "epss": {"source": "FIRST EPSS", **epss_best} if epss_best else None,
         })
+    data["standards"] = standards.section(data["findings"])
     data["kev_summary"] = {"source": "CISA KEV catalog", "catalog": kev.status(), "findings_matched": kev_total}
     data["epss_summary"] = {"source": "FIRST EPSS", "scores": epss.status(), "findings_high": epss_high,
                             "high_threshold": epss.HIGH}
@@ -256,7 +257,7 @@ def _cell(value) -> str:
 CSV_COLUMNS = ["id", "title", "scanner", "severity", "cvss_score", "cvss_version", "cvss_verified", "cvss_vector",
                "cve_ids", "url", "port", "verification", "detected_at", "description", "references",
                "ai_summary", "remediation", "cisa_kev", "epss", "epss_percentile",
-               "decision", "decision_reason", "decided_by", "decision_until"]
+               "decision", "decision_reason", "decided_by", "decision_until", "owasp_top_10", "pci_dss"]
 
 
 def to_csv(data: dict) -> str:
@@ -274,5 +275,6 @@ def to_csv(data: dict) -> str:
             kev_ids,
             (f.get("epss") or {}).get("epss"), (f.get("epss") or {}).get("percentile"),
             *((f.get("decision") or {}).get(k) for k in ("label", "reason", "decided_by", "until")),
+            *([s["id"] for s in (f.get("standards") or {}).get(k, [])] for k in ("owasp", "pci")),
         )])
     return out.getvalue()

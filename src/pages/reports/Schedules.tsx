@@ -5,7 +5,7 @@ import { useSession } from '@/app/session';
 import { api, errorMessage } from '@/lib/api';
 import { cn, formatDateTime, timeAgo } from '@/lib/format';
 import { invalidate } from '@/lib/query';
-import type { ReportFormat, ReportOptions, ReportSchedule, ScheduleCadence } from '@/lib/types';
+import { REPORT_SECTIONS, type ReportFormat, type ReportOptions, type ReportSchedule, type ScheduleCadence } from '@/lib/types';
 import { Button, ConfirmDialog, Field, Input, Modal, Select, SkeletonRows, useToast } from '@/ui';
 
 /* Scheduled reports. The backend renders the newest finished scan of an asset
@@ -138,7 +138,7 @@ export function ScheduleDialog({ open, onClose, options, assetId }: { open: bool
           </div>
         </div>
         <p className="rounded-lg border border-line bg-canvas/40 px-3 py-2 text-xs text-ink-muted">
-          Uses the current report settings: {options.audience} audience · {sections} of 6 sections{options.redact ? ' · hostnames and IPs redacted' : ''}. A time missed while VISTA was closed is caught up once when it next runs.
+          Uses the current report settings: {options.audience} audience · {sections} of {REPORT_SECTIONS.length} sections{options.redact ? ' · hostnames and IPs redacted' : ''}. A time missed while VISTA was closed is caught up once when it next runs.
         </p>
         {error && (
           <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad" role="alert">

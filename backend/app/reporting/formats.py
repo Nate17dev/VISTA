@@ -8,6 +8,7 @@ import json
 import re
 from html import escape
 
+from ..analysis import standards
 from .builder import UNAVAILABLE
 from .options import SECTION_LABEL, included
 
@@ -150,6 +151,14 @@ def to_html(data: dict) -> str:
         parts += ["<h2>What to fix first</h2>", f"<p>{_e(top['note'])}</p>",
                   f"<table><thead><tr><th>#</th><th>Fix</th><th>Priority</th><th>Findings cleared</th><th>Score after</th></tr></thead><tbody>{rows}</tbody></table>",
                   f"<p class='note'>{_e(fixes_footer(top))}</p>"]
+    if data.get("standards"):
+        s = data["standards"]
+        parts += ["<h2>Security standards</h2>", f"<p>{_e(s['note'])}</p>"]
+        for name, key in ((standards.OWASP_NAME, "owasp"), (standards.PCI_NAME, "pci")):
+            rows = "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in row) + "</tr>" for row in standards.table(s[key]))
+            parts.append(f"<p><b>{_e(name)}</b></p><table><thead><tr><th>Entry</th><th>What it covers</th><th>Findings</th><th>Worst</th></tr></thead>"
+                         f"<tbody>{rows}</tbody></table>")
+        parts.append(f"<p class='note'>{_e(standards.footer(s))}</p>")
     if data.get("decisions"):
         rows = "".join(f"<tr><td>{_e(d['title'])}</td><td>{_e(d['severity'])}</td><td>{_e(d['label'])}</td><td>{_e(d['until'], '-')}</td>"
                        f"<td>{_e(d['decided_by'])}</td><td>{_e(d['reason'])}</td></tr>" for d in data["decisions"])
@@ -171,6 +180,8 @@ def to_html(data: dict) -> str:
                 rows.append(("Verification", _e(f["verification"])))
             if f.get("decision"):
                 rows.append(("Decision", _e(decision_text(f["decision"]))))
+            if f.get("standards"):
+                rows.append(("Standards", _e(standards.text(f["standards"]), "Not linked")))
             for key, label in (("description", "Description"), ("references", "References"), ("rule_based_diagnosis", "Diagnosis (rule-based)")):
                 if key in f:
                     rows.append((label, _e(f.get(key), "None reported")))
@@ -245,7 +256,8 @@ def to_sarif(data: dict) -> str:
             score = cvss.get("score")
             rule = {"id": rid, "name": f["title"][:120], "shortDescription": {"text": f["title"]},
                     "properties": {"security-severity": str(score) if score is not None else SEVERITY_SCORE.get(f["severity"], "0.0"),
-                                   "tags": ["security", f["severity"], *(f.get("cve_ids") or [])]}}
+                                   "tags": ["security", f["severity"], *(f.get("cve_ids") or []),
+                                            *(f"OWASP {o['id']}" for o in (f.get("standards") or {}).get("owasp", []))]}}
             if f.get("description"):
                 rule["fullDescription"] = {"text": f["description"][:1000]}
             refs = f.get("references") or []

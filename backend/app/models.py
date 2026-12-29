@@ -315,6 +315,8 @@ class Finding(db.Model):
             "environment": self.scan.asset.environment if self.scan and self.scan.asset else None,
             "has_ai_analysis": self.ai_analysis is not None,
         }
+        from .analysis import standards
+        data["standards"] = standards.for_finding({**data, "identity_key": self.identity_key})
         if with_evidence:
             data["extracted"] = _json_list(self.extracted)
             data["evidence"] = self.evidence
