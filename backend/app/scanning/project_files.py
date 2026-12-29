@@ -8,12 +8,14 @@ the fixed text of the rule: no quoted line and no message.
 
 Trivy knows keys with a fixed format (cloud keys, tokens, private keys).
 PASSWORD_RULES adds ordinary passwords, which can only be guessed at: they are
-rated medium, and well-known example values are left out.
+rated medium, and well-known example values are left out. So are the labels in
+translation files, where the value is only the word for it (see _only_labels).
 """
 import fnmatch
 import json
 import os
 import re
+import unicodedata
 
 from .base import ParsedFinding, as_text, normalize_severity
 
@@ -48,6 +50,47 @@ PASSWORD_RULES = {"rules": [
     _rule("password-url", r"""[a-zA-Z][a-zA-Z0-9+.-]{1,20}://[^\s:/@"'<>{}$]{1,64}(?P<secret>:[^\s:/@"'<>{}$%*]{4,128}@)[A-Za-z0-9]""",
           ["://"], _NOT_A_URL_PASSWORD),
 ]}
+
+
+_TRANSLATIONS = re.compile(r"(?i)(?:^|/)(?:i18n|l10n|locales?|translations?|lang|languages?)/(?:.*/)?[^/]+\.(?:json|ya?ml|properties|arb)$")
+_MAX_TRANSLATION = 5_000_000
+
+
+def _is_label(value: str) -> bool:
+    """Only letters, of any alphabet, and ordinary punctuation."""
+    def ordinary(c: str) -> bool:
+        kind = unicodedata.category(c)[0]
+        return kind in "LM" or c in ".,:;!?-()'" or (kind == "P" and not c.isascii())   # such as a full-width question mark
+
+    if "\\" in value:     # \u00e9 in a JSON file
+        try:
+            value = json.loads(f'"{value}"')
+        except ValueError:
+            return False
+    return bool(value) and all(map(ordinary, value))
+
+
+def _only_labels(folder: str, file: str, lines: list[int]) -> set[int]:
+    """The lines of a translation file where "password" is a word on the screen
+    and its value the translation. The value is read here to tell, and not
+    kept. Anything with a digit or a symbol in it stays a finding."""
+    if not lines or not _TRANSLATIONS.search(file):
+        return set()
+    try:
+        path = os.path.join(folder, *file.split("/"))
+        if os.path.getsize(path) > _MAX_TRANSLATION:
+            return set()
+        with open(path, encoding="utf-8-sig", errors="replace", newline="") as fh:
+            text = fh.read().split("\n")
+    except OSError:
+        return set()
+    out = set()
+    for n in lines:
+        values = [m["secret"] for rule in PASSWORD_RULES["rules"] if rule["id"] != "vista-password-url"
+                  for m in re.finditer(rule["regex"], text[n - 1])] if n <= len(text) else []
+        if values and all(map(_is_label, values)):
+            out.add(n)
+    return out
 
 
 def write_rules(run_dir: str) -> str:
@@ -125,7 +168,8 @@ def secrets(records, file: str, folder: str) -> list[ParsedFinding]:
     for name, (record, lines) in found.items():
         guess = name.startswith("password")
         if guess and lines:      # `password = "ghp_…"` is one key, not a key and a password
-            lines = [n for n in lines if n not in known]
+            skip = known | (_only_labels(folder, file, lines) if name == "password" else set())
+            lines = [n for n in lines if n not in skip]
             if not lines:
                 continue
         what = ("Password in an address" if name.endswith("-url") else "Password") if guess else as_text(record.get("Title"), 120) or name

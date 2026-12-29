@@ -261,6 +261,36 @@ def _worker(app, job_id: str, after_zap: bool = False) -> None:
                 finalize_session(job.scan_id)
 
 
+def _check_installed(info: dict, folder: str, host: str, run_dir: str, opts, key: str, deadline: float) -> tuple[list[trivy.Report], bool]:
+    """(reports, cancelled) for the node_modules folders whose package.json has
+    no lock file. One that cannot be checked is left out here, so the warning
+    still names it."""
+    try:
+        with open(os.path.join(run_dir, "report.json"), encoding="utf-8", errors="replace") as fh:
+            files = trivy.parse_report(fh.read(), folder).files
+    except (OSError, ValueError):
+        return [], False   # the job itself reports this
+    reports = []
+    for n, rel in enumerate(trivy.installed_folders(folder, files)):
+        remaining = deadline - time.monotonic()
+        if remaining < 10:
+            break
+        output = os.path.join(run_dir, f"installed-{n}.json")
+        try:
+            result = process.run(trivy.build_installed_command(info["path"], os.path.join(folder, *rel.split("/")), output,
+                                                               str(app_config.VISTA_HOME / "trivy-cache"), opts),
+                                 key=key, timeout=remaining, cwd=run_dir, env=trivy.process_env(dict(os.environ)))
+            if result.cancelled:
+                return reports, True
+            if result.timed_out or result.exit_code or os.path.getsize(output) > MAX_STRUCTURED_BYTES:
+                continue
+            with open(output, encoding="utf-8", errors="replace") as fh:
+                reports.append(trivy.parse_report(fh.read(), host, installed_in=rel))
+        except (process.ToolFailed, OSError, ValueError) as exc:
+            log.warning("job %s: installed packages were not checked (%s)", key, type(exc).__name__)
+    return reports, False
+
+
 def _finish(job: ScanJob, status: str, error: str | None) -> None:
     job.status = status
     job.error = error[:1000] if error else None
@@ -403,6 +433,7 @@ def _execute(app, job_id: str) -> None:
             return
         job.status, job.started_at = "initializing", utcnow()
         db.session.commit()
+        host = job.target
         scanner = job.scanner   # plain values only past this context: ORM objects detach
 
         scan = job.scan
@@ -596,6 +627,10 @@ def _execute(app, job_id: str) -> None:
                 result.errors += second.errors
                 result.stderr_tail = (result.stderr_tail + second.stderr_tail)[-process.STDERR_TAIL_CHARS:]
                 result.ended_at = second.ended_at
+        installed = []
+        if scanner == "trivy" and result.exit_code == 0 and not (result.cancelled or result.timed_out):
+            installed, stopped = _check_installed(info, folder_path, host, run_dir, opts, job_id, began + timeout)
+            result.cancelled = result.cancelled or stopped
     except process.ToolFailed as exc:
         if scanner == "zap":
             shutil.rmtree(zap_dir, ignore_errors=True)
@@ -693,6 +728,9 @@ def _execute(app, job_id: str) -> None:
                 else:
                     with open(output_file, encoding="utf-8", errors="replace") as fh:
                         checked = trivy.parse_report(fh.read(), job.target)
+                    for extra in installed:
+                        checked.files |= extra.files
+                        checked.findings += extra.findings
                     for f in checked.findings:
                         sink.add(f)
             except ValueError as exc:

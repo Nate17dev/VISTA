@@ -344,3 +344,87 @@ def test_redaction_covers_folder_paths():
     r = Redactor()
     r.learn_host("C:/Users/sam/my.app")
     assert r.text("Scan of C:/Users/sam/my.app done") == "Scan of host-1 done"
+
+
+# ── installed packages, when there is no lock file ───────────────────
+def installed_report(*vulns):
+    return json.dumps({"SchemaVersion": 2, "ArtifactName": "x", "ArtifactType": "filesystem",
+                       "Results": [{"Target": "Node.js", "Class": "lang-pkgs", "Type": "node-pkg", "Vulnerabilities": list(vulns)}]})
+
+
+def _no_lock(folder, sub=""):
+    where = os.path.join(folder, sub)
+    os.makedirs(os.path.join(where, "node_modules", "minimist"))
+    with open(os.path.join(where, "package.json"), "w") as fh:
+        json.dump({"dependencies": {"minimist": "^1.2.0"}}, fh)
+
+
+@pytest.fixture()
+def two_runs(trivy_run, monkeypatch):
+    """The first run finds no lock file; `installed` is what the second one says."""
+    spec = {"installed": installed_report(vuln()), "commands": [], "exit": 0}
+    base = process.run
+
+    def run(args, **kwargs):
+        second = args[1] == "rootfs"
+        trivy_run.update(report=spec["installed"] if second else EMPTY, exit=spec["exit"] if second else 0)
+        spec["commands"].append(list(args))
+        return base(args, **kwargs)
+    monkeypatch.setattr(process, "run", run)
+    return spec
+
+
+def test_installed_packages_are_checked_when_there_is_no_lock_file(client, project, two_runs):
+    os.remove(os.path.join(project["host"], "package-lock.json"))
+    _no_lock(project["host"])
+    scan, job = _scan(client, project)
+    assert job["status"] == "completed" and job["findings_count"] == 1, job
+    assert "were checked instead" in job["warning"] and "Not checked" not in job["warning"]
+    f, = client.get(f"/api/scans/{scan['id']}/findings").json
+    assert "minimist 1.2.5 in node_modules is affected by" in f["description"] and "in package.json and install again" in f["remediation"]
+    assert f["target"] == f["host"] == project["host"]
+    assert os.path.samefile(two_runs["commands"][1][-1], os.path.join(project["host"], "node_modules"))
+    finding = db.session.get(Finding, f["id"])
+    assert len(retest(finding, "trivy")) == 1 and two_runs["commands"][-1][1] == "rootfs"
+    two_runs["installed"] = installed_report()
+    assert retest(finding, "trivy") == []
+    two_runs["installed"] = EMPTY                     # nothing was read, which proves nothing
+    with pytest.raises(process.ToolFailed):
+        retest(finding, "trivy")
+    os.rename(os.path.join(project["host"], "node_modules"), os.path.join(project["host"], "gone"))
+    with pytest.raises(process.ToolFailed, match="not there any more"):
+        retest(finding, "trivy")
+
+
+@pytest.mark.parametrize("text, code", [(installed_report(), 1), ("{bad", 0), (EMPTY, 0)])
+def test_installed_packages_that_could_not_be_checked_are_still_named(client, project, two_runs, text, code):
+    os.remove(os.path.join(project["host"], "package-lock.json"))
+    _no_lock(project["host"])
+    two_runs.update(installed=text, exit=code)
+    _, job = _scan(client, project)
+    assert job["status"] == "completed" and "Not checked: package.json" in job["warning"]
+
+
+def test_only_a_package_json_without_a_lock_file_needs_its_installed_packages(tmp_path):
+    _no_lock(tmp_path)
+    _no_lock(tmp_path, "web")
+    folder = str(tmp_path)
+    assert trivy.installed_folders(folder, set()) == ["node_modules", "web/node_modules"]
+    assert trivy.installed_folders(folder, {"package-lock.json"}) == []
+    # checking one folder says nothing about the other
+    assert trivy.unchecked_files(folder, {"node_modules"}) == ["web/package.json"]
+
+
+def test_a_node_modules_link_is_not_followed(tmp_path):
+    outside, inside = tmp_path / "outside", tmp_path / "project"
+    _no_lock(str(outside))
+    inside.mkdir()
+    (inside / "package.json").write_text('{"dependencies": {"a": "1"}}')
+    try:
+        os.symlink(outside / "node_modules", inside / "node_modules", target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            raise
+        import _winapi
+        _winapi.CreateJunction(str(outside / "node_modules"), str(inside / "node_modules"))
+    assert trivy.installed_folders(str(inside), set()) == []

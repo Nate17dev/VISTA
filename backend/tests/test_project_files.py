@@ -178,3 +178,29 @@ def test_retest_of_a_setting_needs_the_file_to_be_checked(client, project, trivy
     trivy_run["report"] = report()
     with pytest.raises(process.ToolFailed, match="did not check Dockerfile"):
         retest(f, "trivy")
+
+
+# ── translated labels ────────────────────────────────────────────────
+@pytest.mark.parametrize("file, line, kept", [
+    ("web/i18n/de_DE.json", '"LABEL_PASSWORD": "Passwort",', False),
+    ("web/i18n/ja_JP.json", '"password": "パスワードを忘れた",', False),
+    ("web/i18n/fr.json", '"password": "Mot-de-passe\\u00e9",', False),
+    ("web/i18n/zh_TW.json", '"FORGOT_PASSWORD": "忘記你的密碼？",', False),
+    ("config/locales/de.yml", "  password: Passwort", False),
+    ("web/i18n/de_DE.json", '"password": "Sommer2024",', True),          # a digit: could be real
+    ("web/i18n/de_DE.json", '"password": "geh#heim",', True),
+    ("web/i18n/de_DE.json", '"password": "Passwort", "db_password": "tr0ub4dor"', True),
+    ("src/config.json", '"password": "Passwort",', True),                # not a translation file
+    ("i18n/setup.ts", 'const password = "geheimnis"', True),
+])
+def test_translated_labels_are_not_passwords(tmp_path, file, line, kept):
+    path = tmp_path / file
+    path.parent.mkdir(parents=True)
+    path.write_text("first line\n" + line + "\n", encoding="utf-8")
+    record = {"RuleID": "vista-password", "Severity": "MEDIUM", "Title": "Password", "StartLine": 2}
+    assert bool(project_files.secrets([record], file, str(tmp_path))) is kept
+
+
+def test_a_translation_file_that_cannot_be_read_keeps_its_finding(tmp_path):
+    record = {"RuleID": "vista-password", "Severity": "MEDIUM", "Title": "Password", "StartLine": 2}
+    assert project_files.secrets([record], "i18n/de.json", str(tmp_path))

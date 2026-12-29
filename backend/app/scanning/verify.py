@@ -138,20 +138,25 @@ def _retest_trivy(finding: Finding, key: str) -> list[ParsedFinding]:
     run_dir = os.path.join(str(app_config.VISTA_HOME / "temp"), f"trivy-{key}")
     os.makedirs(run_dir, exist_ok=True)
     check = trivy.check_for(finding.identity_key)
+    # the file is last in the key; a Maven package name contains a colon itself
+    file = finding.identity_key.rsplit(":", 1)[-1]
+    installed = trivy.installed_part(file) if check == "vuln" else None
+    cache = str(app_config.VISTA_HOME / "trivy-cache")
+    if installed and not os.path.isdir(os.path.join(folder, *installed.split("/"))):
+        raise process.ToolFailed(f"{installed} is not there any more, so the fix cannot be confirmed. Install the packages, or scan the folder again")
     try:
         out = os.path.join(run_dir, "report.json")
         project_files.write_rules(run_dir)
-        _run(trivy.build_command(info["path"], folder, run_dir, str(app_config.VISTA_HOME / "trivy-cache"), opts, only=check), key,
+        _run(trivy.build_installed_command(info["path"], os.path.join(folder, *installed.split("/")), out, cache, opts) if installed
+             else trivy.build_command(info["path"], folder, run_dir, cache, opts, only=check), key,
              opts.timeout_seconds + 60, cwd=run_dir, env=trivy.process_env(dict(os.environ)))
         try:
             with open(out, encoding="utf-8", errors="replace") as fh:
-                report = trivy.parse_report(fh.read(), job.target)
+                report = trivy.parse_report(fh.read(), job.target, installed_in=installed)
         except (OSError, ValueError) as exc:
             raise process.ToolFailed(f"the Trivy report could not be read ({type(exc).__name__})") from None
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
-    # the file is last in the key; a Maven package name contains a colon itself
-    file = finding.identity_key.rsplit(":", 1)[-1]
     if still_detected(finding, report.findings):
         return report.findings
     if check == "secret":        # Trivy lists only the files that have one, so look at the file itself

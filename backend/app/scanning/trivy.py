@@ -12,7 +12,9 @@ database. The other two checks are in project_files.py.
 - `--skip-check-update` keeps the setup file checks to the ones built into
   Trivy, and Terraform is left out, because both would download.
 - Installed packages (node_modules and the like) are skipped: the lock files
-  say what is installed, and the rest is other people's code.
+  say what is installed, and the rest is other people's code. Only when a
+  package.json has no lock file is the node_modules folder next to it looked
+  up instead, in a second run (`installed_folders`).
 - It runs in an empty folder and without inherited TRIVY_* variables, so
   neither the scanned project nor the environment can add an ignore list or
   change the options. A `trivy:ignore` comment in a setup file still counts:
@@ -98,6 +100,13 @@ def build_command(path: str, folder: str, run_dir: str, cache_dir: str, opts: Tr
             *project_files.skip_args(folder), *(["--include-dev-deps"] if opts.include_dev else []), folder]
 
 
+def build_installed_command(path: str, node_modules: str, output: str, cache_dir: str, opts: TrivyOptions) -> list[str]:
+    """Looks up the packages that are installed, not the ones a file lists."""
+    return [path, "rootfs", "--scanners", "vuln", "--pkg-types", "library", "--format", "json", "--output", output,
+            "--cache-dir", cache_dir, "--timeout", f"{opts.timeout_seconds}s", "--exit-code", "0",
+            "--no-progress", "--offline-scan", "--disable-telemetry", "--skip-version-check", node_modules]
+
+
 def check_for(identity_key: str) -> str:
     """The one Trivy check that can find this finding again."""
     return ("secret" if identity_key.startswith(project_files.SECRET)
@@ -137,7 +146,7 @@ def _strings(value, limit: int) -> list[str]:
     return [v for v in value if isinstance(v, str)][:limit] if isinstance(value, list) else []
 
 
-def _finding(record: dict, file: str, ecosystem: str | None, folder: str) -> ParsedFinding | None:
+def _finding(record: dict, file: str, ecosystem: str | None, folder: str, installed_in: str | None = None) -> ParsedFinding | None:
     vuln_id, package = as_text(record.get("VulnerabilityID"), 60), as_text(record.get("PkgName"), 200)
     if not vuln_id or not package:
         return None
@@ -151,7 +160,9 @@ def _finding(record: dict, file: str, ecosystem: str | None, folder: str) -> Par
     references = list(dict.fromkeys(([url] if url else []) + _strings(record.get("References"), 20)))
     if fixed:
         choice = f"one of these versions: {fixed}" if "," in fixed else fixed
-        remediation = f"Upgrade {package} to {choice} (in {file}), then re-test this finding."
+        remediation = (f"Upgrade {package} to {choice} in {_manifest(installed_in)} and install again, then re-test this finding. "
+                       f"If another package brings {package} in, update that package instead." if installed_in else
+                       f"Upgrade {package} to {choice} (in {file}), then re-test this finding.")
     else:
         remediation = (f"No fixed version of {package} is listed yet. Check whether the affected feature is used, consider an "
                        "alternative package, and scan again later.")
@@ -177,9 +188,10 @@ def _finding(record: dict, file: str, ecosystem: str | None, folder: str) -> Par
     )
 
 
-def parse_report(text: str, folder: str) -> Report:
+def parse_report(text: str, folder: str, installed_in: str | None = None) -> Report:
     """Trivy's JSON report. Raises ValueError for anything else, so an
-    unexpected format is never mistaken for a clean project."""
+    unexpected format is never mistaken for a clean project. `installed_in` is
+    the node_modules folder that build_installed_command looked at."""
     data = json.loads(text)
     if not isinstance(data, dict) or "SchemaVersion" not in data:
         raise ValueError("not a Trivy report")
@@ -198,9 +210,11 @@ def parse_report(text: str, folder: str) -> Report:
             report.setup_files.add(file)
             report.findings += project_files.settings(result.get("Misconfigurations"), file, folder)
             continue
+        if installed_in:   # Trivy calls all npm packages together "Node.js"
+            file = installed_in if result.get("Type") == "node-pkg" else f"{installed_in}/{file}"
         report.files.add(file)
         for record in result.get("Vulnerabilities") or []:
-            f = _finding(record, file, as_text(result.get("Type"), 100), folder) if isinstance(record, dict) else None
+            f = _finding(record, file, as_text(result.get("Type"), 100), folder, installed_in) if isinstance(record, dict) else None
             if f is None:
                 continue
             first = seen.get(f.identity_key)
@@ -232,7 +246,7 @@ def unchecked_files(folder: str, files: set[str]) -> list[str]:
     """Dependency lists Trivy passed over without saying so: a requirements.txt
     with no exact versions, or a package.json with no lock file. Trivy lists
     every file it did check, vulnerable or not."""
-    checked_dirs = {f.rpartition("/")[0] for f in files if not f.endswith("requirements.txt")}
+    checked_dirs = {f.rpartition("/")[0] for f in files if not f.endswith("requirements.txt") and not installed_part(f)}
     missed = []
     for count, (root, dirs, names) in enumerate(os.walk(folder)):
         if count >= _MAX_DIRS:
@@ -249,14 +263,47 @@ def unchecked_files(folder: str, files: set[str]) -> list[str]:
             else:   # a workspace's lock file sits in a parent folder
                 parts = rel.split("/") if rel else []
                 covered = any("/".join(parts[:i]) in checked_dirs for i in range(len(parts) + 1))
-            if not covered:
+            if not covered and not (name == "package.json" and (f"{rel}/node_modules" if rel else "node_modules") in files):
                 missed.append(path)
     return missed
+
+
+_MAX_INSTALLED = 10
+
+
+def installed_part(file: str) -> str | None:
+    """The node_modules folder a finding's file is in, if it is in one."""
+    parts = file.split("/")
+    return "/".join(parts[:parts.index("node_modules") + 1]) if "node_modules" in parts else None
+
+
+def _manifest(node_modules: str) -> str:
+    return node_modules.removesuffix("node_modules") + "package.json"
+
+
+def installed_folders(folder: str, files: set[str]) -> list[str]:
+    """The node_modules folders next to a package.json that has no lock file.
+    A link is left alone: it can lead out of the project."""
+    found = []
+    for path in unchecked_files(folder, files):
+        if path.rpartition("/")[2] != "package.json":
+            continue
+        rel = path.removesuffix("package.json") + "node_modules"
+        full = os.path.join(folder, *rel.split("/"))
+        if os.path.isdir(full) and os.path.normcase(os.path.realpath(full)) == os.path.normcase(
+                os.path.join(os.path.realpath(folder), *rel.split("/"))):
+            found.append(rel)
+    return found[:_MAX_INSTALLED]
 
 
 def coverage_warning(report: Report, folder: str, log: str = "") -> str | None:
     """What this scan did not look at, so "no findings" is not read as "safe"."""
     parts = [_unread_warning(report, folder)]
+    installed = sorted(_manifest(f) for f in report.files if f.rpartition("/")[2] == "node_modules")
+    if installed:
+        parts.append(f"No lock file for {', '.join(installed[:5])}{f' and {len(installed) - 5} more' if len(installed) > 5 else ''}, so the "
+                     "packages installed in node_modules were checked instead, development packages included. "
+                     "A new install can bring other versions; a lock file prevents that.")
     if "Suppressing dependencies for development" in log:
         parts.append("Development packages were left out. Electron and bundled web apps often list packages they ship "
                      "there; scan again with development dependencies included to check them.")
