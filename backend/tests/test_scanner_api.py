@@ -122,7 +122,7 @@ def test_url_target_must_match_the_asset(client, authorized_asset, fake_scanners
     ({"nuclei": {"tags": ["dos"]}}, "never run"),
     ({"nuclei": {"extra": "-code"}}, "unsupported"),
     ({"nikto": {"format": "xml"}}, "supports"),
-    ({"nmap": {"script": "vuln"}}, "nmap takes no options"),
+    ({"nmap": {"script": "vuln"}}, "unsupported nmap options"),
     ({"openvas": {}}, "keyed by scanner"),
 ])
 def test_scan_options_are_validated(client, authorized_asset, fake_scanners, options, message):

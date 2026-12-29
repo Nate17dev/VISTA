@@ -54,6 +54,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
   const [severities, setSeverities] = useState<Set<string>>(new Set(['critical', 'high', 'medium', 'low']));
   const [rateLimit, setRateLimit] = useState(50);
   const [zapMode, setZapMode] = useState<'baseline' | 'active'>('baseline');
+  const [depth, setDepth] = useState<'standard' | 'deep'>('standard');
   const [spiderMinutes, setSpiderMinutes] = useState(3);
   const [ajaxSpider, setAjaxSpider] = useState(false);
   const [ajaxMinutes, setAjaxMinutes] = useState(5);
@@ -90,6 +91,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
       setSeverities(new Set(editing.options.nuclei?.severities ?? ['critical', 'high', 'medium', 'low']));
       setRateLimit(editing.options.nuclei?.rate_limit ?? 50);
       setZapMode(editing.options.zap?.mode === 'active' ? 'active' : 'baseline');
+      setDepth(editing.options.nmap?.depth === 'deep' ? 'deep' : 'standard');
       setSpiderMinutes(editing.options.zap?.spider_minutes ?? 3);
       setAjaxSpider(editing.options.zap?.ajax_spider === true);
       setAjaxMinutes(editing.options.zap?.ajax_minutes ?? 5);
@@ -106,6 +108,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     setMode(initialMode);
     setUrl('');
     setZapMode('baseline');
+    setDepth('standard');
     setAjaxSpider(false);
     setIncludeDev(false);
     setSecrets(true);
@@ -171,6 +174,7 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
     const options: ScanOptions = {};
     if (selected.has('nuclei')) options.nuclei = { severities: [...severities], rate_limit: rateLimit, ...(chosenLogin ? { login: chosenLogin.name } : {}) };
     if (selected.has('zap')) options.zap = { mode: zapMode, spider_minutes: spiderMinutes, ...(ajaxOn ? { ajax_spider: true, ajax_minutes: ajaxMinutes } : {}), ...(chosenLogin ? { login: chosenLogin.name } : {}) };
+    if (selected.has('nmap') && depth === 'deep') options.nmap = { depth };
     if (selected.has('trivy')) options.trivy = { include_dev: includeDev, secrets, settings: setupFiles };
     if (scheduling) {
       const input = {
@@ -384,6 +388,37 @@ export function LaunchScan({ open, onClose, assetId, initialMode = 'now', editin
                   </span>
                 </label>
               ))}
+            </section>
+          )}
+
+          {selected.has('nmap') && (
+            <section className="space-y-3 rounded-xl border border-line bg-canvas/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="label">Nmap depth</h3>
+                <Segmented
+                  label="Nmap depth"
+                  value={depth}
+                  onChange={setDepth}
+                  options={[
+                    { value: 'standard', label: 'Standard' },
+                    { value: 'deep', label: 'Deep' },
+                  ]}
+                />
+              </div>
+              {depth === 'deep' ? (
+                <>
+                  <p className="text-xs text-ink-faint">
+                    All 65,535 TCP ports with raw packets, common UDP ports, the operating system, and Nmap's safe checks for known flaws. Takes from a few minutes to
+                    an hour.
+                  </p>
+                  <p className="flex gap-2 text-xs text-warn">
+                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Sends far more traffic. It can set off security alarms and strain old or small devices, such as
+                    printers and industrial equipment.
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-ink-faint">The 1,000 most used TCP ports and the services on them.</p>
+              )}
             </section>
           )}
 

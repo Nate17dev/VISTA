@@ -252,8 +252,13 @@ def retest(finding: Finding, scanner: str) -> list[ParsedFinding] | None:
         return found
 
     info = _available("nmap")
-    ports = nmap.parse_ports(_run(nmap.build_command(info["path"], host), key, RETEST_TIMEOUT).stdout)
-    return nmap.exposure_findings(ports, host)
+    script = nmap.script_of(finding.identity_key)
+    out = _run(nmap.build_retest_command(info["path"], host, finding.port, finding.protocol, script) if finding.port or script
+               else nmap.build_command(info["path"], host), key, RETEST_TIMEOUT).stdout
+    ports = nmap.parse_ports(out)
+    if script and not ports:   # the check never ran, which is not the same as passing it
+        raise process.ToolFailed("the port did not answer, so the check could not run and the fix cannot be confirmed")
+    return nmap.exposure_findings(ports, host) + nmap.check_findings(out, host)
 
 
 def still_detected(finding: Finding, results: list[ParsedFinding]) -> bool:

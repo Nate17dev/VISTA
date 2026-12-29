@@ -115,7 +115,7 @@ def prepare(payload: dict, asset_lookup) -> dict:
         try:
             jobs.append(_job_spec(name, target, options.get(name), cfg, info))
         except (nuclei.OptionError, nikto.OptionError, zap.OptionError, testssl.OptionError,
-                trivy.OptionError, logins.LoginError) as exc:
+                trivy.OptionError, nmap.OptionError, logins.LoginError) as exc:
             raise SubmissionError(str(exc)) from None
     return {"asset": asset, "target": target, "resolved": resolved, "jobs": jobs}
 
@@ -147,9 +147,7 @@ def _job_spec(name: str, target: targets.Target, raw_options, cfg: dict, info: d
         if opts.login:
             logins.for_target(opts.login, zap.target_url(target))
         return {"scanner": "zap", "target": zap.target_url(target), "config": opts.to_dict()}
-    if raw_options:
-        raise SubmissionError("nmap takes no options")
-    return {"scanner": "nmap", "target": target.host, "config": {"timeout_seconds": cfg["scans"]["timeout_seconds"]}}
+    return {"scanner": "nmap", "target": target.host, "config": nmap.parse_options(raw_options, cfg).to_dict()}
 
 
 def create_session(prepared: dict, requested: str | None, actor: str | None, schedule=None) -> Scan:
@@ -581,9 +579,15 @@ def _execute(app, job_id: str) -> None:
             job.parser = "json"
         else:
             discovered = None
-            args = nmap.build_command(info["path"], job.target)
+            deep = config.get("depth") == "deep"
+            args = (nmap.build_deep_command if deep else nmap.build_command)(info["path"], job.target)
             timeout = config.get("timeout_seconds", 1800)
-            on_line, stats = None, None
+
+            def on_line(line):
+                stats_now = nmap.progress(line)
+                if stats_now:
+                    progress.update(stats_now)
+            stats = None
             job.parser = "text"
 
         job.status = "running"
@@ -627,6 +631,11 @@ def _execute(app, job_id: str) -> None:
                 result.errors += second.errors
                 result.stderr_tail = (result.stderr_tail + second.stderr_tail)[-process.STDERR_TAIL_CHARS:]
                 result.ended_at = second.ended_at
+        raw_missing = (scanner == "nmap" and deep and result.exit_code != 0 and not (result.cancelled or result.timed_out)
+                       and nmap.raw_refused(f"{result.stdout}\n{result.stderr_tail}"))
+        if raw_missing:
+            result = process.run(nmap.build_deep_command(info["path"], host, raw=False), key=job_id,
+                                 timeout=max(60, timeout - (time.monotonic() - began)), on_line=on_line)
         installed = []
         if scanner == "trivy" and result.exit_code == 0 and not (result.cancelled or result.timed_out):
             installed, stopped = _check_installed(info, folder_path, host, run_dir, opts, job_id, began + timeout)
@@ -777,8 +786,11 @@ def _execute(app, job_id: str) -> None:
             scan = job.scan
             scan.open_ports = max(scan.open_ports or 0, len(ports))
             db.session.commit()
-            for f in nmap.exposure_findings(ports, job.target):
+            for f in nmap.exposure_findings(ports, job.target) + nmap.check_findings(result.stdout, job.target):
                 sink.add(f)
+            if deep:
+                notes["depth"] = "deep" if not raw_missing else "deep, without raw packets"
+                notes["os"] = nmap.os_guess(result.stdout)
             sink.flush()
 
         job = db.session.get(ScanJob, job_id)
@@ -786,6 +798,9 @@ def _execute(app, job_id: str) -> None:
         if progress.latest:
             job.progress = json.dumps(progress.latest)
             job.warning = nuclei.error_warning(progress.latest)
+        if raw_missing:
+            job.warning = ("Raw packets are not available here, so ordinary connections were used: all TCP ports were checked, but UDP "
+                           "ports and the operating system were not. On Windows, installing Npcap makes them available.")
         if result.errors:
             notes["callback_errors"] = result.errors
         if result.stdout_truncated:

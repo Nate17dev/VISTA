@@ -25,6 +25,9 @@ fixes that a person reviews, edits, approves and applies; and re-scans to prove 
 - **Attack Paths**: findings that are worse together, such as a script flaw plus a session cookie that
   scripts can read, with the fewest fixes that break each path. Paths come from fixed rules on what
   scanners recorded, are labelled possible rather than proven, and are never tried.
+- **Deep network scan** (chosen per scan): Nmap checks all 65,535 TCP ports with raw packets, common UDP ports and the
+  operating system, and runs its safe checks for known flaws. Raw packets need Npcap on Windows; without it VISTA uses
+  ordinary connections and says what was left out.
 - **Packages without a lock file**: when a `package.json` has no lock file, the packages installed next to it in
   `node_modules` are checked instead, and the scan says so
 - **Leaked passwords and unsafe settings**: a project folder scan also looks for passwords and keys left in files

@@ -761,7 +761,7 @@ def detect_all() -> dict:
     testssl, trivy = detect_testssl(cfg), detect_trivy(cfg)
     nuclei["options"] = NUCLEI_OPTIONS
     nikto["options"] = {**NIKTO_OPTIONS, "formats": nikto["formats"] or ["csv"]}
-    nmap["options"] = {}
+    nmap["options"] = {"depth": ["standard", "deep"], "timeout_seconds": {"min": 60, "max": 6 * 3600}}
     zap["options"] = ZAP_OPTIONS
     testssl["options"] = TESTSSL_OPTIONS
     trivy["options"] = {"include_dev": [False, True], "timeout_seconds": {"min": 60, "max": 6 * 3600}}
