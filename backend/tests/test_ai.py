@@ -395,6 +395,13 @@ def test_groq_provider_uses_its_own_endpoint_and_key(client, nim, monkeypatch):
     assert call["headers"]["Authorization"] == "Bearer gq-test-key"
 
 
+def test_the_connection_test_leaves_room_to_think(client, nim):
+    """Groq's gpt-oss-120b used up 16 tokens thinking and was reported as broken."""
+    nim.responses.append(FakeResponse(content="ready"))
+    assert client.post("/api/ai/test").status_code == 200
+    assert nim.calls[-1]["json"]["max_tokens"] >= 256
+
+
 def test_missing_key_names_the_providers_variable(client, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     client.put("/api/ai/config", json={"provider": "openai"})

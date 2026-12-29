@@ -158,6 +158,7 @@ def chat(messages: list[dict], route: str | None) -> dict:
 
 
 def test_connection(engine: str = ai_settings.MAIN) -> dict:
-    result = nim_client.chat([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=16, temperature=0, engine=engine)
+    # Room for models that think before they answer: with a tiny limit they fail this test and yet work.
+    result = nim_client.chat([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=512, temperature=0, engine=engine)
     return {"ok": True, "model": result["model"], "latency_ms": result["latency_ms"],
             "fallback": result.get("fallback")}
